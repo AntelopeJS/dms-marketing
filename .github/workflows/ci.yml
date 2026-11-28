@@ -53,7 +53,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       tier: ${{ steps.tier.outputs.tier }}
-      windows: ${{ steps.tier.outputs.windows }}
+      exclude-os: ${{ steps.tier.outputs.exclude-os }}
       run: ${{ steps.tier.outputs.run }}
       e2e: ${{ steps.tier.outputs.e2e }}
     steps:
@@ -81,9 +81,9 @@ jobs:
             run=false
           fi
 
-          windows='[]'
+          exclude_os='[{"os":"blacksmith-4vcpu-windows-2025"}]'
           if [[ "$tier" == nightly ]]; then
-            windows='[{"os":"blacksmith-4vcpu-windows-2025"}]'
+            exclude_os='[]'
           fi
 
           e2e=full
@@ -96,7 +96,7 @@ jobs:
           {
             echo "tier=${tier}"
             echo "run=${run}"
-            echo "windows=${windows}"
+            echo "exclude-os=${exclude_os}"
             echo "e2e=${e2e}"
           } >> "$GITHUB_OUTPUT"
           echo "Tier \`${tier}\`, e2e \`${e2e}\`" >> "$GITHUB_STEP_SUMMARY"
@@ -105,12 +105,12 @@ jobs:
     needs: select
     if: needs.select.outputs.run == 'true'
     name: backend${{ matrix.os == 'blacksmith-4vcpu-windows-2025' && ' on Windows' || '' }}
-    runs-on: ${{ vars.RUNNER_CI || (github.event.repository.visibility == 'public' && 'ubuntu-latest' || 'blacksmith-4vcpu-ubuntu-2404') }}
+    runs-on: ${{ matrix.os == 'blacksmith-4vcpu-windows-2025' && (vars.RUNNER_CI_WINDOWS || (github.event.repository.visibility == 'public' && 'windows-latest' || 'blacksmith-4vcpu-windows-2025')) || (vars.RUNNER_CI || (github.event.repository.visibility == 'public' && 'ubuntu-latest' || 'blacksmith-4vcpu-ubuntu-2404')) }}
     strategy:
       fail-fast: false
       matrix:
-        os: [blacksmith-4vcpu-ubuntu-2404]
-        include: ${{ fromJSON(needs.select.outputs.windows) }}
+        os: [blacksmith-4vcpu-ubuntu-2404, blacksmith-4vcpu-windows-2025]
+        exclude: ${{ fromJSON(needs.select.outputs.exclude-os) }}
     defaults:
       run:
         shell: bash
