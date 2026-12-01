@@ -5,6 +5,21 @@ import { collect, createSite } from "../site.mjs";
 /** @typedef {import("../site.mjs").Site} Site */
 /** @typedef {{ kind: "url" | "custom", value: string }} Step */
 
+const HOUR_MS = 3_600_000;
+const DAY_MS = 24 * HOUR_MS;
+
+/**
+ * Noon UTC of the day before `now`. An imported visit of under 12 hours from there stays on one UTC day, so on one
+ * visitor-hash month (the salt changes with the UTC month, and a visit across it splits in two sessions), inside the
+ * default 7-day period and in the past, whatever the hour of the run.
+ *
+ * @param {number} [now] Epoch milliseconds
+ * @returns {number} Epoch milliseconds
+ */
+export function yesterdayNoon(now = Date.now()) {
+  return Math.floor(now / DAY_MS) * DAY_MS - DAY_MS + 12 * HOUR_MS;
+}
+
 /**
  * A website that exists.
  *
