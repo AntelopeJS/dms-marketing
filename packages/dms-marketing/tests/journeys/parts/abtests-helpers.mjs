@@ -1,5 +1,5 @@
 import { fixture, pick, same } from "../marketing.mjs";
-import { declare } from "./funnels-helpers.mjs";
+import { declare, yesterdayNoon } from "./funnels-helpers.mjs";
 
 /** @typedef {import("../marketing.mjs").Ctx} Ctx */
 /** @typedef {import("../site.mjs").Site} Site */
@@ -31,7 +31,7 @@ export async function split(ctx, site, spec) {
   if (spec.status === "stopped") experiment.stoppedAt = Date.now() - (spec.stoppedMinutesAgo ?? 5) * 60_000;
   const declared = await declare(ctx, site, { id, name: "Hero", steps: STEPS, experiment });
   await ctx.verify("the split is declared", [same("answer", pick(declared.body, "result", "status"), "created")], { critical: true });
-  const start = Date.now() - 3_600_000;
+  const start = yesterdayNoon();
   let counter = 0;
   const sessions = keys.flatMap((name) =>
     Array.from({ length: spec.arms[name]?.n ?? 0 }, (_, index) => {
