@@ -69,7 +69,7 @@ const toast = useToast()
 const { confirm } = useConfirm()
 
 function queryParam(key: string): string {
-  const value = route.query[key]
+  const value = Object.hasOwn(route.query, key) ? route.query[key] : undefined
   return isString(value) ? value : ''
 }
 
