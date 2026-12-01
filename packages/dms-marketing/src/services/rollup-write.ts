@@ -29,6 +29,10 @@ function isStorableTopKey(key: string): boolean {
   return !key.startsWith("$") && key !== "__proto__";
 }
 
+function topCount(record: TopEntries, key: string): number | undefined {
+  return Object.hasOwn(record, key) ? record[key] : undefined;
+}
+
 /**
  * Evicts the smallest entry once the cap is hit, bounding the row size
  * regardless of URL cardinality.
@@ -38,7 +42,7 @@ function incrementTopEntry(record: TopEntries, key: string): void {
     return;
   }
   if (
-    record[key] === undefined &&
+    topCount(record, key) === undefined &&
     Object.keys(record).length >= MAX_ENTRIES_PER_TOP_MAP
   ) {
     const smallest = Object.entries(record).reduce((min, entry) =>
@@ -46,7 +50,7 @@ function incrementTopEntry(record: TopEntries, key: string): void {
     );
     delete record[smallest[0]];
   }
-  record[key] = (record[key] ?? 0) + 1;
+  record[key] = (topCount(record, key) ?? 0) + 1;
 }
 
 /**
@@ -55,7 +59,7 @@ function incrementTopEntry(record: TopEntries, key: string): void {
  * as noise and never recover.
  */
 function decrementTopEntry(record: TopEntries, key: string): void {
-  const current = record[key];
+  const current = topCount(record, key);
   if (current === undefined) {
     return;
   }

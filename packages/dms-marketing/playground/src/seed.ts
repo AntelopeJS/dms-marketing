@@ -35,20 +35,25 @@ export function registerDemoWebsiteSeed(): void {
       return undefined;
     }
     const now = new Date();
-    await table
-      .insert({
-        _id: DEMO_WEBSITE_ID,
-        tenantId: DEFAULT_TENANT_ID,
-        name: "Demo SaaS",
-        domain: "localhost",
-        extraDomains: ["127.0.0.1"],
-        trackingEnabled: true,
-        snapshotsEnabled: true,
-        snapshotMaskText: false,
-        createdAt: now,
-        updatedAt: now,
-      })
-      .run();
+    const row: DemoWebsiteRow = {
+      _id: DEMO_WEBSITE_ID,
+      tenantId: DEFAULT_TENANT_ID,
+      name: "Demo SaaS",
+      domain: "localhost",
+      extraDomains: ["127.0.0.1"],
+      trackingEnabled: true,
+      snapshotsEnabled: true,
+      snapshotMaskText: false,
+      createdAt: now,
+      updatedAt: now,
+    };
+    try {
+      await table.insert(row).run();
+    } catch (error) {
+      if (!(await table.get(DEMO_WEBSITE_ID).run())) {
+        throw error;
+      }
+    }
     return undefined;
   });
 }
