@@ -1,6 +1,6 @@
 import { byText, check, list, mkt, num, pick, same, text } from "./marketing.mjs";
 import { history } from "./parts/overview-helpers.mjs";
-import { declare, results, session, shop } from "./parts/funnels-helpers.mjs";
+import { declare, results, session, shop, yesterdayNoon } from "./parts/funnels-helpers.mjs";
 import { journeys as window } from "./parts/funnels-window.mjs";
 
 /** @typedef {import("./marketing.mjs").Ctx} Ctx */
@@ -64,7 +64,7 @@ export const journeys = [
         tenantId: "default",
         importId: "slow-goal",
         websiteId: site.id,
-        sessions: [{ visitor: "gap", events: [{ kind: "pageview", at: new Date(Date.now() - 6 * 3_600_000).toISOString(), url: `https://${site.domain}/pricing` }, { kind: "custom", at: new Date(Date.now() - 4 * 3_600_000).toISOString(), url: `https://${site.domain}/pricing`, name: "signup" }] }],
+        sessions: [{ visitor: "gap", events: [{ kind: "pageview", at: new Date(yesterdayNoon()).toISOString(), url: `https://${site.domain}/pricing` }, { kind: "custom", at: new Date(yesterdayNoon() + 2 * 3_600_000).toISOString(), url: `https://${site.domain}/pricing`, name: "signup" }] }],
       });
       await ctx.verify("the history is imported", [same("status", pick(answer.body, "result", "status"), "imported")], { critical: true });
       const short = await results(ctx, site, "short");

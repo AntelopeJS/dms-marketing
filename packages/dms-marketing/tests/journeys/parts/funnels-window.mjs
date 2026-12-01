@@ -1,5 +1,5 @@
 import { fixture, pick, same } from "../marketing.mjs";
-import { declare, results, shop } from "./funnels-helpers.mjs";
+import { declare, results, shop, yesterdayNoon } from "./funnels-helpers.mjs";
 
 /** @typedef {import("../marketing.mjs").Ctx} Ctx */
 
@@ -15,7 +15,7 @@ export const journeys = [
     async run(/** @type {Ctx} */ ctx) {
       const site = await shop(ctx);
       await declare(ctx, site, { id: "hour", steps: STEPS, conversionWindowHours: 1 });
-      const start = Date.now() - 6 * 60 * MINUTE;
+      const start = yesterdayNoon();
       const visit = (/** @type {string} */ visitor, /** @type {[string, number][]} */ pages) => ({
         visitor,
         events: pages.map(([path, ms]) => ({ kind: "pageview", at: new Date(start + ms).toISOString(), url: `https://${site.domain}${path}` })),
