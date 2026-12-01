@@ -1,6 +1,38 @@
 # Changelog
 
 
+## v0.12.3
+
+[compare changes](https://github.com/AntelopeJS/dms-marketing/compare/v0.12.2...v0.12.3)
+
+### 🩹 Fixes
+
+- **lint:** Satisfy no-inherited-key-lookup and no-read-then-insert ([#235](https://github.com/AntelopeJS/dms-marketing/pull/235))
+
+### 📖 Documentation
+
+- Describe the layer type-check in the typecheck command ([#233](https://github.com/AntelopeJS/dms-marketing/pull/233))
+
+### 📦 Build
+
+- **deps:** Sync tooling-configs 0.10.15 ([#225](https://github.com/AntelopeJS/dms-marketing/pull/225))
+- **deps:** Update the AntelopeJS module locks ([#222](https://github.com/AntelopeJS/dms-marketing/pull/222))
+- **deps:** Update the AntelopeJS module locks ([#229](https://github.com/AntelopeJS/dms-marketing/pull/229))
+
+### 🏡 Chore
+
+- **deps:** Update dependency @antelopejs/tooling-configs to v0.10.16 ([#226](https://github.com/AntelopeJS/dms-marketing/pull/226))
+- **deps:** Update antelopejs packages ([#230](https://github.com/AntelopeJS/dms-marketing/pull/230))
+- **deps:** Update dependency @types/node to v22.20.7 ([#228](https://github.com/AntelopeJS/dms-marketing/pull/228))
+
+### ✅ Tests
+
+- **funnels:** Anchor the window journeys' visits on yesterday's noon UTC ([#234](https://github.com/AntelopeJS/dms-marketing/pull/234))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.12.2
 
 [compare changes](https://github.com/AntelopeJS/dms-marketing/compare/v0.12.1...v0.12.2)
