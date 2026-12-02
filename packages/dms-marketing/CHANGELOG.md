@@ -1,6 +1,32 @@
 # Changelog
 
 
+## v0.12.4
+
+[compare changes](https://github.com/AntelopeJS/dms-marketing/compare/v0.12.3...v0.12.4)
+
+### 🩹 Fixes
+
+- **playground:** Drop the stale vite override from pnpm-workspace.yaml ([#238](https://github.com/AntelopeJS/dms-marketing/pull/238))
+- **lint:** Satisfy antelopejs(no-inherited-key-lookup) ([#241](https://github.com/AntelopeJS/dms-marketing/pull/241))
+
+### 📦 Build
+
+- **deps:** Update the AntelopeJS module locks ([#240](https://github.com/AntelopeJS/dms-marketing/pull/240))
+
+### 🏡 Chore
+
+- **deps:** Update antelopejs packages ([#231](https://github.com/AntelopeJS/dms-marketing/pull/231))
+- **deps:** Update jsdom to v31 ([#237](https://github.com/AntelopeJS/dms-marketing/pull/237))
+
+### 🤖 CI
+
+- Drop the repo-local lockfile check and fix the playground lockfile ([#236](https://github.com/AntelopeJS/dms-marketing/pull/236))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.12.3
 
 [compare changes](https://github.com/AntelopeJS/dms-marketing/compare/v0.12.2...v0.12.3)
