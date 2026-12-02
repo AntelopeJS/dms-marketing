@@ -37,12 +37,12 @@ export const journeys = [
       const paused = await shop(ctx);
       await history(ctx, imported, [{ visitor: "h", daysAgo: 3, minutes: [0, 1], paths: ["/a", "/b"] }]);
       await mkt(ctx, "pause a site", "PUT", `/websites/${paused.id}`, { body: { trackingEnabled: false } });
-      const states = async () => Object.fromEntries(list((await mkt(ctx, "read the context", "GET", "/context")).body, "websites").map((site) => [String(site.id), site.state]));
+      const states = async () => new Map(list((await mkt(ctx, "read the context", "GET", "/context")).body, "websites").map((site) => [String(site.id), site.state]));
       const before = await states();
-      await ctx.verify("the four states", [same("waiting, imported, paused", [before[waiting.id], before[imported.id], before[paused.id]], ["waiting", "imported", "paused"])]);
+      await ctx.verify("the four states", [same("waiting, imported, paused", [before.get(waiting.id), before.get(imported.id), before.get(paused.id)], ["waiting", "imported", "paused"])]);
       await collected(ctx, "the first collected hit", imported, [pageview(imported, "/live")]);
       const after = await states();
-      await ctx.verify("live once a hit arrived", [same("state", after[imported.id], "live")]);
+      await ctx.verify("live once a hit arrived", [same("state", after.get(imported.id), "live")]);
     },
   },
 ];
