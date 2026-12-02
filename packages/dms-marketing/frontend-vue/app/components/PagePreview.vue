@@ -497,7 +497,9 @@ const {
                     fontSize: '12px',
                   }"
                 >
-                  <span class="size-1.5 rounded-full bg-red-500" />
+                  <span
+                    class="size-1.5 rounded-full bg-(--ui-color-error-500)"
+                  />
                   {{ formatNumber(pin.weight, locale) }}
                 </span>
               </div>
