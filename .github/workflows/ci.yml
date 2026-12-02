@@ -49,17 +49,39 @@ jobs:
   # declared here: none on a draft or on the `next` to default branch pull
   # request, Windows only in the nightly.
   select:
-    runs-on: ${{ vars.RUNNER_CI || (github.event.repository.visibility == 'public' && 'ubuntu-latest' || 'blacksmith-4vcpu-ubuntu-2404') }}
+    runs-on: ${{ vars.RUNNER_CI || (github.event.repository.visibility == 'public' && 'ubuntu-latest' || vars.RUNNER_CI_PRIVATE) }}
     timeout-minutes: 5
     outputs:
       tier: ${{ steps.tier.outputs.tier }}
       exclude-os: ${{ steps.tier.outputs.exclude-os }}
+      linux: ${{ steps.runners.outputs.linux }}
+      windows: ${{ steps.runners.outputs.windows }}
       run: ${{ steps.tier.outputs.run }}
       e2e: ${{ steps.tier.outputs.e2e }}
     steps:
       - name: Pick the tier with the shared rule
         id: pick
         uses: AntelopeJS/.github/.github/actions/ci-tier@v2
+      - name: Resolve the runners once for every job
+        id: runners
+        env:
+          RUNNER_CI: ${{ vars.RUNNER_CI }}
+          RUNNER_CI_WINDOWS: ${{ vars.RUNNER_CI_WINDOWS }}
+          RUNNER_CI_PRIVATE: ${{ vars.RUNNER_CI_PRIVATE }}
+          PUBLIC: ${{ github.event.repository.visibility == 'public' }}
+        run: |
+          if [[ "$PUBLIC" == true ]]; then
+            linux="${RUNNER_CI:-ubuntu-latest}"
+            windows="${RUNNER_CI_WINDOWS:-windows-latest}"
+          else
+            linux="${RUNNER_CI:-$RUNNER_CI_PRIVATE}"
+            windows="${RUNNER_CI_WINDOWS:-$RUNNER_CI_PRIVATE}"
+          fi
+          {
+            echo "linux=${linux}"
+            echo "windows=${windows}"
+          } >> "$GITHUB_OUTPUT"
+          echo "Runners: linux \`${linux}\`, windows \`${windows}\`" >> "$GITHUB_STEP_SUMMARY"
       - name: Pick the tier from the event, the target branch and the draft flag
         id: tier
         env:
@@ -81,7 +103,7 @@ jobs:
             run=false
           fi
 
-          exclude_os='[{"os":"blacksmith-4vcpu-windows-2025"}]'
+          exclude_os='[{"os":"windows"}]'
           if [[ "$tier" == nightly ]]; then
             exclude_os='[]'
           fi
@@ -104,12 +126,11 @@ jobs:
   backend:
     needs: select
     if: needs.select.outputs.run == 'true'
-    name: backend${{ matrix.os == 'blacksmith-4vcpu-windows-2025' && ' on Windows' || '' }}
-    runs-on: ${{ matrix.os == 'blacksmith-4vcpu-windows-2025' && (vars.RUNNER_CI_WINDOWS || (github.event.repository.visibility == 'public' && 'windows-latest' || 'blacksmith-4vcpu-windows-2025')) || (vars.RUNNER_CI || (github.event.repository.visibility == 'public' && 'ubuntu-latest' || 'blacksmith-4vcpu-ubuntu-2404')) }}
+    runs-on: ${{ matrix.os == 'windows' && needs.select.outputs.windows || needs.select.outputs.linux }}
     strategy:
       fail-fast: false
       matrix:
-        os: [blacksmith-4vcpu-ubuntu-2404, blacksmith-4vcpu-windows-2025]
+        os: [linux, windows]
         exclude: ${{ fromJSON(needs.select.outputs.exclude-os) }}
     defaults:
       run:
@@ -180,7 +201,7 @@ jobs:
   formal-import-claim:
     needs: select
     if: needs.select.outputs.run == 'true'
-    runs-on: ${{ vars.RUNNER_CI || (github.event.repository.visibility == 'public' && 'ubuntu-latest' || 'blacksmith-4vcpu-ubuntu-2404') }}
+    runs-on: ${{ needs.select.outputs.linux }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -214,7 +235,7 @@ jobs:
   e2e:
     needs: select
     if: needs.select.outputs.e2e != 'none'
-    runs-on: ${{ vars.RUNNER_CI || (github.event.repository.visibility == 'public' && 'ubuntu-latest' || 'blacksmith-4vcpu-ubuntu-2404') }}
+    runs-on: ${{ needs.select.outputs.linux }}
     timeout-minutes: 60
     strategy:
       fail-fast: false
@@ -286,7 +307,7 @@ jobs:
   e2e-report:
     needs: [select, e2e]
     if: always() && needs.select.outputs.e2e == 'full'
-    runs-on: ${{ vars.RUNNER_CI || (github.event.repository.visibility == 'public' && 'ubuntu-latest' || 'blacksmith-4vcpu-ubuntu-2404') }}
+    runs-on: ${{ needs.select.outputs.linux }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -330,7 +351,7 @@ jobs:
   ubuntu:
     if: always()
     needs: [select, ci, backend, formal-import-claim, e2e, e2e-report]
-    runs-on: ${{ vars.RUNNER_CI || (github.event.repository.visibility == 'public' && 'ubuntu-latest' || 'blacksmith-4vcpu-ubuntu-2404') }}
+    runs-on: ${{ needs.select.outputs.linux }}
     timeout-minutes: 5
     steps:
       - if: >-
@@ -374,7 +395,7 @@ jobs:
       - renovate-sync
       - module-locks
     if: ${{ !cancelled() }}
-    runs-on: ${{ vars.RUNNER_CI || (github.event.repository.visibility == 'public' && 'ubuntu-latest' || 'blacksmith-4vcpu-ubuntu-2404') }}
+    runs-on: ${{ needs.select.outputs.linux }}
     timeout-minutes: 5
     permissions: {}
     steps:
