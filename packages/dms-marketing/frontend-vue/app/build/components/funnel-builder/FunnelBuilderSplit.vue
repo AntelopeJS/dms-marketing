@@ -116,7 +116,7 @@ const experimentKey = defineModel<string>('experimentKey', { required: true })
           class="grid grid-cols-[1.5rem_minmax(0,1fr)_6rem_3rem_auto] items-center gap-2 sm:grid-cols-[1.5rem_minmax(0,1fr)_6rem_5rem_3rem_auto]"
         >
           <span
-            class="grid size-6 place-items-center rounded font-mono text-[11px] font-semibold"
+            class="grid size-6 place-items-center rounded font-mono text-2xs font-semibold"
             :class="
               index === 0
                 ? 'bg-elevated text-toned'

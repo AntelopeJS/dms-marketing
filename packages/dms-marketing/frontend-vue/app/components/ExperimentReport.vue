@@ -345,7 +345,7 @@ const withheldCounts = computed(() =>
           class="flex flex-wrap items-center gap-x-3 gap-y-0.5 font-mono text-sm"
         >
           <span
-            class="grid size-5 place-items-center rounded text-[10px] font-semibold"
+            class="grid size-5 place-items-center rounded text-3xs font-semibold"
             :class="armStyle(arm.letter.charCodeAt(0) - LETTER_A).chip"
           >
             {{ arm.letter }}
@@ -426,12 +426,12 @@ const withheldCounts = computed(() =>
             class="grid grid-cols-[1.25rem_minmax(0,6rem)_minmax(0,1fr)_4rem] items-center gap-2 sm:grid-cols-[1.25rem_7rem_minmax(0,1fr)_4rem] sm:gap-3"
           >
             <span
-              class="grid size-5 place-items-center rounded font-mono text-[10px] font-semibold"
+              class="grid size-5 place-items-center rounded font-mono text-3xs font-semibold"
               :class="armStyle(index).chip"
             >
               {{ letter(index) }}
             </span>
-            <span class="truncate font-mono text-[13px] text-highlighted">
+            <span class="truncate font-mono text-md text-highlighted">
               {{ arm.key }}
             </span>
             <span class="h-2 overflow-hidden rounded-full bg-elevated">
@@ -442,7 +442,7 @@ const withheldCounts = computed(() =>
               />
             </span>
             <span
-              class="text-right font-mono text-[13px] font-semibold tabular-nums text-highlighted"
+              class="text-right font-mono text-md font-semibold tabular-nums text-highlighted"
             >
               {{
                 formatPercentage(arm.conversionRate, locale, fractionDigits(2))
@@ -467,14 +467,14 @@ const withheldCounts = computed(() =>
         >
           {{ best ? signed(lift) : '—' }}
         </span>
-        <span class="font-mono text-[11px] text-dimmed">
+        <span class="font-mono text-2xs text-dimmed">
           {{
             t('page.marketing.experiment.lift_hint', {
               letter: letter(bestIndex),
             })
           }}
         </span>
-        <span v-if="interval" class="font-mono text-[11px] text-muted">
+        <span v-if="interval" class="font-mono text-2xs text-muted">
           {{ interval }}
         </span>
       </div>
@@ -485,7 +485,7 @@ const withheldCounts = computed(() =>
         <span class="text-3xl font-semibold tabular-nums text-highlighted">
           {{ pValueText }}
         </span>
-        <span class="font-mono text-[11px] text-dimmed">
+        <span class="font-mono text-2xs text-dimmed">
           {{
             t('page.marketing.experiment.p_value_hint', {
               alpha: formatNumber(experiment?.alpha ?? 0.05, locale, 3).replace(
@@ -503,7 +503,7 @@ const withheldCounts = computed(() =>
         <span class="text-3xl font-semibold tabular-nums text-highlighted">
           {{ formatNumber(totalExposed, locale) }}
         </span>
-        <span class="font-mono text-[11px] text-dimmed">
+        <span class="font-mono text-2xs text-dimmed">
           {{
             arms
               .map(
@@ -513,7 +513,7 @@ const withheldCounts = computed(() =>
               .join(' · ')
           }}
         </span>
-        <span v-if="decision" class="font-mono text-[11px] text-muted">
+        <span v-if="decision" class="font-mono text-2xs text-muted">
           {{
             t(
               'page.marketing.experiment.days_served',
@@ -568,7 +568,7 @@ const withheldCounts = computed(() =>
               class="flex items-center gap-3"
             >
               <span
-                class="grid size-5 place-items-center rounded font-mono text-[10px] font-semibold"
+                class="grid size-5 place-items-center rounded font-mono text-3xs font-semibold"
                 :class="armStyle(index).chip"
               >
                 {{ letter(index) }}
@@ -576,10 +576,7 @@ const withheldCounts = computed(() =>
               <span class="truncate font-mono text-sm text-highlighted">
                 {{ arm.key }}
               </span>
-              <span
-                v-if="index === 0"
-                class="font-mono text-[11px] text-dimmed"
-              >
+              <span v-if="index === 0" class="font-mono text-2xs text-dimmed">
                 {{ t('page.marketing.experiment.control_arm') }}
               </span>
               <span class="ms-auto font-mono text-sm text-muted">

@@ -137,7 +137,7 @@ const stateHint = computed(() =>
         :aria-label="t('page.marketing.context.switch_website')"
       >
         <span
-          class="grid size-5 place-items-center rounded bg-primary/15 font-mono text-[10px] font-semibold text-(--ui-color-primary-800) dark:text-primary"
+          class="grid size-5 place-items-center rounded bg-primary/15 font-mono text-3xs font-semibold text-(--ui-color-primary-800) dark:text-primary"
         >
           {{ initials(selected.name) }}
         </span>
@@ -145,7 +145,7 @@ const stateHint = computed(() =>
       </UButton>
       <template #website="{ item }">
         <span
-          class="grid size-6 shrink-0 place-items-center rounded bg-primary/15 font-mono text-[10px] font-semibold text-(--ui-color-primary-800) dark:text-primary"
+          class="grid size-6 shrink-0 place-items-center rounded bg-primary/15 font-mono text-3xs font-semibold text-(--ui-color-primary-800) dark:text-primary"
         >
           {{ initials(item.site.name) }}
         </span>
