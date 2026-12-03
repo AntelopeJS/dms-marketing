@@ -526,13 +526,17 @@ test("a capped body that is not JSON is a 400", () => {
     () => {
       parseJsonOr400(Buffer.from("{not json"), anything);
     },
-    (error) => error.getStatus() === 400 && error.getBody() === "invalid body",
+    (error) =>
+      error.getStatus() === 400 &&
+      error.getBody() === "$page.marketing.errors.invalid_body",
   );
   assert.throws(
     () => {
       parseJsonOr400(Buffer.from(""), anything);
     },
-    (error) => error.getStatus() === 400 && error.getBody() === "invalid body",
+    (error) =>
+      error.getStatus() === 400 &&
+      error.getBody() === "$page.marketing.errors.invalid_body",
   );
 });
 

@@ -48,9 +48,9 @@ const SNAPSHOT_CONFIG_GLOBAL = "__dmsMarketingSnapshotConfig";
 const SCROLL_ROOT_FLAG = "1";
 const NO_STORE = "private, no-store";
 
-const UNKNOWN_WEBSITE_MESSAGE = "unknown website";
-const ORIGIN_NOT_ALLOWED_MESSAGE = "origin not allowed";
-const TOO_LARGE_MESSAGE = "payload too large";
+const UNKNOWN_WEBSITE_MESSAGE = "$page.marketing.errors.website_not_found";
+const ORIGIN_NOT_ALLOWED_MESSAGE = "$page.marketing.errors.origin_not_allowed";
+const TOO_LARGE_MESSAGE = "$page.marketing.errors.payload_too_large";
 
 const REFUSED = { accepted: false };
 

@@ -449,8 +449,11 @@
         "invalid_steps": "Invalid steps: 1 to 10 steps, each a page or an event of 500 characters max.",
         "invalid_variations": "Invalid variations: 2 to 8, each with its own key, weights of 0 or more with at least one above 0.",
         "invalid_website": "Invalid website details: check the name, the domain and the extra domains.",
+        "missing_website": "This request does not say which website it is for.",
         "missing_path": "A page path is required.",
+        "origin_not_allowed": "This website does not accept requests from this origin.",
         "no_website": "This workspace tracks no website yet.",
+        "payload_too_large": "The request body is too large.",
         "retention_cut": {
           "raw_events": "Save again to confirm. On the hour, the cleanup deletes the raw events older than this ({deleted}).",
           "rollups": "Save again to confirm. On the hour, the cleanup deletes the daily statistics older than this ({deleted}, days × websites).",
