@@ -449,8 +449,11 @@
         "invalid_steps": "Étapes invalides : 1 à 10 étapes, chacune une page ou un événement de 500 caractères max.",
         "invalid_variations": "Variantes invalides : 2 à 8, chacune avec sa propre clé, des poids positifs ou nuls dont au moins un au-dessus de 0.",
         "invalid_website": "Détails du site invalides : vérifiez le nom, le domaine et les domaines supplémentaires.",
+        "missing_website": "Cette requête n'indique pas le site concerné.",
         "missing_path": "Le chemin de la page est requis.",
+        "origin_not_allowed": "Ce site n'accepte pas les requêtes de cette origine.",
         "no_website": "Cet espace ne suit encore aucun site.",
+        "payload_too_large": "Le corps de la requête est trop volumineux.",
         "retention_cut": {
           "raw_events": "Enregistrez à nouveau pour confirmer. À l'heure pile, le nettoyage supprime les événements bruts plus anciens ({deleted}).",
           "rollups": "Enregistrez à nouveau pour confirmer. À l'heure pile, le nettoyage supprime les statistiques quotidiennes plus anciennes ({deleted}, jours × sites).",

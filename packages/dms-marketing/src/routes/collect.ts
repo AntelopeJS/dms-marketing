@@ -27,8 +27,8 @@ import {
   MAX_COLLECT_BODY_BYTES,
 } from "@/types/constants";
 
-const UNKNOWN_WEBSITE_MESSAGE = "unknown website";
-const ORIGIN_NOT_ALLOWED_MESSAGE = "origin not allowed";
+const UNKNOWN_WEBSITE_MESSAGE = "$page.marketing.errors.website_not_found";
+const ORIGIN_NOT_ALLOWED_MESSAGE = "$page.marketing.errors.origin_not_allowed";
 
 /**
  * Public ingestion endpoint for the first-party tracker. No auth on purpose:

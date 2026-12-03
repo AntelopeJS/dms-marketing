@@ -4,8 +4,8 @@ import { assertValidation } from "@antelopejs/interface-api-util";
 import type { z } from "zod";
 import { HTTP_BAD_REQUEST, HTTP_PAYLOAD_TOO_LARGE } from "@/types/constants";
 
-const INVALID_BODY_MESSAGE = "invalid body";
-const TOO_LARGE_MESSAGE = "payload too large";
+const INVALID_BODY_MESSAGE = "$page.marketing.errors.invalid_body";
+const TOO_LARGE_MESSAGE = "$page.marketing.errors.payload_too_large";
 /** The gzip header: no JSON text starts with it. */
 const GZIP_MAGIC = [0x1f, 0x8b];
 
