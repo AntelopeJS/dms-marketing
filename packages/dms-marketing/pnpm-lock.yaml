@@ -70,8 +70,8 @@ importers:
         specifier: ~1.8.4
         version: 1.8.15(socks@2.8.10)
       '@antelopejs/tooling-configs':
-        specifier: 0.10.20-next.548.g28e85eb
-        version: 0.10.20-next.548.g28e85eb(knip@6.48.0)(oxfmt@0.66.0)(oxlint@1.81.0(oxlint-tsgolint@7.0.2001))(playwright-core@1.65.1)
+        specifier: ^0.10.15
+        version: 0.10.18(knip@6.48.0)(oxfmt@0.66.0)(oxlint@1.81.0(oxlint-tsgolint@7.0.2001))(playwright-core@1.65.1)
       '@types/node':
         specifier: ^22.20.7
         version: 22.20.7
@@ -267,8 +267,8 @@ packages:
   '@antelopejs/mongodb@1.8.15':
     resolution: {integrity: sha512-0k9LiAmjz/hVMbtO3AyGNXmKKNB71nNr5lVjvgQA4637myyqR+FaQKDNWoIA0tLrM/ouWgk/a07fkI0a7D+UUg==}
 
-  '@antelopejs/tooling-configs@0.10.20-next.548.g28e85eb':
-    resolution: {integrity: sha512-NQkZorMzyLuZIh3o8DqiTmtDoR0n8ml6DerZjbB1dbPnI2OwqZKY0Gnl21SjxvcHsAecZEO35KGXkE8gmtn+JA==}
+  '@antelopejs/tooling-configs@0.10.18':
+    resolution: {integrity: sha512-kTdSQ+L2VWZ0Q3AglpZcKGAbQcgGLdJdQukUXmAhZF1DsmKoLs0MWZK/62koVNm3obP9whR2DnSQkalcpRe6qw==}
     engines: {node: '>=22.18.0'}
     hasBin: true
     peerDependencies:
@@ -3454,7 +3454,7 @@ snapshots:
       - snappy
       - socks
 
-  '@antelopejs/tooling-configs@0.10.20-next.548.g28e85eb(knip@6.48.0)(oxfmt@0.66.0)(oxlint@1.81.0(oxlint-tsgolint@7.0.2001))(playwright-core@1.65.1)':
+  '@antelopejs/tooling-configs@0.10.18(knip@6.48.0)(oxfmt@0.66.0)(oxlint@1.81.0(oxlint-tsgolint@7.0.2001))(playwright-core@1.65.1)':
     dependencies:
       '@oxlint/plugins': 1.95.0
       dts-bundle-generator: 10.0.0
