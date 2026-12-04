@@ -191,11 +191,11 @@ const { t, locale } = useI18n()
                   class="size-3.5 text-dimmed"
                 />
                 <span
-                  class="flex-1 truncate font-mono text-[13px] text-highlighted"
+                  class="flex-1 truncate font-mono text-md text-highlighted"
                 >
                   {{ match.value }}
                 </span>
-                <span class="font-mono text-[11px] text-dimmed">
+                <span class="font-mono text-2xs text-dimmed">
                   {{
                     t(
                       step.kind === 'url'
@@ -221,7 +221,7 @@ const { t, locale } = useI18n()
             {{ stepHint(step)!.text }}
           </p>
         </div>
-        <span class="text-right font-mono text-[11px] text-muted md:min-w-20">
+        <span class="text-right font-mono text-2xs text-muted md:min-w-20">
           <template v-if="previewCount(step) !== null">
             <span class="font-semibold text-highlighted">
               {{ formatNumber(previewCount(step)!, locale) }}

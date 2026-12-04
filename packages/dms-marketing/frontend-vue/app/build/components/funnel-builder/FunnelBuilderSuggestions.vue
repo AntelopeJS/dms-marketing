@@ -34,10 +34,10 @@ const { t, locale } = useI18n()
           "
           @click="addStep('custom', event.value)"
         >
-          <span class="flex-1 truncate font-mono text-[13px] text-highlighted">
+          <span class="flex-1 truncate font-mono text-md text-highlighted">
             {{ event.value }}
           </span>
-          <span class="font-mono text-[11px] text-dimmed">
+          <span class="font-mono text-2xs text-dimmed">
             {{ formatNumber(event.count, locale) }}
           </span>
         </button>
@@ -50,7 +50,7 @@ const { t, locale } = useI18n()
       </li>
     </ul>
     <footer
-      class="flex items-center gap-1.5 border-t border-default px-4 py-2.5 font-mono text-[11px] text-dimmed"
+      class="flex items-center gap-1.5 border-t border-default px-4 py-2.5 font-mono text-2xs text-dimmed"
     >
       <UIcon name="i-ph-code" class="size-3.5 shrink-0" />
       <span class="min-w-0 break-words">

@@ -165,7 +165,7 @@ function showCampaigns(channel: string): void {
     <table v-else class="w-full text-sm">
       <thead>
         <tr
-          class="text-left font-mono text-[10px] tracking-widest text-dimmed uppercase"
+          class="text-left font-mono text-3xs tracking-widest text-dimmed uppercase"
         >
           <th scope="col" class="px-4 py-2 font-normal" colspan="2">
             {{ t('page.marketing.acquisition.channels.channel') }}
@@ -194,7 +194,7 @@ function showCampaigns(channel: string): void {
         >
           <!-- A channel row's size: its icon well sets the height. -->
           <td class="w-10 py-2.5 ps-4">
-            <USkeleton class="size-8 rounded-[9px]" />
+            <USkeleton class="size-8 rounded-md" />
           </td>
           <td class="px-2 py-2.5" :colspan="columns - 2">
             <USkeleton class="h-4 w-full" />
@@ -262,7 +262,7 @@ function showCampaigns(channel: string): void {
           </td>
           <td v-if="compared" class="px-4 py-2.5 text-right">
             <span
-              class="rounded px-1.5 py-0.5 font-mono text-[11px] whitespace-nowrap tabular-nums"
+              class="rounded px-1.5 py-0.5 font-mono text-2xs whitespace-nowrap tabular-nums"
               :class="deltaClass(row.delta)"
             >
               {{ deltaLabel(row.delta) }}

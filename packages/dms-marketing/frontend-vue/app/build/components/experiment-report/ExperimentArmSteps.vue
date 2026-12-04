@@ -35,7 +35,7 @@ const { t, locale } = useI18n()
         <span
           v-for="(arm, index) in arms"
           :key="arm.key"
-          class="grid size-5 place-items-center rounded font-mono text-[10px] font-semibold"
+          class="grid size-5 place-items-center rounded font-mono text-3xs font-semibold"
           :class="armStyle(index).chip"
         >
           {{ letter(index) }}
@@ -67,7 +67,7 @@ const { t, locale } = useI18n()
         </span>
         <span class="min-w-0">
           <span
-            class="block truncate font-mono text-[13px] text-highlighted"
+            class="block truncate font-mono text-md text-highlighted"
             :title="step.value"
           >
             {{ step.value }}
@@ -92,7 +92,7 @@ const { t, locale } = useI18n()
             class="grid grid-cols-[1.25rem_minmax(0,1fr)_auto] items-center gap-2"
           >
             <span
-              class="grid size-5 place-items-center rounded font-mono text-[10px] font-semibold"
+              class="grid size-5 place-items-center rounded font-mono text-3xs font-semibold"
               :class="armStyle(index).chip"
             >
               {{ letter(index) }}
@@ -107,13 +107,13 @@ const { t, locale } = useI18n()
             <!-- Nobody exposed to the arm: no share to give, not 0 %. -->
             <span
               v-if="arm.exposedSessions === 0"
-              class="min-w-[7.5rem] text-right font-mono text-[11px] text-dimmed"
+              class="min-w-[7.5rem] text-right font-mono text-2xs text-dimmed"
             >
               —
             </span>
             <span
               v-else
-              class="min-w-[7.5rem] text-right font-mono text-[11px] whitespace-nowrap tabular-nums"
+              class="min-w-[7.5rem] text-right font-mono text-2xs whitespace-nowrap tabular-nums"
             >
               <span class="font-semibold text-highlighted">
                 {{

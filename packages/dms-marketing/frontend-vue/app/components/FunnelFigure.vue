@@ -401,7 +401,7 @@ const coverageDate = computed(() =>
             </span>
             <span class="min-w-0">
               <span
-                class="block truncate font-mono text-[13px] text-highlighted"
+                class="block truncate font-mono text-md text-highlighted"
                 :title="row.step.value"
               >
                 {{ row.step.value }}
@@ -453,7 +453,7 @@ const coverageDate = computed(() =>
                 {{ shareLabel(row.sessions, index) }}
               </span>
               <span
-                class="block font-mono text-[10px] whitespace-nowrap text-dimmed"
+                class="block font-mono text-3xs whitespace-nowrap text-dimmed"
               >
                 {{
                   t(
@@ -464,7 +464,7 @@ const coverageDate = computed(() =>
                 }}
               </span>
               <span
-                class="block font-mono text-[10px] whitespace-nowrap text-dimmed"
+                class="block font-mono text-3xs whitespace-nowrap text-dimmed"
               >
                 {{ shareCaption(index) }}
               </span>
@@ -478,7 +478,7 @@ const coverageDate = computed(() =>
             <span class="hidden md:block" />
             <span class="min-w-0">
               <span
-                class="inline-flex max-w-full flex-wrap items-center gap-x-1.5 rounded border px-2 py-0.5 font-mono text-[11px]"
+                class="inline-flex max-w-full flex-wrap items-center gap-x-1.5 rounded border px-2 py-0.5 font-mono text-2xs"
                 :class="
                   transitions[index]!.lost > 0
                     ? 'border-error/30 bg-error/10 text-error'

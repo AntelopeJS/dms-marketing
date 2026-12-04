@@ -132,7 +132,7 @@ function stepsKey(steps: MarketingFunnelStep[]): string {
           <span
             v-for="step in template.steps"
             :key="step.value"
-            class="max-w-full truncate rounded border px-1.5 py-0.5 font-mono text-[11px]"
+            class="max-w-full truncate rounded border px-1.5 py-0.5 font-mono text-2xs"
             :class="
               step.kind === 'custom'
                 ? 'border-primary/40 text-primary'

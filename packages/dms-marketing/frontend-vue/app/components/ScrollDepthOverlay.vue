@@ -158,7 +158,7 @@ function onPointerMove(event: PointerEvent): void {
       }"
     >
       <span
-        class="absolute right-2 top-0 -translate-y-1/2 rounded-full bg-default/90 px-1.5 py-0.5 font-mono text-[11px] font-medium text-highlighted shadow"
+        class="absolute right-2 top-0 -translate-y-1/2 rounded-full bg-default/90 px-1.5 py-0.5 font-mono text-2xs font-medium text-highlighted shadow"
         :title="
           t('page.marketing.pages.scroll.reach_line', { percent: mark.percent })
         "

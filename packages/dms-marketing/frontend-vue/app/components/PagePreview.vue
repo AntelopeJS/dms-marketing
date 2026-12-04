@@ -519,7 +519,7 @@ const {
                  below is not page, and must not read as a blank part of it. -->
             <p
               v-if="filled"
-              class="mx-auto flex items-center justify-center gap-1.5 border-t border-dashed border-accented py-2 text-[11px] text-dimmed"
+              class="mx-auto flex items-center justify-center gap-1.5 border-t border-dashed border-accented py-2 text-2xs text-dimmed"
               :style="{ width: `${surfaceWidth}px` }"
             >
               <UIcon name="i-ph-arrow-line-down" class="size-3.5" />
