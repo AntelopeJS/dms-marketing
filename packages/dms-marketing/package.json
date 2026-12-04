@@ -56,7 +56,7 @@
     "typecheck:layer": "env -u npm_config_shamefully_hoist ajs dms verify-source -q -m frontend-vue && pnpm run types:layer && pnpm --dir frontend-vue exec tsc --noEmit -p tests",
     "knip": "knip --dependencies",
     "knip:all": "knip",
-    "lint:design": "pnpm --dir frontend-vue exec eslint ."
+    "lint:design": "pnpm --dir frontend-vue lint:design"
   },
   "dependencies": {
     "@antelopejs/interface-api": "~0.3.0",
