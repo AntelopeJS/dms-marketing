@@ -111,11 +111,11 @@ describe("what a project installs from the registry", function () {
       );
     assert.equal(
       source.dependencies["@antelopejs/interface-dms-marketing"],
-      "workspace:^",
+      "workspace:~",
     );
     assert.equal(
       manifest.dependencies["@antelopejs/interface-dms-marketing"],
-      `^${repoManifest("packages/interface-dms-marketing/package.json").version}`,
+      `~${repoManifest("packages/interface-dms-marketing/package.json").version}`,
     );
     assert.match(
       repoManifest("packages/dms-marketing/frontend-vue/package.json").engines[

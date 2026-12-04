@@ -17,7 +17,7 @@ The browser scripts the module serves, `tracker` and `snapshot`, are TypeScript 
 
 ## Versioning
 
-The module names the interface as `workspace:^`, so `pnpm pack` writes `^<interface version in the tree>` and no release hook rewrites it. Release the interface before the module. The interface's release commit runs `sync`, which refreshes the README compatibility table. `release.yml` releases each package through the shared `release-npm-public.yml@v2`.
+The module names the interface as `workspace:~`, so `pnpm pack` writes `~<interface version in the tree>` and no release hook rewrites it. Release the interface before the module. The interface's release commit runs `sync`, which refreshes the README compatibility table. `release.yml` releases each package through the shared `release-npm-public.yml@v2`.
 
 ## Tests
 
