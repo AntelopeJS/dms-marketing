@@ -1,6 +1,27 @@
 # Changelog
 
 
+## v0.12.5
+
+[compare changes](https://github.com/AntelopeJS/dms-marketing/compare/v0.12.4...v0.12.5)
+
+### 🩹 Fixes
+
+- **api:** Answer refusals with i18n keys ([#246](https://github.com/AntelopeJS/dms-marketing/pull/246))
+
+### 📦 Build
+
+- **deps:** Update the AntelopeJS module locks ([#245](https://github.com/AntelopeJS/dms-marketing/pull/245))
+- **deps:** Update the AntelopeJS module locks ([#248](https://github.com/AntelopeJS/dms-marketing/pull/248))
+
+### 🏡 Chore
+
+- **deps:** Update antelopejs packages ([#247](https://github.com/AntelopeJS/dms-marketing/pull/247))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.12.4
 
 [compare changes](https://github.com/AntelopeJS/dms-marketing/compare/v0.12.3...v0.12.4)
