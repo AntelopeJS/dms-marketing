@@ -22,9 +22,12 @@ const CHANNEL_STYLES = new Map<string, ChannelStyle>(
     },
     email: {
       icon: 'i-ph-envelope-simple',
-      bar: 'bg-violet-600 dark:bg-violet-400',
+      bar: 'bg-(--ui-color-secondary-600) dark:bg-(--ui-color-secondary-400)',
     },
-    referral: { icon: 'i-ph-link', bar: 'bg-amber-500 dark:bg-amber-300' },
+    referral: {
+      icon: 'i-ph-link',
+      bar: 'bg-(--ui-color-warning-500) dark:bg-(--ui-color-warning-300)',
+    },
     social: {
       icon: 'i-ph-share-network',
       bar: 'bg-pink-600 dark:bg-pink-400',

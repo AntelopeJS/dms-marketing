@@ -1,0 +1,121 @@
+{
+  "app/build/components/experiment-report/ExperimentArmSteps.vue": {
+    "dms/no-off-scale-text": {
+      "count": 5
+    }
+  },
+  "app/build/components/funnel-builder/FunnelBuilderPreview.vue": {
+    "dms/no-off-scale-text": {
+      "count": 2
+    }
+  },
+  "app/build/components/funnel-builder/FunnelBuilderSplit.vue": {
+    "dms/no-off-scale-text": {
+      "count": 1
+    }
+  },
+  "app/build/components/funnel-builder/FunnelBuilderSteps.vue": {
+    "dms/no-off-scale-text": {
+      "count": 3
+    }
+  },
+  "app/build/components/funnel-builder/FunnelBuilderSuggestions.vue": {
+    "dms/no-off-scale-text": {
+      "count": 3
+    },
+    "dms/no-raw-control": {
+      "count": 1
+    }
+  },
+  "app/build/components/funnel-figure/FunnelDefinitionCard.vue": {
+    "dms/no-off-scale-text": {
+      "count": 1
+    }
+  },
+  "app/build/components/page-preview/PagePreviewLegend.vue": {
+    "dms/no-off-scale-text": {
+      "count": 4
+    }
+  },
+  "app/build/components/pages-explorer/PagesExplorerList.vue": {
+    "dms/no-off-scale-text": {
+      "count": 3
+    },
+    "dms/no-raw-control": {
+      "count": 1
+    }
+  },
+  "app/components/ChannelsCard.vue": {
+    "dms/no-off-scale-radius": {
+      "count": 1
+    },
+    "dms/no-off-scale-text": {
+      "count": 2
+    },
+    "dms/no-raw-control": {
+      "count": 2
+    }
+  },
+  "app/components/ExperimentReport.vue": {
+    "dms/no-off-scale-text": {
+      "count": 11
+    }
+  },
+  "app/components/FunnelFigure.vue": {
+    "dms/no-off-scale-text": {
+      "count": 4
+    }
+  },
+  "app/components/FunnelTemplates.vue": {
+    "dms/no-off-scale-text": {
+      "count": 1
+    },
+    "dms/no-raw-control": {
+      "count": 2
+    }
+  },
+  "app/components/HeatmapCanvas.vue": {
+    "dms/no-hard-colour": {
+      "count": 2
+    }
+  },
+  "app/components/PagePreview.vue": {
+    "dms/no-hard-colour": {
+      "count": 4
+    },
+    "dms/no-off-scale-text": {
+      "count": 1
+    }
+  },
+  "app/components/ScrollDepthOverlay.vue": {
+    "dms/no-hard-colour": {
+      "count": 5
+    },
+    "dms/no-off-scale-text": {
+      "count": 1
+    }
+  },
+  "app/components/TopListTabs.vue": {
+    "dms/no-off-scale-text": {
+      "count": 6
+    }
+  },
+  "app/components/WebsiteCard.vue": {
+    "dms/no-off-scale-text": {
+      "count": 2
+    },
+    "dms/no-raw-control": {
+      "count": 1
+    }
+  },
+  "app/components/WebsitePicker.vue": {
+    "dms/no-off-scale-text": {
+      "count": 2
+    }
+  },
+  "app/utils/channels.ts": {
+    "dms/no-hard-colour": {
+      "count": 6
+    }
+  }
+}
