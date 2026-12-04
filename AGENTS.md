@@ -15,6 +15,8 @@ Each package keeps its own `pnpm-lock.yaml` (`shared-workspace-lockfile=false`).
 
 The browser scripts the module serves, `tracker` and `snapshot`, are TypeScript modules under `packages/dms-marketing/static/`, one entry per script, typed against the DOM lib by `static/tsconfig.json` (the module's `typecheck` runs it). `build` bundles each entry into `dist/static/<name>.js` with `scripts/build-static.mts`, and `src/services/static-script.ts` serves that file. The unit suite bundles the capture script's pure parts from `static/snapshot/pure-parts.ts`.
 
+The Vue layer's ESLint config appends the design-system rules of `@antelopejs/dms-eslint-plugin`. `frontend-vue/eslint-suppressions.json` records the findings that predate them, as ESLint bulk suppressions. A new finding fails `lint`, and so does a recorded finding that no longer occurs. After you fix a recorded finding, run `pnpm --dir packages/dms-marketing/frontend-vue exec eslint . --prune-suppressions` and commit the file. `pnpm --dir packages/dms-marketing lint:design` runs that ESLint pass alone.
+
 ## Versioning
 
 The module names the interface as `workspace:~`, so `pnpm pack` writes `~<interface version in the tree>` and no release hook rewrites it. Release the interface before the module. The interface's release commit runs `sync`, which refreshes the README compatibility table. `release.yml` releases each package through the shared `release-npm-public.yml@v2`.
