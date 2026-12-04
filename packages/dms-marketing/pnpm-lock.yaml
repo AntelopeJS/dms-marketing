@@ -71,7 +71,7 @@ importers:
         version: 1.8.15(socks@2.8.10)
       '@antelopejs/tooling-configs':
         specifier: ^0.10.15
-        version: 0.10.18(knip@6.48.0)(oxfmt@0.66.0)(oxlint@1.81.0(oxlint-tsgolint@7.0.2001))(playwright-core@1.65.1)
+        version: 0.10.19(knip@6.48.0)(oxfmt@0.66.0)(oxlint@1.81.0(oxlint-tsgolint@7.0.2001))(playwright-core@1.65.1)
       '@types/node':
         specifier: ^22.20.7
         version: 22.20.7
@@ -278,8 +278,8 @@ packages:
   '@antelopejs/mongodb@1.8.15':
     resolution: {integrity: sha512-0k9LiAmjz/hVMbtO3AyGNXmKKNB71nNr5lVjvgQA4637myyqR+FaQKDNWoIA0tLrM/ouWgk/a07fkI0a7D+UUg==}
 
-  '@antelopejs/tooling-configs@0.10.18':
-    resolution: {integrity: sha512-kTdSQ+L2VWZ0Q3AglpZcKGAbQcgGLdJdQukUXmAhZF1DsmKoLs0MWZK/62koVNm3obP9whR2DnSQkalcpRe6qw==}
+  '@antelopejs/tooling-configs@0.10.19':
+    resolution: {integrity: sha512-ORneFLvOwds36MnYKq9A0e1YIEhnbF4ZxD1/6tYjRgJWutmZy4X88CJyutUT2HOWo1dT2Nyo6cJv6agoU3CA1w==}
     engines: {node: '>=22.18.0'}
     hasBin: true
     peerDependencies:
@@ -1631,6 +1631,10 @@ packages:
 
   brace-expansion@5.1.0:
     resolution: {integrity: sha512-aa11Dv491GKnYqxaul3aRJ0szew7yMJMfZPnqD44NjGrZXoj62l41OEDDpdpC4eE2P88vBFfLuSyRhpG91NUvg==}
+    engines: {node: 20 || >=22}
+
+  brace-expansion@5.1.2:
+    resolution: {integrity: sha512-ELhY3JEerIBbhgW+rh0/8glkZAaMqn1x3BAvp3yTULSEGozMK/5PT6WTdBgsdvJqwwmv7MAQNOydfYbvK1Vgfw==}
     engines: {node: 20 || >=22}
 
   braces@3.0.3:
@@ -3461,7 +3465,7 @@ snapshots:
       - snappy
       - socks
 
-  '@antelopejs/tooling-configs@0.10.18(knip@6.48.0)(oxfmt@0.66.0)(oxlint@1.81.0(oxlint-tsgolint@7.0.2001))(playwright-core@1.65.1)':
+  '@antelopejs/tooling-configs@0.10.19(knip@6.48.0)(oxfmt@0.66.0)(oxlint@1.81.0(oxlint-tsgolint@7.0.2001))(playwright-core@1.65.1)':
     dependencies:
       '@oxlint/plugins': 1.95.0
       dts-bundle-generator: 10.0.0
@@ -4400,6 +4404,10 @@ snapshots:
     dependencies:
       balanced-match: 4.0.4
 
+  brace-expansion@5.1.2:
+    dependencies:
+      balanced-match: 4.0.4
+
   braces@3.0.3:
     dependencies:
       fill-range: 7.1.1
@@ -5218,7 +5226,7 @@ snapshots:
 
   minimatch@10.2.6:
     dependencies:
-      brace-expansion: 5.1.0
+      brace-expansion: 5.1.2
 
   minimatch@11.0.9:
     dependencies:
