@@ -27,7 +27,7 @@ const { t, locale } = useI18n()
         <UButton
           color="neutral"
           variant="ghost"
-          class="flex h-auto w-full items-center gap-2 rounded-none px-4 py-2 active:scale-100 text-left font-normal hover:bg-elevated/60"
+          class="flex w-full items-center gap-2 rounded-none px-4 py-2 text-left font-normal hover:bg-elevated/60"
           :aria-label="
             t('page.marketing.builder.add_event_step', {
               name: event.value,

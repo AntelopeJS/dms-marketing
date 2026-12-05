@@ -1,4 +1,4 @@
-import { Schema } from "@antelopejs/interface-database";
+import { Schema, type Table } from "@antelopejs/interface-database";
 import type { WriteValue } from "@antelopejs/interface-database/common";
 
 export const DAY_MS = 86_400_000;
@@ -7,7 +7,7 @@ export const DAY_MS = 86_400_000;
 export type Row = { _id: string } & Record<string, WriteValue>;
 
 export function table(schema: string, name: string, instance?: string) {
-  const found = Schema.get<Record<string, Row>>(schema)
+  const found: Table<Row> | undefined = Schema.get(schema)
     ?.instance(instance)
     .table(name);
   if (!found) {

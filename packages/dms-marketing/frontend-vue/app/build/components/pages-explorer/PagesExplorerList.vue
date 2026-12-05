@@ -38,7 +38,7 @@ const { t, locale } = useI18n()
       <UButton
         color="neutral"
         variant="ghost"
-        class="flex h-auto w-full flex-col items-stretch gap-1 rounded-lg active:scale-100 border px-3 py-2 text-left font-normal transition-colors"
+        class="flex w-full flex-col items-stretch gap-1 rounded-lg border px-3 py-2 text-left font-normal transition-colors"
         :class="
           page.path === selectedPath
             ? 'border-primary bg-primary/10 hover:bg-primary/10'
