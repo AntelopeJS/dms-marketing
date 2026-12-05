@@ -15,7 +15,7 @@ Each package keeps its own `pnpm-lock.yaml` (`shared-workspace-lockfile=false`).
 
 The browser scripts the module serves, `tracker` and `snapshot`, are TypeScript modules under `packages/dms-marketing/static/`, one entry per script, typed against the DOM lib by `static/tsconfig.json` (the module's `typecheck` runs it). `build` bundles each entry into `dist/static/<name>.js` with `scripts/build-static.mts`, and `src/services/static-script.ts` serves that file. The unit suite bundles the capture script's pure parts from `static/snapshot/pure-parts.ts`.
 
-The Vue layer's ESLint config appends the design-system rules of `@antelopejs/dms-eslint-plugin`. `frontend-vue/eslint-suppressions.json` records the findings that predate them, as ESLint bulk suppressions. A new finding fails `lint`, and so does a recorded finding that no longer occurs. After you fix a recorded finding, run `pnpm --dir packages/dms-marketing/frontend-vue exec eslint . --prune-suppressions` and commit the file. `pnpm --dir packages/dms-marketing lint:design` runs that ESLint pass alone.
+The Vue layer's ESLint config appends the design-system rules of `@antelopejs/dms-eslint-plugin`, and every finding fails `lint`. The layer keeps no ESLint bulk suppressions: `lint` runs the plugin's `dms-no-suppressions` first, which fails on any `eslint-suppressions.json` in the layer. A case the design system has no token or atom for gets one in the DMS, not a suppression. `pnpm --dir packages/dms-marketing lint:design` runs the ESLint pass alone.
 
 ## Versioning
 
