@@ -234,7 +234,7 @@ function resume(): Promise<void> {
       <div class="border-y border-default">
         <!-- The window the three counts cover, whatever period the other
              pages show. -->
-        <p class="px-4 pt-1.5 text-right font-mono text-[10px] text-dimmed">
+        <p class="px-4 pt-1.5 text-right font-mono text-3xs text-dimmed">
           {{ t('page.marketing.websites.stats.window') }}
         </p>
         <dl class="grid grid-cols-3">
@@ -268,7 +268,7 @@ function resume(): Promise<void> {
             <span
               v-for="host in card.extraDomains"
               :key="host"
-              class="max-w-full truncate rounded bg-elevated px-1.5 py-0.5 font-mono text-[11px] text-toned"
+              class="max-w-full truncate rounded bg-elevated px-1.5 py-0.5 font-mono text-2xs text-toned"
             >
               {{ host }}
             </span>
@@ -290,9 +290,10 @@ function resume(): Promise<void> {
             {{ t('page.marketing.websites.snapshots') }}
           </dt>
           <dd class="ml-auto">
-            <button
-              type="button"
-              class="cursor-pointer rounded-full"
+            <UButton
+              color="neutral"
+              variant="link"
+              class="rounded-full p-0"
               :title="
                 t('page.marketing.websites.snapshots_edit', { name: card.name })
               "
@@ -312,7 +313,7 @@ function resume(): Promise<void> {
                     : t('page.marketing.websites.snapshots_off')
                 "
               />
-            </button>
+            </UButton>
           </dd>
         </div>
         <div

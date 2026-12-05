@@ -96,8 +96,6 @@ const PANE_HEIGHT = 620
 const OVERFLOW_TOLERANCE = 1.05
 /** The upload cap of a backend that does not say its own. */
 const DEFAULT_SNAPSHOT_BYTE_CAP = 1024 * 1024
-const LIGHT_CANVAS = '#ffffff'
-const DARK_CANVAS = '#111111'
 
 const api = useMarketingApi()
 const { t, locale } = useI18n()
@@ -467,8 +465,7 @@ const {
                   :style="{
                     height: `${frameHeight}px`,
                     colorScheme: snapshotScheme,
-                    backgroundColor:
-                      snapshotScheme === 'dark' ? DARK_CANVAS : LIGHT_CANVAS,
+                    backgroundColor: 'Canvas',
                   }"
                   sandbox="allow-same-origin"
                   scrolling="no"
@@ -489,15 +486,17 @@ const {
                   v-for="pin in pins"
                   :key="pin.key"
                   aria-hidden="true"
-                  class="pointer-events-none absolute flex -translate-x-1/2 -translate-y-1/2 items-center gap-1 rounded-full bg-neutral-900/90 px-2 py-0.5 font-mono font-semibold text-white shadow"
+                  class="pointer-events-none absolute flex -translate-x-1/2 -translate-y-1/2 items-center gap-1 rounded-full bg-media-overlay/90 px-2 py-0.5 font-mono font-semibold text-on-media-overlay shadow"
                   :style="{
                     left: `${pin.left * scale}px`,
                     top: `${pin.top * scale}px`,
                     zoom: 1 / scale,
-                    fontSize: '12px',
+                    fontSize: 'var(--text-xs)',
                   }"
                 >
-                  <span class="size-1.5 rounded-full bg-red-500" />
+                  <span
+                    class="size-1.5 rounded-full bg-(--ui-color-error-500)"
+                  />
                   {{ formatNumber(pin.weight, locale) }}
                 </span>
               </div>
@@ -517,7 +516,7 @@ const {
                  below is not page, and must not read as a blank part of it. -->
             <p
               v-if="filled"
-              class="mx-auto flex items-center justify-center gap-1.5 border-t border-dashed border-accented py-2 text-[11px] text-dimmed"
+              class="mx-auto flex items-center justify-center gap-1.5 border-t border-dashed border-accented py-2 text-2xs text-dimmed"
               :style="{ width: `${surfaceWidth}px` }"
             >
               <UIcon name="i-ph-arrow-line-down" class="size-3.5" />

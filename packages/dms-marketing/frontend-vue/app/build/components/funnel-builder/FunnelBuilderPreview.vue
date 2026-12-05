@@ -64,7 +64,7 @@ const { t, locale } = useI18n()
           class="flex flex-col gap-1"
         >
           <div class="flex items-center gap-2 text-xs">
-            <span class="w-4 shrink-0 font-mono text-[11px] text-dimmed">
+            <span class="w-4 shrink-0 font-mono text-2xs text-dimmed">
               {{ index + 1 }}
             </span>
             <span
@@ -75,7 +75,7 @@ const { t, locale } = useI18n()
             </span>
             <span
               v-if="stepRate(index)"
-              class="shrink-0 font-mono text-[11px] text-dimmed"
+              class="shrink-0 font-mono text-2xs text-dimmed"
               :title="t('page.marketing.builder.step_rate')"
             >
               {{ stepRate(index) }}

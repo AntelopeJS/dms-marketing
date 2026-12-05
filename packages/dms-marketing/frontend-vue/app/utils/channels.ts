@@ -10,29 +10,18 @@ const NEUTRAL_STYLE: ChannelStyle = {
 }
 
 /**
- * A categorical palette: six hues told apart in both themes, none of them the
- * green and orange that mean "good" and "watch out" elsewhere in the module.
+ * The categorical data palette: six distinct steps, told apart in both themes,
+ * leaving out `data-2` (orange) and `data-6` (green), which mean "watch out"
+ * and "good" elsewhere in the module.
  */
 const CHANNEL_STYLES = new Map<string, ChannelStyle>(
   Object.entries({
-    direct: { icon: 'i-ph-arrow-elbow-down-right', bar: 'bg-primary' },
-    organic: {
-      icon: 'i-ph-magnifying-glass',
-      bar: 'bg-blue-600 dark:bg-blue-400',
-    },
-    email: {
-      icon: 'i-ph-envelope-simple',
-      bar: 'bg-violet-600 dark:bg-violet-400',
-    },
-    referral: { icon: 'i-ph-link', bar: 'bg-amber-500 dark:bg-amber-300' },
-    social: {
-      icon: 'i-ph-share-network',
-      bar: 'bg-pink-600 dark:bg-pink-400',
-    },
-    paid: {
-      icon: 'i-ph-currency-eur',
-      bar: 'bg-slate-700 dark:bg-slate-300',
-    },
+    direct: { icon: 'i-ph-arrow-elbow-down-right', bar: 'bg-data-1' },
+    organic: { icon: 'i-ph-magnifying-glass', bar: 'bg-data-3' },
+    email: { icon: 'i-ph-envelope-simple', bar: 'bg-data-7' },
+    referral: { icon: 'i-ph-link', bar: 'bg-data-4' },
+    social: { icon: 'i-ph-share-network', bar: 'bg-data-5' },
+    paid: { icon: 'i-ph-currency-eur', bar: 'bg-data-8' },
   }),
 )
 

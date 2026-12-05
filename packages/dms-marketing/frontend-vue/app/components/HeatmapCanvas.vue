@@ -55,10 +55,10 @@ function drawIntensity(ctx: CanvasRenderingContext2D): void {
   for (const point of props.points) {
     const px = point.x * props.width
     const py = point.y * props.height
-    const alpha = Math.max(point.weight / reference, MIN_POINT_ALPHA)
     const gradient = ctx.createRadialGradient(px, py, 0, px, py, POINT_RADIUS)
-    gradient.addColorStop(0, `rgba(0, 0, 0, ${alpha})`)
-    gradient.addColorStop(1, 'rgba(0, 0, 0, 0)')
+    gradient.addColorStop(0, 'black')
+    gradient.addColorStop(1, 'transparent')
+    ctx.globalAlpha = Math.max(point.weight / reference, MIN_POINT_ALPHA)
     ctx.fillStyle = gradient
     ctx.fillRect(
       px - POINT_RADIUS,

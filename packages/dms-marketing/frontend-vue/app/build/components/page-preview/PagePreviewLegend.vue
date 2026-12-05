@@ -34,7 +34,7 @@ const { t, locale } = useI18n()
           class="h-2 rounded-full"
           :style="{ backgroundImage: heatLegendGradient() }"
         />
-        <span class="flex justify-between text-[10px] text-dimmed">
+        <span class="flex justify-between text-3xs text-dimmed">
           <span>{{ t('page.marketing.pages.density_few') }}</span>
           <span>{{ t('page.marketing.pages.density_many') }}</span>
         </span>
@@ -52,7 +52,7 @@ const { t, locale } = useI18n()
           >
             <span class="flex items-start justify-between gap-2">
               <span
-                class="truncate text-[13px] font-medium text-highlighted"
+                class="truncate text-md font-medium text-highlighted"
                 :class="element.text ? '' : 'font-mono'"
                 :title="element.text || element.selector"
               >
@@ -70,7 +70,7 @@ const { t, locale } = useI18n()
             </span>
             <span
               v-if="element.text"
-              class="truncate font-mono text-[10px] text-dimmed"
+              class="truncate font-mono text-3xs text-dimmed"
               :title="element.selector"
             >
               {{ element.selector }}
@@ -85,7 +85,7 @@ const { t, locale } = useI18n()
         class="h-2 rounded-full"
         :style="{ backgroundImage: heatLegendGradient(true) }"
       />
-      <span class="flex justify-between text-[10px] text-dimmed">
+      <span class="flex justify-between text-3xs text-dimmed">
         <span>{{ t('page.marketing.pages.scroll.legend_all') }}</span>
         <span>{{ t('page.marketing.pages.scroll.legend_few') }}</span>
       </span>
