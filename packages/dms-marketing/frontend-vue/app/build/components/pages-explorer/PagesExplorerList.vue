@@ -35,12 +35,13 @@ const { t, locale } = useI18n()
     ]"
   >
     <li v-for="page in rows" :key="page.path">
-      <button
-        type="button"
-        class="flex w-full flex-col gap-1 rounded-lg border px-3 py-2 text-left transition-colors"
+      <UButton
+        color="neutral"
+        variant="ghost"
+        class="flex h-auto w-full flex-col items-stretch gap-1 rounded-lg active:scale-100 border px-3 py-2 text-left font-normal transition-colors"
         :class="
           page.path === selectedPath
-            ? 'border-primary bg-primary/10'
+            ? 'border-primary bg-primary/10 hover:bg-primary/10'
             : 'border-transparent hover:bg-elevated'
         "
         :title="page.path"
@@ -114,7 +115,7 @@ const { t, locale } = useI18n()
             />
           </span>
         </span>
-      </button>
+      </UButton>
     </li>
   </ul>
 </template>

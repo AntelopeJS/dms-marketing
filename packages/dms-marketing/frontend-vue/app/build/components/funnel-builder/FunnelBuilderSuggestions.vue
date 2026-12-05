@@ -24,9 +24,10 @@ const { t, locale } = useI18n()
     </header>
     <ul class="divide-y divide-default">
       <li v-for="event in suggestions.events.slice(0, 6)" :key="event.value">
-        <button
-          type="button"
-          class="flex w-full items-center gap-2 px-4 py-2 text-left hover:bg-elevated/60"
+        <UButton
+          color="neutral"
+          variant="ghost"
+          class="flex h-auto w-full items-center gap-2 rounded-none px-4 py-2 active:scale-100 text-left font-normal hover:bg-elevated/60"
           :aria-label="
             t('page.marketing.builder.add_event_step', {
               name: event.value,
@@ -40,7 +41,7 @@ const { t, locale } = useI18n()
           <span class="font-mono text-2xs text-dimmed">
             {{ formatNumber(event.count, locale) }}
           </span>
-        </button>
+        </UButton>
       </li>
       <li
         v-if="suggestions.events.length === 0"
