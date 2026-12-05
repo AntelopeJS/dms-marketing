@@ -96,8 +96,6 @@ const PANE_HEIGHT = 620
 const OVERFLOW_TOLERANCE = 1.05
 /** The upload cap of a backend that does not say its own. */
 const DEFAULT_SNAPSHOT_BYTE_CAP = 1024 * 1024
-const LIGHT_CANVAS = '#ffffff'
-const DARK_CANVAS = '#111111'
 
 const api = useMarketingApi()
 const { t, locale } = useI18n()
@@ -467,8 +465,7 @@ const {
                   :style="{
                     height: `${frameHeight}px`,
                     colorScheme: snapshotScheme,
-                    backgroundColor:
-                      snapshotScheme === 'dark' ? DARK_CANVAS : LIGHT_CANVAS,
+                    backgroundColor: 'Canvas',
                   }"
                   sandbox="allow-same-origin"
                   scrolling="no"
@@ -489,12 +486,12 @@ const {
                   v-for="pin in pins"
                   :key="pin.key"
                   aria-hidden="true"
-                  class="pointer-events-none absolute flex -translate-x-1/2 -translate-y-1/2 items-center gap-1 rounded-full bg-neutral-900/90 px-2 py-0.5 font-mono font-semibold text-white shadow"
+                  class="pointer-events-none absolute flex -translate-x-1/2 -translate-y-1/2 items-center gap-1 rounded-full bg-media-overlay/90 px-2 py-0.5 font-mono font-semibold text-on-media-overlay shadow"
                   :style="{
                     left: `${pin.left * scale}px`,
                     top: `${pin.top * scale}px`,
                     zoom: 1 / scale,
-                    fontSize: '12px',
+                    fontSize: 'var(--text-xs)',
                   }"
                 >
                   <span

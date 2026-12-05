@@ -290,9 +290,10 @@ function resume(): Promise<void> {
             {{ t('page.marketing.websites.snapshots') }}
           </dt>
           <dd class="ml-auto">
-            <button
-              type="button"
-              class="cursor-pointer rounded-full"
+            <UButton
+              color="neutral"
+              variant="link"
+              class="rounded-full p-0"
               :title="
                 t('page.marketing.websites.snapshots_edit', { name: card.name })
               "
@@ -312,7 +313,7 @@ function resume(): Promise<void> {
                     : t('page.marketing.websites.snapshots_off')
                 "
               />
-            </button>
+            </UButton>
           </dd>
         </div>
         <div

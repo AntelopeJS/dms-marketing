@@ -99,9 +99,10 @@ function stepsKey(steps: MarketingFunnelStep[]): string {
     <!-- The blank start comes first: the templates loading after it never
          move it. -->
     <div class="mt-6 grid gap-3 md:grid-cols-3">
-      <button
-        type="button"
-        class="flex flex-col items-start gap-2 rounded-xl border border-dashed border-default p-4 text-left transition-colors hover:border-primary"
+      <UButton
+        color="neutral"
+        variant="ghost"
+        class="flex h-auto flex-col items-start gap-2 rounded-xl active:scale-100 border border-dashed border-default p-4 text-left font-normal transition-colors hover:border-primary hover:bg-transparent"
         @click="startFrom(null)"
       >
         <DmsEyebrowLabel :label="t('page.marketing.funnels.empty.blank')" />
@@ -111,15 +112,16 @@ function stepsKey(steps: MarketingFunnelStep[]): string {
         <span class="text-xs text-muted">
           {{ t('page.marketing.funnels.empty.scratch_description') }}
         </span>
-      </button>
+      </UButton>
       <template v-if="templates === null && !waiting">
         <USkeleton v-for="index in 2" :key="index" class="h-32 rounded-xl" />
       </template>
-      <button
+      <UButton
         v-for="template in templates ?? []"
         :key="stepsKey(template.steps)"
-        type="button"
-        class="dms-card flex min-w-0 flex-col items-start gap-2 p-4 text-left transition-colors hover:border-primary"
+        color="neutral"
+        variant="ghost"
+        class="dms-card flex h-auto min-w-0 flex-col active:scale-100 items-start gap-2 p-4 text-left font-normal transition-colors hover:border-primary hover:bg-transparent"
         @click="startFrom(template.steps)"
       >
         <DmsEyebrowLabel :label="t('page.marketing.funnels.empty.template')" />
@@ -151,7 +153,7 @@ function stepsKey(steps: MarketingFunnelStep[]): string {
             )
           }}
         </span>
-      </button>
+      </UButton>
     </div>
   </section>
 </template>

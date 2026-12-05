@@ -56,7 +56,31 @@ const rows = computed(() => data.value?.items ?? [])
  * "No comparison" leaves it out rather than a column of dashes.
  */
 const compared = computed(() => data.value?.compared !== false)
-const columns = computed(() => (compared.value ? 5 : 4))
+const NUMBER_CELL = 'text-right font-mono tabular-nums text-highlighted'
+const columns = computed(() => [
+  {
+    id: 'channel',
+    header: t('page.marketing.acquisition.channels.channel'),
+  },
+  {
+    id: 'sessions',
+    header: t('page.marketing.acquisition.channels.sessions'),
+    meta: { class: { th: 'text-right', td: NUMBER_CELL } },
+  },
+  {
+    id: 'share',
+    header: t('page.marketing.acquisition.channels.share'),
+    meta: { class: { th: 'text-right', td: `${NUMBER_CELL} font-semibold` } },
+  },
+  ...(compared.value
+    ? [
+        {
+          id: 'delta',
+          meta: { class: { th: 'text-right', td: 'text-right' } },
+        },
+      ]
+    : []),
+])
 const maxShare = computed(() =>
   Math.max(1, ...rows.value.map((row) => row.share)),
 )
@@ -162,115 +186,96 @@ function showCampaigns(channel: string): void {
       :title="t('page.marketing.acquisition.channels.empty')"
     />
 
-    <table v-else class="w-full text-sm">
-      <thead>
-        <tr
-          class="text-left font-mono text-3xs tracking-widest text-dimmed uppercase"
-        >
-          <th scope="col" class="px-4 py-2 font-normal" colspan="2">
-            {{ t('page.marketing.acquisition.channels.channel') }}
-          </th>
-          <th scope="col" class="px-2 py-2 text-right font-normal">
-            {{ t('page.marketing.acquisition.channels.sessions') }}
-          </th>
-          <th scope="col" class="px-2 py-2 text-right font-normal">
-            {{ t('page.marketing.acquisition.channels.share') }}
-          </th>
-          <th
-            v-if="compared"
-            scope="col"
-            class="px-4 py-2 text-right font-normal"
-            :title="t('page.marketing.acquisition.channels.vs_previous_hint')"
+    <UTable
+      v-else
+      :data="rows"
+      :columns="columns"
+      :loading="isLoading"
+      :on-select="
+        (_event: Event, row: { original: ChannelRow }) =>
+          showCampaigns(row.original.id)
+      "
+      :ui="{
+        tbody: isLoading && data ? 'opacity-60' : '',
+        loading: 'p-0',
+        tr: 'data-[selectable=true]:cursor-pointer',
+      }"
+    >
+      <template #channel-cell="{ row }">
+        <div class="flex items-center gap-4">
+          <DmsIconWell
+            :icon="channelStyle(row.original.id).icon"
+            size="sm"
+            tone="muted"
+          />
+          <!-- The row's share bar keys the stacked bar from sm; a swatch
+               does below it. -->
+          <span
+            class="-me-2 size-2 shrink-0 rounded-full sm:hidden"
+            :class="channelStyle(row.original.id).bar"
+            aria-hidden="true"
+          />
+          <UButton
+            color="neutral"
+            variant="link"
+            class="min-w-0 p-0 text-left text-sm font-medium text-highlighted hover:text-highlighted hover:underline focus-visible:underline sm:w-36 sm:shrink-0"
+            :aria-label="
+              t('page.marketing.acquisition.channels.show_campaigns', {
+                channel: t(`page.marketing.channels.${row.original.id}`),
+              })
+            "
+            @click="showCampaigns(row.original.id)"
           >
-            {{ t('page.marketing.acquisition.channels.vs_previous') }}
-          </th>
-        </tr>
-      </thead>
-      <tbody v-if="isLoading && !data" aria-hidden="true">
-        <tr
+            {{ t(`page.marketing.channels.${row.original.id}`) }}
+          </UButton>
+          <span
+            class="hidden h-1.5 flex-1 overflow-hidden rounded-full bg-elevated sm:block"
+          >
+            <span
+              class="block h-full rounded-full"
+              :class="channelStyle(row.original.id).bar"
+              :style="{ width: `${(row.original.share / maxShare) * 100}%` }"
+            />
+          </span>
+        </div>
+      </template>
+      <template #sessions-cell="{ row }">
+        {{ formatNumber(row.original.sessions, locale) }}
+      </template>
+      <template #share-cell="{ row }">
+        {{
+          formatPercentage(row.original.share / 100, locale, fractionDigits(1))
+        }}
+      </template>
+      <template #delta-header>
+        <span
+          :title="t('page.marketing.acquisition.channels.vs_previous_hint')"
+        >
+          {{ t('page.marketing.acquisition.channels.vs_previous') }}
+        </span>
+      </template>
+      <template #delta-cell="{ row }">
+        <span
+          class="rounded px-1.5 py-0.5 font-mono text-2xs whitespace-nowrap tabular-nums"
+          :class="deltaClass(row.original.delta)"
+        >
+          {{ deltaLabel(row.original.delta) }}
+        </span>
+      </template>
+      <template #loading>
+        <div
           v-for="index in SKELETON_ROWS"
           :key="index"
-          class="border-t border-default"
+          aria-hidden="true"
+          class="flex items-center gap-4 border-t border-default py-2.5 ps-4.5 pe-4 first:border-t-0"
         >
           <!-- A channel row's size: its icon well sets the height. -->
-          <td class="w-10 py-2.5 ps-4">
-            <USkeleton class="size-8 rounded-md" />
-          </td>
-          <td class="px-2 py-2.5" :colspan="columns - 2">
-            <USkeleton class="h-4 w-full" />
-          </td>
-          <td class="px-4 py-2.5">
-            <USkeleton class="ms-auto h-4 w-12" />
-          </td>
-        </tr>
-      </tbody>
-      <tbody v-else :class="isLoading ? 'opacity-60' : ''">
-        <tr
-          v-for="row in rows"
-          :key="row.id"
-          class="cursor-pointer border-t border-default hover:bg-elevated/50"
-          @click="showCampaigns(row.id)"
-        >
-          <td class="w-10 py-2.5 ps-4">
-            <DmsIconWell
-              :icon="channelStyle(row.id).icon"
-              size="sm"
-              tone="muted"
-            />
-          </td>
-          <th scope="row" class="px-2 py-2.5 text-left font-normal">
-            <div class="flex items-center gap-4">
-              <!-- The row's share bar keys the stacked bar from sm; a swatch
-                   does below it. -->
-              <span
-                class="-me-2 size-2 shrink-0 rounded-full sm:hidden"
-                :class="channelStyle(row.id).bar"
-                aria-hidden="true"
-              />
-              <button
-                type="button"
-                class="min-w-0 text-left font-medium text-highlighted hover:underline focus-visible:underline sm:w-36 sm:shrink-0"
-                :aria-label="
-                  t('page.marketing.acquisition.channels.show_campaigns', {
-                    channel: t(`page.marketing.channels.${row.id}`),
-                  })
-                "
-                @click.stop="showCampaigns(row.id)"
-              >
-                {{ t(`page.marketing.channels.${row.id}`) }}
-              </button>
-              <span
-                class="hidden h-1.5 flex-1 overflow-hidden rounded-full bg-elevated sm:block"
-              >
-                <span
-                  class="block h-full rounded-full"
-                  :class="channelStyle(row.id).bar"
-                  :style="{ width: `${(row.share / maxShare) * 100}%` }"
-                />
-              </span>
-            </div>
-          </th>
-          <td
-            class="px-2 py-2.5 text-right font-mono tabular-nums text-highlighted"
-          >
-            {{ formatNumber(row.sessions, locale) }}
-          </td>
-          <td
-            class="px-2 py-2.5 text-right font-mono font-semibold tabular-nums text-highlighted"
-          >
-            {{ formatPercentage(row.share / 100, locale, fractionDigits(1)) }}
-          </td>
-          <td v-if="compared" class="px-4 py-2.5 text-right">
-            <span
-              class="rounded px-1.5 py-0.5 font-mono text-2xs whitespace-nowrap tabular-nums"
-              :class="deltaClass(row.delta)"
-            >
-              {{ deltaLabel(row.delta) }}
-            </span>
-          </td>
-        </tr>
-      </tbody>
-    </table>
+          <USkeleton class="size-8 shrink-0 rounded-md" />
+          <USkeleton class="h-4 flex-1" />
+          <USkeleton class="h-4 w-12" />
+        </div>
+      </template>
+    </UTable>
 
     <p
       v-if="data?.compareUnavailable && data.total > 0"
