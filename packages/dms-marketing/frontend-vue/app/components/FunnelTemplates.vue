@@ -102,7 +102,7 @@ function stepsKey(steps: MarketingFunnelStep[]): string {
       <UButton
         color="neutral"
         variant="ghost"
-        class="flex h-auto flex-col items-start gap-2 rounded-xl active:scale-100 border border-dashed border-default p-4 text-left font-normal transition-colors hover:border-primary hover:bg-transparent"
+        class="flex flex-col items-start gap-2 rounded-xl border border-dashed border-default p-4 text-left font-normal transition-colors hover:border-primary hover:bg-transparent"
         @click="startFrom(null)"
       >
         <DmsEyebrowLabel :label="t('page.marketing.funnels.empty.blank')" />
@@ -121,7 +121,7 @@ function stepsKey(steps: MarketingFunnelStep[]): string {
         :key="stepsKey(template.steps)"
         color="neutral"
         variant="ghost"
-        class="dms-card flex h-auto min-w-0 flex-col active:scale-100 items-start gap-2 p-4 text-left font-normal transition-colors hover:border-primary hover:bg-transparent"
+        class="dms-card flex min-w-0 flex-col items-start gap-2 p-4 text-left font-normal transition-colors hover:border-primary hover:bg-transparent"
         @click="startFrom(template.steps)"
       >
         <DmsEyebrowLabel :label="t('page.marketing.funnels.empty.template')" />
