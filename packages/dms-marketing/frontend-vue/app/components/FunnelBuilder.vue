@@ -483,7 +483,7 @@ const {
               <USelect
                 id="funnel-website"
                 v-model="websiteId"
-                class="w-full"
+                class="w-full min-w-0"
                 :items="websiteItems"
                 :disabled="isEdit && frozen"
                 required
