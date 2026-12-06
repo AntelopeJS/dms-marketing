@@ -1,4 +1,5 @@
 import type { RequestContext } from "@antelopejs/interface-api";
+import { DEMO_SITE_PALETTE_CSS } from "../demo-site/palette";
 
 const HTML_CONTENT_TYPE = "text/html; charset=utf-8";
 
@@ -8,6 +9,7 @@ const HTML_CONTENT_TYPE = "text/html; charset=utf-8";
  * and its click overlay needs the document to be taller than the probe frame.
  */
 export const PAGE_STYLE = `
+  ${DEMO_SITE_PALETTE_CSS}
   :root { color-scheme: light dark; }
   body {
     margin: 0 auto; padding: 2rem 1.5rem 6rem; max-width: 44rem;
@@ -15,18 +17,18 @@ export const PAGE_STYLE = `
   }
   h1 { margin-top: 0; }
   nav { display: flex; gap: 1rem; margin-bottom: 2rem; }
-  section { min-height: 70vh; border-top: 1px solid #8884; padding-top: 1rem; }
+  section { min-height: 70vh; border-top: 1px solid var(--demo-rule); padding-top: 1rem; }
   .cards { display: flex; gap: 1rem; }
-  .card { flex: 1; border: 1px solid #8886; border-radius: 8px; padding: 1rem; }
+  .card { flex: 1; border: 1px solid var(--demo-control-border); border-radius: 8px; padding: 1rem; }
   button {
     font: inherit; padding: 0.6rem 1.1rem; margin-right: 0.75rem;
-    border: 1px solid #8886; border-radius: 6px; cursor: pointer;
+    border: 1px solid var(--demo-control-border); border-radius: 6px; cursor: pointer;
   }
   form label { display: block; margin: 0.5rem 0; }
   input { font: inherit; padding: 0.4rem 0.6rem; }
   #log {
     position: fixed; right: 1rem; bottom: 1rem; max-width: 20rem;
-    padding: 0.5rem 0.75rem; border: 1px solid #8886; border-radius: 6px;
+    padding: 0.5rem 0.75rem; border: 1px solid var(--demo-control-border); border-radius: 6px;
     background: Canvas; font: 12px/1.5 ui-monospace, monospace;
   }
 `;

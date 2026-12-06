@@ -40,6 +40,7 @@ jobs:
       docs-typescript-project: packages/interface-dms-marketing/docs/tsconfig.json
       module-locks: true
       renovate-sync: false
+      setup-commands: pnpm --dir packages/dms-marketing/playground install --frozen-lockfile --ignore-scripts
       test-job: true
       nightly: ${{ inputs.nightly == true }}
     permissions:
