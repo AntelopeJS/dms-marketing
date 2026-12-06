@@ -22,7 +22,7 @@ const { t } = useI18n()
           stepTwoState === 'done'
             ? 'border-primary/40 text-primary'
             : stepTwoState === 'current'
-              ? 'border-primary bg-primary text-inverted ring-4 ring-primary/20'
+              ? 'border-primary bg-primary text-primary shadow-halo'
               : 'border-default text-dimmed'
         "
       >
@@ -31,7 +31,9 @@ const { t } = useI18n()
           name="i-ph-check"
           class="size-4"
         />
-        <template v-else>2</template>
+        <span v-else :class="stepTwoState === 'current' && 'text-inverted'">
+          2
+        </span>
       </span>
       <span class="mt-2 w-px flex-1 bg-(--ui-border)" />
     </span>
