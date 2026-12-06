@@ -131,7 +131,7 @@ describe('TopListTabs server render', () => {
         'grid grid-cols-[1.5rem_minmax(0,1fr)_auto_3rem] items-center gap-x-3 px-4 py-2',
       ),
     ).toBe(8)
-    expect(count(html, 'flex h-[19.5px] items-center')).toBe(8)
+    expect(count(html, 'flex h-5 items-center')).toBe(8)
     expect(count(html, 'mt-1 h-0.5')).toBe(8)
     expect(count(html, 'class="px-2 py-3"')).toBe(3)
     expect(html).toContain(

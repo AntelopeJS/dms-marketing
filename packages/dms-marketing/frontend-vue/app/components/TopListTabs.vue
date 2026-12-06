@@ -236,7 +236,7 @@ const TABS_UI = {
         >
           <USkeleton class="h-3 w-4" />
           <span class="min-w-0">
-            <span class="flex h-[19.5px] items-center">
+            <span class="flex h-5 items-center">
               <USkeleton class="h-3 w-3/5" />
             </span>
             <USkeleton class="mt-1 h-0.5 w-2/5" />
@@ -261,7 +261,7 @@ const TABS_UI = {
         <li
           v-for="(item, index) in active.items"
           :key="item.id"
-          class="min-h-[42.5px] first:min-h-[41.5px]"
+          class="min-h-10.75 first:min-h-10.5"
         >
           <component
             :is="item.to ? 'DmsAutoLink' : 'div'"
