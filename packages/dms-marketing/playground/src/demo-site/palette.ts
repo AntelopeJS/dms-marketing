@@ -3,9 +3,9 @@
  * heatmap snapshot and the fixture sites the tracker runs on. They stand in
  * for third-party websites the marketing module measures, so they must look
  * foreign to the DMS design and take no theme colour. This is the one place
- * the playground may hard-code a colour: its ESLint config ignores this
- * folder only. A style of a demo site reads
- * these as `var(--demo-*)`.
+ * the playground may hard-code a colour: its ESLint config ignores
+ * this file only, so it holds nothing but this palette, and lists these
+ * variables by name. A style of a demo site reads these as `var(--demo-*)`.
  */
 export const DEMO_SITE_PALETTE_CSS = `:root {
   --demo-ink: #111;
