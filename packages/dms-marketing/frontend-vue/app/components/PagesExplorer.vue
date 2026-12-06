@@ -523,7 +523,7 @@ const sortItems = computed(() => [
         >
           <USkeleton
             v-if="!mounted || !selectedPath || !website"
-            class="h-[32rem] rounded-xl"
+            class="h-128 rounded-xl"
             :style="paneStyle"
             aria-hidden="true"
           />

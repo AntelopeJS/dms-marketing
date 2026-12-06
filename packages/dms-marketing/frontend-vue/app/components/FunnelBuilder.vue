@@ -394,7 +394,7 @@ const {
     </header>
 
     <div v-if="loading" class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
-      <USkeleton class="h-[36rem] rounded-xl" />
+      <USkeleton class="h-144 rounded-xl" />
       <USkeleton class="h-72 rounded-xl" />
     </div>
 

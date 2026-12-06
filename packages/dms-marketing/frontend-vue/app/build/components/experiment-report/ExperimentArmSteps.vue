@@ -107,13 +107,13 @@ const { t, locale } = useI18n()
             <!-- Nobody exposed to the arm: no share to give, not 0 %. -->
             <span
               v-if="arm.exposedSessions === 0"
-              class="min-w-[7.5rem] text-right font-mono text-2xs text-dimmed"
+              class="min-w-30 text-right font-mono text-2xs text-dimmed"
             >
               —
             </span>
             <span
               v-else
-              class="min-w-[7.5rem] text-right font-mono text-2xs whitespace-nowrap tabular-nums"
+              class="min-w-30 text-right font-mono text-2xs whitespace-nowrap tabular-nums"
             >
               <span class="font-semibold text-highlighted">
                 {{
