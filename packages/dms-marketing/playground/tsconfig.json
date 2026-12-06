@@ -6,5 +6,5 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": ["src/**/*.ts", "antelope.config.ts"]
+  "include": ["src/**/*.ts", "antelope.config.ts", "eslint.config.mjs"]
 }
