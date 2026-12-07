@@ -71,7 +71,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/dms",
-        version: "0.25.10",
+        version: "0.25.11-next.1323.gb7fb007",
       },
       config: {
         clientBaseUrl: "http://127.0.0.1",
@@ -87,7 +87,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/api",
-        version: "1.7.12",
+        version: "1.7.13-next.205.g93a2765",
       },
       config: {
         servers: [{ protocol: "http", host: "127.0.0.1", port: 0 }],
