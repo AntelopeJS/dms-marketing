@@ -23,7 +23,10 @@
     "lint:types": "pnpm --dir packages/dms-marketing types:layer"
   },
   "devDependencies": {
-    "@antelopejs/dms": "~0.25.10",
+    "@antelopejs/dms": "0.25.11-next.1323.gb7fb007",
+    "@antelopejs/dms-eslint-plugin": "0.0.1-next.1323.gb7fb007",
+    "@antelopejs/dms-frontend": "0.11.19-next.381.geffe3bd",
+    "@antelopejs/interface-dms": "0.17.8-next.1323.gb7fb007",
     "@antelopejs/tooling-configs": "~0.10.21",
     "@playwright/test": "~1.65.0",
     "@types/node": "^22.20.7",
