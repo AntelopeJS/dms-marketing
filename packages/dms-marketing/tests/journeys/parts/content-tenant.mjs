@@ -58,8 +58,8 @@ async function counts(ctx, site) {
 /** The tenant lifecycle hooks (7.architecture/2.tenancy-and-access.md). */
 export const journeys = [
   {
-    id: "the-workspace-export-holds-the-websites-funnels-and-rollups-and-no-captures",
-    title: "the TENANT_DATA_EXPORT contribution is the marketing module's websites, funnels and rollups of the tenant; events, sessions and snapshots stay out",
+    id: "the-workspace-export-holds-the-websites-funnels-rollups-and-captures",
+    title: "the TENANT_DATA_EXPORT contribution is the marketing module's websites, funnels, rollups, events, sessions and funnel trails of the tenant; page snapshots stay out",
     entryPoint: "Hook.TENANT_DATA_EXPORT",
     async run(/** @type {Ctx} */ ctx) {
       const site = await workspace(ctx, "exported");
@@ -70,7 +70,9 @@ export const journeys = [
       const of = (/** @type {string} */ key) => list(data, key);
       await ctx.verify("the marketing contribution", [
         check("the module contributes under the id marketing", mine !== undefined, list(answer.body, "contributions").map((entry) => pick(entry, "contribution", "moduleId"))),
-        same("its parts: websites, funnels and rollups, no events, sessions or snapshots", Object.keys(data).sort(), ["funnels", "statistics", "websites"]),
+        same("its parts: websites, funnels, rollups, events, sessions and funnel trails, no snapshots", Object.keys(data).sort(), ["events", "funnelTrails", "funnels", "sessions", "statistics", "websites"]),
+        check("the events of the website", of("events").some((row) => row.websiteId === site.id), of("events").length),
+        check("the sessions of the website", of("sessions").some((row) => row.websiteId === site.id), of("sessions").length),
         check("the website", of("websites").some((row) => idOf(row) === site.id), of("websites").map(idOf)),
         check("the funnel with its steps", of("funnels").some((row) => idOf(row) === "exported" && Array.isArray(row.steps) && row.steps.length === 2), of("funnels").map(idOf)),
         check("the rollups of the website", of("statistics").some((row) => row.websiteId === site.id), of("statistics").length),
