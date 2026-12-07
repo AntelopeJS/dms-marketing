@@ -45,14 +45,18 @@ async function purgeTenantMarketingData(tenantId: string): Promise<void> {
 async function exportTenantMarketingData(
   tenantId: string,
 ): Promise<TenantDataExportContribution> {
-  const [websites, funnels, statistics] = await Promise.all([
-    GetModel(WebsitesModel).getByTenant(tenantId),
-    GetModel(FunnelsModel, tenantId).getAll(),
-    GetModel(WebsiteStatisticsModel, tenantId).getAll(),
-  ]);
+  const [websites, funnels, statistics, events, sessions, funnelTrails] =
+    await Promise.all([
+      GetModel(WebsitesModel).getByTenant(tenantId),
+      GetModel(FunnelsModel, tenantId).getAll(),
+      GetModel(WebsiteStatisticsModel, tenantId).getAll(),
+      GetModel(MarketingEventsModel, tenantId).getAll(),
+      GetModel(MarketingSessionsModel, tenantId).getAll(),
+      GetModel(FunnelTrailsModel, tenantId).getAll(),
+    ]);
   return {
     moduleId: MARKETING_MODULE_ID,
-    data: { websites, funnels, statistics },
+    data: { websites, funnels, statistics, events, sessions, funnelTrails },
   };
 }
 
