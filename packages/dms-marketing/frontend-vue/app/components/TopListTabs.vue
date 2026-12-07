@@ -156,7 +156,7 @@ const TABS_UI = {
   list: 'gap-1 overflow-x-auto border-b-0 p-0 mb-0 [scrollbar-width:none]',
   indicator: 'hidden',
   trigger:
-    'shrink-0 rounded-sm px-2 py-3 text-[13px] font-normal whitespace-nowrap data-[state=active]:font-semibold data-[state=active]:text-highlighted hover:data-[state=inactive]:not-disabled:text-highlighted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary data-[state=active]:after:absolute data-[state=active]:after:inset-x-2 data-[state=active]:after:bottom-0 data-[state=active]:after:h-0.5 data-[state=active]:after:rounded-full data-[state=active]:after:bg-primary',
+    'shrink-0 rounded-sm px-2 py-3 text-md font-normal whitespace-nowrap data-[state=active]:font-semibold data-[state=active]:text-highlighted hover:data-[state=inactive]:not-disabled:text-highlighted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary data-[state=active]:after:absolute data-[state=active]:after:inset-x-2 data-[state=active]:after:bottom-0 data-[state=active]:after:h-0.5 data-[state=active]:after:rounded-full data-[state=active]:after:bg-primary',
 }
 </script>
 
@@ -236,7 +236,7 @@ const TABS_UI = {
         >
           <USkeleton class="h-3 w-4" />
           <span class="min-w-0">
-            <span class="flex h-[19.5px] items-center">
+            <span class="flex h-5 items-center">
               <USkeleton class="h-3 w-3/5" />
             </span>
             <USkeleton class="mt-1 h-0.5 w-2/5" />
@@ -261,7 +261,7 @@ const TABS_UI = {
         <li
           v-for="(item, index) in active.items"
           :key="item.id"
-          class="min-h-[42.5px] first:min-h-[41.5px]"
+          class="min-h-10.75 first:min-h-10.5"
         >
           <component
             :is="item.to ? 'DmsAutoLink' : 'div'"
@@ -275,7 +275,7 @@ const TABS_UI = {
             ]"
           >
             <span
-              class="font-mono text-[11px]"
+              class="font-mono text-2xs"
               :class="
                 index < HIGHLIGHTED_RANKS
                   ? 'font-semibold text-primary'
@@ -287,7 +287,7 @@ const TABS_UI = {
             <span class="min-w-0">
               <span class="flex min-w-0 items-center gap-2">
                 <span
-                  class="truncate text-[13px] text-highlighted"
+                  class="truncate text-md text-highlighted"
                   :class="MONO_KINDS.has(active.labelKind) ? 'font-mono' : ''"
                   :title="LABELERS[active.labelKind](item.title)"
                 >
@@ -307,11 +307,11 @@ const TABS_UI = {
                 :style="{ width: `${(item.share / maxShare) * 100}%` }"
               />
             </span>
-            <span class="font-mono text-[13px] text-highlighted tabular-nums">
+            <span class="font-mono text-md text-highlighted tabular-nums">
               {{ formatNumber(item.value, locale) }}
             </span>
             <span
-              class="text-right font-mono text-[11px] text-dimmed tabular-nums"
+              class="text-right font-mono text-2xs text-dimmed tabular-nums"
             >
               {{
                 formatPercentage(item.share / 100, locale, fractionDigits(1))
@@ -319,7 +319,7 @@ const TABS_UI = {
             </span>
             <span
               v-if="compared"
-              class="text-right font-mono text-[11px] tabular-nums"
+              class="text-right font-mono text-2xs tabular-nums"
               :class="deltaClass(item.delta)"
             >
               {{ deltaLabel(item.delta) }}

@@ -8,12 +8,18 @@ A pnpm workspace with two published packages. The root holds the tool configs, t
 | ------------------------------------- | ----------------------------------------------------------------------------------- |
 | `packages/dms-marketing`              | `@antelopejs/dms-marketing`, the DMS module: backend sources, browser scripts, docs |
 | `packages/dms-marketing/frontend-vue` | The Vue layer. ESLint and Prettier own it, not oxlint and oxfmt                     |
-| `packages/dms-marketing/playground`   | A project of its own (`--ignore-workspace`), outside lint and format                |
+| `packages/dms-marketing/playground`   | A project of its own (`--ignore-workspace`), with its own install and design lint   |
 | `packages/interface-dms-marketing`    | `@antelopejs/interface-dms-marketing`, the public contracts                         |
 
 Each package keeps its own `pnpm-lock.yaml` (`shared-workspace-lockfile=false`). The module's lockfile links the interface from the workspace sibling, and the root `typecheck` builds the interface first so the module's typecheck and lint resolve it. Run a package script from its own directory: `pnpm --dir packages/dms-marketing <script>`.
 
 The browser scripts the module serves, `tracker` and `snapshot`, are TypeScript modules under `packages/dms-marketing/static/`, one entry per script, typed against the DOM lib by `static/tsconfig.json` (the module's `typecheck` runs it). `build` bundles each entry into `dist/static/<name>.js` with `scripts/build-static.mts`, and `src/services/static-script.ts` serves that file. The unit suite bundles the capture script's pure parts from `static/snapshot/pure-parts.ts`.
+
+The Vue layer's ESLint config appends the design-system rules of `@antelopejs/dms-eslint-plugin`, and every finding fails `lint`. `pnpm --dir packages/dms-marketing lint:design` runs that ESLint pass alone.
+
+The playground's `lint` runs `eslint .` with `dms.configs.recommended` over its sources, and the root `lint` runs it after the Vue layer's; `ci.yml` installs the playground for it through `setup-commands`. The sites the playground serves, the shop of the heatmap snapshot and the fixture sites the tracker runs on, stand in for third-party websites, so they must look foreign to the DMS design and take no theme colour. Their colours live in one palette, `playground/src/demo-site/palette.ts`, as `--demo-*` variables, and the playground's ESLint config ignores that one file and lists its variables by name as the known ones, so a hard colour anywhere else or a `--demo-*` variable the palette lacks is reported. `palette.ts` holds nothing but the palette, one exported template string of `:root` variables, because the ignore hides all else in it; `scripts/check-demo-palette.mts`, part of the root `lint`, fails when it holds more, when a value is not a colour, when its names differ from the config's list, or when the config exempts anything but that file (a second or wider `ignores`, another `src/demo-site` entry, a rule turned off). A style in the playground reads `var(--demo-*)`; a colour that is not in the palette gets a step there, never a hex value elsewhere.
+
+A design-lint finding is fixed, never recorded: no `eslint-suppressions.json` exists in this repository, and the layer's `lint` runs `dms-no-suppressions` first, which fails when one exists anywhere in the repository. Never run `eslint --suppress-all` or `--prune-suppressions`, and never add an `eslint-disable` for a `dms/*` rule. A case the design system has no token or atom for gets one in the DMS.
 
 ## Versioning
 

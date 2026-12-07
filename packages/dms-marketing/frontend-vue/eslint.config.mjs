@@ -1,3 +1,4 @@
+import dms from '@antelopejs/dms-eslint-plugin'
 import { antelopeNuxtConfig } from '@antelopejs/tooling-configs/eslint'
 
 /**
@@ -21,3 +22,4 @@ export default antelopeNuxtConfig({
     files: ['app/**/*.ts', 'app/**/*.vue', 'dms.frontend.ts'],
     rules: { 'no-restricted-syntax': ['error', NUXT_ONLY_FLAG] },
   })
+  .append(dms.configs.recommended)

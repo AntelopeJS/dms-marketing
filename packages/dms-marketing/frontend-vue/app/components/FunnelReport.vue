@@ -398,7 +398,7 @@ const moreItems = computed(() => [
                   ? 'info'
                   : 'neutral'
             "
-            :dot="status === 'running' ? 'pulse' : 'static'"
+            :dot="status === 'running' ? 'live' : 'static'"
             :label="t(`page.marketing.funnels.status.${status}`)"
           />
         </h1>

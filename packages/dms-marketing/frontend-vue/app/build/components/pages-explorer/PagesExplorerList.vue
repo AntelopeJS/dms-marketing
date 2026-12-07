@@ -35,12 +35,13 @@ const { t, locale } = useI18n()
     ]"
   >
     <li v-for="page in rows" :key="page.path">
-      <button
-        type="button"
-        class="flex w-full flex-col gap-1 rounded-lg border px-3 py-2 text-left transition-colors"
+      <UButton
+        color="neutral"
+        variant="ghost"
+        class="flex w-full flex-col items-stretch gap-1 rounded-lg border px-3 py-2 text-left font-normal transition-colors"
         :class="
           page.path === selectedPath
-            ? 'border-primary bg-primary/10'
+            ? 'border-primary bg-primary/10 hover:bg-primary/10'
             : 'border-transparent hover:bg-elevated'
         "
         :title="page.path"
@@ -49,7 +50,7 @@ const { t, locale } = useI18n()
       >
         <span class="flex items-center gap-2">
           <span
-            class="min-w-0 flex-1 truncate font-mono text-[13px]"
+            class="min-w-0 flex-1 truncate font-mono text-md"
             :class="
               page.path === selectedPath
                 ? 'font-medium text-highlighted'
@@ -64,7 +65,7 @@ const { t, locale } = useI18n()
         </span>
         <span class="flex items-center gap-2">
           <span
-            class="flex flex-1 items-center gap-1 text-[11px]"
+            class="flex flex-1 items-center gap-1 text-2xs"
             :class="page.path === selectedPath ? 'text-muted' : 'text-dimmed'"
           >
             <template v-if="sort === 'views'">
@@ -90,7 +91,7 @@ const { t, locale } = useI18n()
           </span>
           <span
             v-if="page.badge"
-            class="flex shrink-0 items-center gap-1 text-[11px]"
+            class="flex shrink-0 items-center gap-1 text-2xs"
             :class="page.badge.muted ? 'text-dimmed' : 'text-muted'"
             :title="page.badge.title"
           >
@@ -114,7 +115,7 @@ const { t, locale } = useI18n()
             />
           </span>
         </span>
-      </button>
+      </UButton>
     </li>
   </ul>
 </template>
