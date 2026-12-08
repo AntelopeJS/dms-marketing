@@ -1,6 +1,29 @@
 # Changelog
 
 
+## v0.9.2
+
+[compare changes](https://github.com/AntelopeJS/dms-marketing/compare/interface-v0.9.1...interface-v0.9.2)
+
+### 🩹 Fixes
+
+- **deps:** Depend on the stable @antelopejs/interface-api, @antelopejs/interface-data-api, @antelopejs/interface-database, @antelopejs/interface-database-decorators and @antelopejs/interface-dms
+
+### 📦 Build
+
+- **deps:** Move to @antelopejs/dms 0.25.0 and tooling-configs 0.10.13 ([38ed91b](https://github.com/AntelopeJS/dms-marketing/commit/38ed91bad6590eca40ce067404a88f7bdb202339))
+- **deps:** Update @antelopejs/tooling-configs to 0.10.20 ([#249](https://github.com/AntelopeJS/dms-marketing/pull/249))
+
+### 🏡 Chore
+
+- **deps:** Update non-major dependencies ([#220](https://github.com/AntelopeJS/dms-marketing/pull/220))
+- **deps:** Update dependency @types/node to v22.20.7 ([#228](https://github.com/AntelopeJS/dms-marketing/pull/228))
+- Promote work/2026-12-04-design-system-rollout-land-alessaloisio-63196624 to main ([#254](https://github.com/AntelopeJS/dms-marketing/pull/254))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.9.1
 
 [compare changes](https://github.com/AntelopeJS/dms-marketing/compare/interface-v0.9.0...interface-v0.9.1)
