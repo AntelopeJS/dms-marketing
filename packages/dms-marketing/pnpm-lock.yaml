@@ -109,6 +109,45 @@ importers:
         specifier: ^6.0.3
         version: 6.0.3
 
+  ../interface-dms-marketing:
+    devDependencies:
+      '@antelopejs/interface-api':
+        specifier: ~0.3.6
+        version: 0.3.6(@antelopejs/interface-core@0.5.4)
+      '@antelopejs/interface-api-util':
+        specifier: ~0.3.0
+        version: 0.3.3(@antelopejs/interface-api@0.3.6(@antelopejs/interface-core@0.5.4))(@antelopejs/interface-core@0.5.4)
+      '@antelopejs/interface-core':
+        specifier: ~0.5.2
+        version: 0.5.4
+      '@antelopejs/interface-data-api':
+        specifier: ~0.8.4
+        version: 0.8.4(@antelopejs/interface-api-util@0.3.3(@antelopejs/interface-api@0.3.6(@antelopejs/interface-core@0.5.4))(@antelopejs/interface-core@0.5.4))(@antelopejs/interface-api@0.3.6(@antelopejs/interface-core@0.5.4))(@antelopejs/interface-core@0.5.4)(@antelopejs/interface-database-decorators@0.5.5(@antelopejs/interface-api@0.3.6(@antelopejs/interface-core@0.5.4))(@antelopejs/interface-core@0.5.4)(@antelopejs/interface-database@0.4.6(@antelopejs/interface-core@0.5.4)))(@antelopejs/interface-database@0.4.6(@antelopejs/interface-core@0.5.4))
+      '@antelopejs/interface-database':
+        specifier: ~0.4.6
+        version: 0.4.6(@antelopejs/interface-core@0.5.4)
+      '@antelopejs/interface-database-decorators':
+        specifier: ~0.5.5
+        version: 0.5.5(@antelopejs/interface-api@0.3.6(@antelopejs/interface-core@0.5.4))(@antelopejs/interface-core@0.5.4)(@antelopejs/interface-database@0.4.6(@antelopejs/interface-core@0.5.4))
+      '@antelopejs/interface-dms':
+        specifier: ~0.18.0
+        version: 0.18.0(7469ae6364e412711f7a5c1ade7c89a5)
+      '@types/node':
+        specifier: 22.20.7
+        version: 22.20.7
+      release-it:
+        specifier: 19.2.4
+        version: 19.2.4(@types/node@22.20.7)
+      release-it-changelogen:
+        specifier: 0.1.0
+        version: 0.1.0(changelogen@0.5.7)(release-it@19.2.4(@types/node@22.20.7))(semver@7.8.6)
+      rimraf:
+        specifier: 6.1.4
+        version: 6.1.4
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+
 packages:
 
   2fa@0.1.2:
