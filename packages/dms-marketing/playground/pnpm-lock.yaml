@@ -37,7 +37,7 @@ importers:
         specifier: ~1.25.0
         version: 1.25.3
       '@antelopejs/dms-eslint-plugin':
-        specifier: 0.0.1
+        specifier: ~0.0.1
         version: 0.0.1(eslint@10.16.0(jiti@2.7.0))
       '@antelopejs/dms-frontend':
         specifier: ~0.11.19

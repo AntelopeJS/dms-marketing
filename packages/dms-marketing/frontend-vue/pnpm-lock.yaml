@@ -16,7 +16,7 @@ importers:
         version: 3.5.46(typescript@5.9.3)
     devDependencies:
       '@antelopejs/dms-eslint-plugin':
-        specifier: 0.0.1
+        specifier: ~0.0.1
         version: 0.0.1(eslint@10.15.0(jiti@2.7.0))
       '@antelopejs/tooling-configs':
         specifier: ~0.10.21
