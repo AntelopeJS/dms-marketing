@@ -85,7 +85,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/auth-jwt",
-        version: "~1.1.0",
+        version: "~1.2.0",
       },
       config: { secret: process.env.AUTH_JWT_SECRET ?? "dev" },
     },
