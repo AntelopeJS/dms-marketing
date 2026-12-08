@@ -9,7 +9,7 @@ import { z } from "zod";
 
 const DATABASE = "marketing_retention";
 const MONGO_VERSION = "8.0.8";
-const JWT_SECRET = "marketing-test-secret";
+const JWT_SECRET = "marketing-test-secret-of-at-least-32-bytes";
 const HTML_RENDER_SECRET = "test-html-render-secret";
 let mongo: MongoMemoryReplSet;
 let storagePath: string;
@@ -98,7 +98,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/auth-jwt",
-        version: "1.1.3",
+        version: "1.2.0",
       },
       config: { secret: JWT_SECRET },
     },
@@ -106,14 +106,14 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/file-storage-local",
-        version: "0.2.3",
+        version: "0.2.4",
       },
     },
     nodemailer: {
       source: {
         type: "package",
         package: "@antelopejs/nodemailer",
-        version: "0.0.16",
+        version: "0.0.17",
       },
       config: { host: "127.0.0.1", port: 1, secure: false },
     },
