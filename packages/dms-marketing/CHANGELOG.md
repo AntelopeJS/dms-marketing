@@ -1,6 +1,34 @@
 # Changelog
 
 
+## v0.13.0
+
+[compare changes](https://github.com/AntelopeJS/dms-marketing/compare/v0.12.5...v0.13.0)
+
+### 🩹 Fixes
+
+- **hooks:** Include events, sessions and funnel trails in the workspace export ([#269](https://github.com/AntelopeJS/dms-marketing/pull/269))
+- **deps:** Depend on the stable @antelopejs/dms, @antelopejs/dms-frontend and @antelopejs/mongodb
+
+### 📦 Build
+
+- **deps:** Update @antelopejs/tooling-configs to 0.10.20 ([#249](https://github.com/AntelopeJS/dms-marketing/pull/249))
+- **deps:** Update @antelopejs/tooling-configs to 0.10.21 ([#250](https://github.com/AntelopeJS/dms-marketing/pull/250))
+- **deps:** Update the AntelopeJS module locks ([#255](https://github.com/AntelopeJS/dms-marketing/pull/255))
+- **deps:** Update the AntelopeJS module locks ([#260](https://github.com/AntelopeJS/dms-marketing/pull/260))
+- **deps:** Update the AntelopeJS module locks ([#267](https://github.com/AntelopeJS/dms-marketing/pull/267))
+- **deps:** Update the AntelopeJS module locks ([#271](https://github.com/AntelopeJS/dms-marketing/pull/271))
+
+### 🏡 Chore
+
+- **deps:** Update dependency @antelopejs/interface-mongodb to v0.0.9 ([#252](https://github.com/AntelopeJS/dms-marketing/pull/252))
+- **deps:** Update dependency @antelopejs/tooling-configs to v0.10.22 ([#253](https://github.com/AntelopeJS/dms-marketing/pull/253))
+- Promote work/2026-12-04-design-system-rollout-land-alessaloisio-63196624 to main ([#254](https://github.com/AntelopeJS/dms-marketing/pull/254))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.12.5
 
 [compare changes](https://github.com/AntelopeJS/dms-marketing/compare/v0.12.4...v0.12.5)
