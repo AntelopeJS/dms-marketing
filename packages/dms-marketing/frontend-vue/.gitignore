@@ -21,5 +21,6 @@ logs
 .env.*
 !.env.example
 
-# Types `ajs dms prepare-types` writes for type-aware lint
+# Types `ajs dms prepare-types` writes for type-aware lint, and the folder it stages them in
 .dms-types
+.dms-types.next
