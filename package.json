@@ -32,7 +32,7 @@
     "@antelopejs/interface-database-decorators": "~0.5.5",
     "@antelopejs/interface-dms": "~0.18.0",
     "@antelopejs/mongodb": "~1.9.0",
-    "@antelopejs/tooling-configs": "~0.10.21",
+    "@antelopejs/tooling-configs": "0.10.24-next.571.g9cbc319",
     "@playwright/test": "~1.65.0",
     "@types/node": "^22.20.7",
     "knip": "^6.34.0",

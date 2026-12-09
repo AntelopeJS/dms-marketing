@@ -54,8 +54,7 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p static",
     "types:layer": "ajs dms prepare-types -q -m frontend-vue --out frontend-vue/.dms-types",
     "typecheck:layer": "env -u npm_config_shamefully_hoist ajs dms verify-source -q -m frontend-vue && pnpm run types:layer && pnpm --dir frontend-vue exec tsc --noEmit -p tests",
-    "knip": "knip --dependencies",
-    "knip:all": "knip",
+    "knip": "knip",
     "lint:design": "pnpm --dir frontend-vue lint:design"
   },
   "dependencies": {
@@ -80,7 +79,7 @@
     "@antelopejs/dms-frontend": "~0.11.19",
     "@antelopejs/interface-mongodb": "~0.0.8",
     "@antelopejs/mongodb": "~1.9.0",
-    "@antelopejs/tooling-configs": "~0.10.21",
+    "@antelopejs/tooling-configs": "0.10.24-next.571.g9cbc319",
     "@types/node": "^22.20.7",
     "@types/sanitize-html": "^2.16.2",
     "@types/semver": "^7.8.0",
