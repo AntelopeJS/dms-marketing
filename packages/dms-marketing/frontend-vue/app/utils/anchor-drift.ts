@@ -9,9 +9,9 @@
  */
 
 /** Share of the anchored clicks past which the warning shows. */
-export const DRIFT_MIN_SHARE = 0.1
+const DRIFT_MIN_SHARE = 0.1
 /** And the fewest clicks it takes: two clicks out of ten are not a trend. */
-export const DRIFT_MIN_CLICKS = 5
+const DRIFT_MIN_CLICKS = 5
 
 interface DriftPoint {
   weight: number

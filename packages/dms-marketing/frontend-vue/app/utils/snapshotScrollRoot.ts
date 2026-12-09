@@ -18,7 +18,7 @@
  * @packageDocumentation
  */
 
-export const SCROLL_ROOT_ATTRIBUTE = 'data-marketing-scroll-root'
+const SCROLL_ROOT_ATTRIBUTE = 'data-marketing-scroll-root'
 
 /** The few computed properties the unrolling reads. */
 export interface UnrollStyle {

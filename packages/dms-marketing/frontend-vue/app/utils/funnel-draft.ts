@@ -42,7 +42,7 @@ export interface StepValue {
   value: string
 }
 
-export interface VariationValue {
+interface VariationValue {
   key: string
   /** A number, or '' while its input is empty. */
   weight: number | string

@@ -13,10 +13,7 @@ import type {
   MarketingContextPayload,
 } from './useMarketingContext'
 
-export type {
-  ContextWebsite,
-  MarketingContextPayload,
-} from './useMarketingContext'
+export type { MarketingContextPayload } from './useMarketingContext'
 
 export interface MarketingRejectedSource {
   hostname: string
@@ -143,7 +140,7 @@ export type MarketingSnapshotLayout = 'desktop' | 'tablet' | 'phone'
  * One captured rendering of a path: a self-contained HTML document the
  * heatmap is drawn over, plus the geometry it was captured in.
  */
-export interface MarketingPageSnapshot {
+interface MarketingPageSnapshot {
   layout: MarketingSnapshotLayout
   /** False when the asked layout has no capture and the nearest stands in. */
   exact: boolean
@@ -242,7 +239,7 @@ export interface MarketingFunnelStep {
 
 export type MarketingExperimentStatus = 'draft' | 'running' | 'stopped'
 
-export interface MarketingExperimentVariation {
+interface MarketingExperimentVariation {
   key: string
   weight: number
 }
@@ -265,7 +262,7 @@ export interface MarketingExperiment {
   runs: MarketingExperimentRun[]
 }
 
-export interface MarketingFunnel {
+interface MarketingFunnel {
   _id: string
   websiteId: string
   name: string
@@ -309,7 +306,7 @@ export interface MarketingFunnelStepResult {
   matches: number
 }
 
-export interface MarketingFunnelComputation {
+interface MarketingFunnelComputation {
   totalSessions: number
   /** Events read: 0 means the site sent nothing over the window. */
   events: number
@@ -337,7 +334,7 @@ export interface MarketingVariationResult {
   significant: boolean | null
 }
 
-export interface MarketingExperimentSrm {
+interface MarketingExperimentSrm {
   expected: number[]
   observed: number[]
   pValue: number | null
@@ -346,7 +343,7 @@ export interface MarketingExperimentSrm {
   mismatch: boolean
 }
 
-export interface MarketingExperimentResults {
+interface MarketingExperimentResults {
   /** Key of the control arm — the experiment's first variation. */
   control: string
   /** Level each challenger is tested at: .05, split past two arms. */
@@ -363,7 +360,7 @@ export interface MarketingExperimentResults {
 }
 
 /** What raw events cover of the period and its comparison. */
-export interface MarketingFunnelCoverage {
+interface MarketingFunnelCoverage {
   /** First instant covered (epoch ms), null without any raw event. */
   since: number | null
   /** The period starts before it. */
@@ -382,7 +379,7 @@ export interface MarketingFunnelTemplate {
 /** What a started test says, read once by the server for the report, its
  * stop dialog and the list: `early` is significant but short of the decision
  * rule, `withheld` voided by a warning (incomplete read, SRM, nothing scored). */
-export interface MarketingExperimentVerdict {
+interface MarketingExperimentVerdict {
   kind: 'winner' | 'loser' | 'flat' | 'early' | 'withheld'
   /** Index of the arm the verdict names, the control being 0; null when no
    * challenger could be scored. */
@@ -425,7 +422,7 @@ export interface MarketingFunnelPreview {
  * are the fallback, and they depend on the visitor's window on any page
  * shorter than it.
  */
-export interface MarketingHeatmapAnchor {
+interface MarketingHeatmapAnchor {
   selector: string
   ox: number
   oy: number
