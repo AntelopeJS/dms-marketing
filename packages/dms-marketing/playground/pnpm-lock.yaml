@@ -10,7 +10,7 @@ importers:
     dependencies:
       '@antelopejs/dms':
         specifier: ~0.26.0
-        version: 0.26.0(@antelopejs/core@1.25.3)(eslint@10.16.0(jiti@2.7.0))(typescript@5.9.3)
+        version: 0.26.0(@antelopejs/core@1.25.4)(eslint@10.16.0(jiti@2.7.0))(typescript@5.9.3)
       '@antelopejs/interface-api':
         specifier: ~0.3.6
         version: 0.3.6(@antelopejs/interface-core@0.5.4)
@@ -35,13 +35,13 @@ importers:
     devDependencies:
       '@antelopejs/core':
         specifier: ~1.25.0
-        version: 1.25.3
+        version: 1.25.4
       '@antelopejs/dms-eslint-plugin':
         specifier: ~0.0.1
         version: 0.0.1(eslint@10.16.0(jiti@2.7.0))
       '@antelopejs/dms-frontend':
         specifier: ~0.11.19
-        version: 0.11.19(@antelopejs/core@1.25.3)
+        version: 0.11.19(@antelopejs/core@1.25.4)
       '@types/node':
         specifier: ^22.20.7
         version: 22.20.7
@@ -63,8 +63,8 @@ packages:
   2fa@0.1.2:
     resolution: {integrity: sha512-PbQttc6USc2TmZwOPE/zlNWTJTySLt50rWhUbZgPkZ5LAOLpgShT3yclbxwHPfHGUXEjfLrTo3Lunyx8onGnXw==}
 
-  '@antelopejs/core@1.25.3':
-    resolution: {integrity: sha512-cf78oIMK5EqyIfYQGlFuClHMo5GKfzlvqeifJqc8YhA9LaYLyk5q3Ou4QQDaSRm6fyanhHRvx/w9yoeYPGjKug==}
+  '@antelopejs/core@1.25.4':
+    resolution: {integrity: sha512-sgvylP+0Fc/vlh3V3dQ7sAq1L99IDnW7jVs3eI6b41IdMDrR2bm8r/Nyz4vgQFspIvhiNbBKRG6j40WenzpmBQ==}
     engines: {node: ^20.19.0 || >=22.12.0}
     hasBin: true
     peerDependencies:
@@ -1344,7 +1344,7 @@ snapshots:
       qr-image: 3.2.0
       thirty-two: 0.0.2
 
-  '@antelopejs/core@1.25.3':
+  '@antelopejs/core@1.25.4':
     dependencies:
       '@antelopejs/interface-core': 0.5.4
       '@clack/prompts': 1.9.0
@@ -1369,9 +1369,9 @@ snapshots:
     optionalDependencies:
       eslint: 10.16.0(jiti@2.7.0)
 
-  '@antelopejs/dms-frontend@0.11.19(@antelopejs/core@1.25.3)':
+  '@antelopejs/dms-frontend@0.11.19(@antelopejs/core@1.25.4)':
     dependencies:
-      '@antelopejs/core': 1.25.3
+      '@antelopejs/core': 1.25.4
       '@intlify/message-compiler': 11.4.16
       chokidar: 4.0.3
       commander: 13.1.0
@@ -1385,7 +1385,7 @@ snapshots:
       '@oxc-parser/binding-linux-x64-gnu': 0.160.0
       '@oxc-parser/binding-win32-x64-msvc': 0.160.0
 
-  '@antelopejs/dms@0.26.0(@antelopejs/core@1.25.3)(eslint@10.16.0(jiti@2.7.0))(typescript@5.9.3)':
+  '@antelopejs/dms@0.26.0(@antelopejs/core@1.25.4)(eslint@10.16.0(jiti@2.7.0))(typescript@5.9.3)':
     dependencies:
       2fa: 0.1.2
       '@antelopejs/dms-design': 0.0.1
@@ -1422,7 +1422,7 @@ snapshots:
       ua-parser-js: 2.0.10
       zod: 4.6.7
     optionalDependencies:
-      '@antelopejs/core': 1.25.3
+      '@antelopejs/core': 1.25.4
       '@antelopejs/interface-database-catalog': 0.1.2(@antelopejs/interface-core@0.5.4)
       '@antelopejs/interface-dms-automation': 0.7.5(@antelopejs/interface-core@0.5.4)
       '@antelopejs/interface-redis': 0.0.12(@antelopejs/interface-core@0.5.4)
