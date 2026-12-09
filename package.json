@@ -20,7 +20,8 @@
     "suppressions": "antelopejs-suppressions",
     "suppressions:update": "antelopejs-suppressions --update",
     "e2e": "playwright test -c e2e",
-    "lint:types": "pnpm --dir packages/dms-marketing types:layer"
+    "lint:types": "pnpm --dir packages/dms-marketing types:layer",
+    "ci:gates": "npx -y --loglevel=error github:AntelopeJS/.github#v2 docs skills extra module-locks secrets"
   },
   "devDependencies": {
     "@antelopejs/dms": "~0.26.0",
@@ -32,7 +33,7 @@
     "@antelopejs/interface-database-decorators": "~0.5.5",
     "@antelopejs/interface-dms": "~0.18.0",
     "@antelopejs/mongodb": "~1.9.0",
-    "@antelopejs/tooling-configs": "~0.10.21",
+    "@antelopejs/tooling-configs": "0.11.1-next.573.ge594638",
     "@playwright/test": "~1.65.0",
     "@types/node": "^22.20.7",
     "knip": "^6.34.0",

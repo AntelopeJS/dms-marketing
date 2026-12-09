@@ -81,7 +81,7 @@ const RELATIVE_STEPS: [Intl.RelativeTimeFormatUnit, number][] = [
  * Under this age an event reads "now": the server stamps events on its clock,
  * which may run a few seconds ahead of the reader's.
  */
-export const JUST_NOW_MS = 5 * MS_PER_SECOND
+const JUST_NOW_MS = 5 * MS_PER_SECOND
 
 /** Whether an event at `at` reads "just now", including one stamped ahead. */
 export function isJustNow(at: number, now: number): boolean {
@@ -111,15 +111,6 @@ export function formatRelativeTime(
     value = Math.round(value / size)
   }
   return format.format(value, 'year')
-}
-
-/** "Aug 31 – Sep 29, 2026", the resolved range of the period. */
-export function formatDateRange(from: Date, to: Date, locale: string): string {
-  return new Intl.DateTimeFormat(locale, {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  }).formatRange(from, to)
 }
 
 /**
