@@ -86,7 +86,9 @@ describe('the heatmap menu snapshot checkboxes', () => {
               return answer
             },
             t,
-          }).then((go) => void (go && saved.push(patch))),
+          }).then((go) => {
+            if (go) saved.push(patch)
+          }),
         ),
       t,
     )
