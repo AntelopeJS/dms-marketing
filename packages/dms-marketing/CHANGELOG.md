@@ -1,6 +1,38 @@
 # Changelog
 
 
+## v0.13.1
+
+[compare changes](https://github.com/AntelopeJS/dms-marketing/compare/v0.13.0...v0.13.1)
+
+### 💅 Refactors
+
+- **frontend-vue:** Check the front end with Knip and remove its dead code ([#275](https://github.com/AntelopeJS/dms-marketing/pull/275))
+
+### 📦 Build
+
+- **deps:** Pin the stable releases of the AntelopeJS packages ([#272](https://github.com/AntelopeJS/dms-marketing/pull/272))
+- **deps:** Move the AntelopeJS module ranges to the latest releases ([#273](https://github.com/AntelopeJS/dms-marketing/pull/273))
+- **deps:** Update the AntelopeJS module locks ([#274](https://github.com/AntelopeJS/dms-marketing/pull/274))
+- **deps:** Depend on the stable tooling-configs 0.11.1 ([#276](https://github.com/AntelopeJS/dms-marketing/pull/276))
+- **deps:** Update the AntelopeJS module locks ([#280](https://github.com/AntelopeJS/dms-marketing/pull/280))
+- **deps:** Update the AntelopeJS module locks ([#281](https://github.com/AntelopeJS/dms-marketing/pull/281))
+
+### 🏡 Chore
+
+- **deps:** Update non-major dependencies ([#266](https://github.com/AntelopeJS/dms-marketing/pull/266))
+- **deps:** Update antelopejs packages ([#277](https://github.com/AntelopeJS/dms-marketing/pull/277))
+- **deps:** Update dependency @antelopejs/tooling-configs to v0.11.2 ([#279](https://github.com/AntelopeJS/dms-marketing/pull/279))
+- **deps:** Update @antelopejs/tooling-configs to 0.11.4 and sync ([#282](https://github.com/AntelopeJS/dms-marketing/pull/282))
+
+### ✅ Tests
+
+- **frontend-vue:** Drop the useless void in the snapshot options test ([#278](https://github.com/AntelopeJS/dms-marketing/pull/278))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.13.0
 
 [compare changes](https://github.com/AntelopeJS/dms-marketing/compare/v0.12.5...v0.13.0)
