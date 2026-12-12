@@ -18,17 +18,23 @@ import {
 } from "@/db";
 import { MARKETING_MODULE_ID } from "@/types/constants";
 
-const TENANT_MODELS: ReadonlyArray<Parameters<typeof GetModel>[0]> = [
-  MarketingEventsModel,
-  FunnelTrailsModel,
-  FunnelTrailBackfillsModel,
-  MarketingSessionsModel,
-  PageSnapshotsModel,
-  WebsiteStatisticsModel,
-  FunnelsModel,
-  MarketingPreferencesModel,
-  MarketingImportsModel,
-];
+type TenantModel = Parameters<typeof GetModel>[0];
+
+/**
+ * Every per-tenant marketing table, under the key the workspace export names
+ * it by.
+ */
+const TENANT_MODELS = {
+  events: MarketingEventsModel,
+  funnelTrails: FunnelTrailsModel,
+  funnelTrailBackfills: FunnelTrailBackfillsModel,
+  sessions: MarketingSessionsModel,
+  snapshots: PageSnapshotsModel,
+  statistics: WebsiteStatisticsModel,
+  funnels: FunnelsModel,
+  preferences: MarketingPreferencesModel,
+  imports: MarketingImportsModel,
+} satisfies Record<string, TenantModel>;
 
 /**
  * Deletes every per-tenant marketing table of the tenant, then its websites
@@ -36,27 +42,28 @@ const TENANT_MODELS: ReadonlyArray<Parameters<typeof GetModel>[0]> = [
  * finds the tenant (the prune iterates tenants through that table).
  */
 async function purgeTenantMarketingData(tenantId: string): Promise<void> {
-  for (const modelClass of TENANT_MODELS) {
+  for (const modelClass of Object.values<TenantModel>(TENANT_MODELS)) {
     await GetModel(modelClass, tenantId).table.delete().run();
   }
   await GetModel(WebsitesModel).deleteByTenant(tenantId);
 }
 
+/** The tenant's websites and every row of its per-tenant marketing tables. */
 async function exportTenantMarketingData(
   tenantId: string,
 ): Promise<TenantDataExportContribution> {
-  const [websites, funnels, statistics, events, sessions, funnelTrails] =
-    await Promise.all([
-      GetModel(WebsitesModel).getByTenant(tenantId),
-      GetModel(FunnelsModel, tenantId).getAll(),
-      GetModel(WebsiteStatisticsModel, tenantId).getAll(),
-      GetModel(MarketingEventsModel, tenantId).getAll(),
-      GetModel(MarketingSessionsModel, tenantId).getAll(),
-      GetModel(FunnelTrailsModel, tenantId).getAll(),
-    ]);
+  const [websites, ...tables] = await Promise.all([
+    GetModel(WebsitesModel).getByTenant(tenantId),
+    ...Object.entries<TenantModel>(TENANT_MODELS).map(
+      async ([key, modelClass]) => [
+        key,
+        await GetModel(modelClass, tenantId).table.run(),
+      ],
+    ),
+  ]);
   return {
     moduleId: MARKETING_MODULE_ID,
-    data: { websites, funnels, statistics, events, sessions, funnelTrails },
+    data: { websites, ...Object.fromEntries(tables) },
   };
 }
 

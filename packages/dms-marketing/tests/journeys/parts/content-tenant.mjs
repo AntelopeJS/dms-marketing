@@ -59,7 +59,7 @@ async function counts(ctx, site) {
 export const journeys = [
   {
     id: "the-workspace-export-holds-the-websites-funnels-rollups-and-captures",
-    title: "the TENANT_DATA_EXPORT contribution is the marketing module's websites, funnels, rollups, events, sessions and funnel trails of the tenant; page snapshots stay out",
+    title: "the TENANT_DATA_EXPORT contribution is the marketing module's websites and every per-tenant table of the tenant: events, sessions, funnel trails and their backfill claims, page snapshots, rollups, funnels, member preferences and imports",
     entryPoint: "Hook.TENANT_DATA_EXPORT",
     async run(/** @type {Ctx} */ ctx) {
       const site = await workspace(ctx, "exported");
@@ -70,7 +70,7 @@ export const journeys = [
       const of = (/** @type {string} */ key) => list(data, key);
       await ctx.verify("the marketing contribution", [
         check("the module contributes under the id marketing", mine !== undefined, list(answer.body, "contributions").map((entry) => pick(entry, "contribution", "moduleId"))),
-        same("its parts: websites, funnels, rollups, events, sessions and funnel trails, no snapshots", Object.keys(data).sort(), ["events", "funnelTrails", "funnels", "sessions", "statistics", "websites"]),
+        same("its parts: the websites and every per-tenant table", Object.keys(data).sort(), ["events", "funnelTrailBackfills", "funnelTrails", "funnels", "imports", "preferences", "sessions", "snapshots", "statistics", "websites"]),
         check("the events of the website", of("events").some((row) => row.websiteId === site.id), of("events").length),
         check("the sessions of the website", of("sessions").some((row) => row.websiteId === site.id), of("sessions").length),
         check("the website", of("websites").some((row) => idOf(row) === site.id), of("websites").map(idOf)),
