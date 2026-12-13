@@ -71,7 +71,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/dms",
-        version: "0.28.0",
+        version: "0.30.0",
       },
       config: {
         clientBaseUrl: "http://127.0.0.1",
@@ -87,7 +87,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/api",
-        version: "1.7.13",
+        version: "1.8.0",
       },
       config: {
         servers: [{ protocol: "http", host: "127.0.0.1", port: 0 }],
@@ -98,7 +98,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/auth-jwt",
-        version: "1.2.0",
+        version: "1.3.0",
       },
       config: { secret: JWT_SECRET },
     },
@@ -106,7 +106,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/file-storage-local",
-        version: "0.2.4",
+        version: "0.3.0",
       },
     },
     nodemailer: {
