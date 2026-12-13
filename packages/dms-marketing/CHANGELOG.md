@@ -1,6 +1,22 @@
 # Changelog
 
 
+## v0.14.1
+
+[compare changes](https://github.com/AntelopeJS/dms-marketing/compare/v0.14.0...v0.14.1)
+
+### 🩹 Fixes
+
+- **hooks:** Run the user data contract and export every per-tenant table ([#288](https://github.com/AntelopeJS/dms-marketing/pull/288))
+
+### 🏡 Chore
+
+- **deps:** Update dependency @antelopejs/tooling-configs to v0.11.7 ([#283](https://github.com/AntelopeJS/dms-marketing/pull/283))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.14.0
 
 [compare changes](https://github.com/AntelopeJS/dms-marketing/compare/v0.13.1...v0.14.0)
