@@ -1,6 +1,18 @@
 # Changelog
 
 
+## v0.15.0
+
+[compare changes](https://github.com/AntelopeJS/dms-marketing/compare/v0.14.1...v0.15.0)
+
+### 🏡 Chore
+
+- **deps:** Dms, dms-frontend and api ready to release together on… ([#291](https://github.com/AntelopeJS/dms-marketing/pull/291))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.14.1
 
 [compare changes](https://github.com/AntelopeJS/dms-marketing/compare/v0.14.0...v0.14.1)
