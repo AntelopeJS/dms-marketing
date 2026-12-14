@@ -40,7 +40,7 @@ importers:
         version: 1.9.0
       '@antelopejs/tooling-configs':
         specifier: ~0.11.4
-        version: 0.11.7(knip@6.53.0(@clack/prompts@1.9.0))(mongodb-memory-server@11.4.0(bare-buffer@3.7.4))(oxfmt@0.81.0)(oxlint@1.96.0(oxlint-tsgolint@7.0.2009))(pixelmatch@8.0.0)(playwright-core@1.65.2)(sharp@0.35.6(@types/node@22.20.7))
+        version: 0.11.9(knip@6.53.0(@clack/prompts@1.9.0))(mongodb-memory-server@11.4.0(bare-buffer@3.7.4))(oxfmt@0.81.0)(oxlint@1.96.0(oxlint-tsgolint@7.0.2009))(pixelmatch@8.0.0)(playwright-core@1.65.2)(sharp@0.35.6(@types/node@22.20.7))
       '@playwright/test':
         specifier: ~1.65.0
         version: 1.65.2
@@ -210,8 +210,8 @@ packages:
     resolution: {integrity: sha512-9YyuHfzq3VYBZUO7FIxCSAUF3eT945lBaoRWFRwI4OrwlLKoX7/85paf0Wzy0VvcVvq6wqJkxmRTS5z97z2KyQ==}
     engines: {node: '>=20.19.0'}
 
-  '@antelopejs/tooling-configs@0.11.7':
-    resolution: {integrity: sha512-qL9nfXJjTPNf2aaPoF3t4LItQCodeXyufU8fxa9I1EPapJz24CZEKYKdOSndikRwDGBryJ1D1gk2wYKgMju+0w==}
+  '@antelopejs/tooling-configs@0.11.9':
+    resolution: {integrity: sha512-zXc+DQEmwpoOm0rn5CE9lC1p5c2BDIp1bZTSA6uzDDPMbmPdI1nnWldQAULgAhKqO6Rg3JWNFaG7meNFWcFbGA==}
     engines: {node: '>=22.18.0'}
     hasBin: true
     peerDependencies:
@@ -219,8 +219,8 @@ packages:
       eslint-plugin-perfectionist: '>=5.0.0'
       knip: '>=6.0.0'
       mongodb-memory-server: '>=10.0.0'
-      oxfmt: ^0.66.0 || ^0.77.0 || ^0.79.0 || ^0.80.0 || ^0.81.0 || ^0.82.0
-      oxlint: 1.81.0 || 1.94.0 || 1.95.0 || 1.96.0 || 1.97.0
+      oxfmt: '>=0.66.0 <1.0.0'
+      oxlint: '>=1.81.0 <2.0.0'
       pixelmatch: '>=7.0.0'
       playwright-core: '>=1.56.0'
       sharp: '>=0.34.0'
@@ -1764,8 +1764,8 @@ packages:
     resolution: {integrity: sha512-vpLQEs+VLCr1nU0BXS07maYoFwlDAH0gngQuuttxIwutDFEMHq2blX+8vpgxDdK3J1PwjCJiep77OitTZ4Ll1A==}
     engines: {node: 18 || 20 || >=22}
 
-  minimatch@11.0.12:
-    resolution: {integrity: sha512-dGyog28vhmnAFXZovYZ1g2HRZoWBXiVSkNSttBGkPU/1u33JN7ZX/iY+xsXbrDcTkkFfeG9kLrJ89IuHZvoxRg==}
+  minimatch@11.0.13:
+    resolution: {integrity: sha512-TWcAlkmh2ownNpGJH476QHAIPg4OOf/tp1RsGS6xsvdc9xmrhRvImOZamqTrcW6z22e/DAuMnGwGPS0loIE88w==}
     engines: {node: 20 || >=22}
 
   minimatch@5.1.9:
@@ -2136,8 +2136,8 @@ packages:
   tar-stream@3.3.0:
     resolution: {integrity: sha512-rQZZfW2Q4YDCFJyP8KFDG+gfMzcOHaMYq0gb9jzH2gsK0P5qXVpu+UoKE1qaZcs3/R6QVkJr2228nlZoM1V5PA==}
 
-  tar@8.1.7:
-    resolution: {integrity: sha512-3UV/00hTZUoslA2syKZQlFlQwxNwy40Qcy3YCKBV3dOCkhbseSsF3GtTRXoFAoJXFtfm7QrBM0nkfj0CQED+AQ==}
+  tar@8.1.8:
+    resolution: {integrity: sha512-VXHSeNtzzt82VTI7WeGKcCtH1KiYYYcGk6aghfJpVlIlqxzM6TV9oI7cgJede3gEOkUMDHXBQZ8vnvr7ztvSLw==}
     engines: {node: '>=22'}
 
   teex@1.0.1:
@@ -2313,7 +2313,7 @@ snapshots:
       proper-lockfile: 4.1.2
       reflect-metadata: 0.2.2
       semver: 7.8.6
-      tar: 8.1.7
+      tar: 8.1.8
       typescript: 5.9.3
       yaml: 2.9.1
 
@@ -2502,7 +2502,7 @@ snapshots:
       - snappy
       - socks
 
-  '@antelopejs/tooling-configs@0.11.7(knip@6.53.0(@clack/prompts@1.9.0))(mongodb-memory-server@11.4.0(bare-buffer@3.7.4))(oxfmt@0.81.0)(oxlint@1.96.0(oxlint-tsgolint@7.0.2009))(pixelmatch@8.0.0)(playwright-core@1.65.2)(sharp@0.35.6(@types/node@22.20.7))':
+  '@antelopejs/tooling-configs@0.11.9(knip@6.53.0(@clack/prompts@1.9.0))(mongodb-memory-server@11.4.0(bare-buffer@3.7.4))(oxfmt@0.81.0)(oxlint@1.96.0(oxlint-tsgolint@7.0.2009))(pixelmatch@8.0.0)(playwright-core@1.65.2)(sharp@0.35.6(@types/node@22.20.7))':
     dependencies:
       '@oxlint/plugins': 1.97.0
       dts-bundle-generator: 9.5.1
@@ -3059,7 +3059,7 @@ snapshots:
 
   '@ts-morph/common@0.29.1':
     dependencies:
-      minimatch: 11.0.12
+      minimatch: 11.0.13
       path-browserify: 1.0.1
       tinyglobby: 0.2.17
 
@@ -3680,7 +3680,7 @@ snapshots:
     dependencies:
       brace-expansion: 5.1.4
 
-  minimatch@11.0.12:
+  minimatch@11.0.13:
     dependencies:
       '@isaacs/nonrecursive-glob-match': 1.1.0
       brace-expansion: 5.1.4
@@ -4130,7 +4130,7 @@ snapshots:
       - bare-buffer
       - react-native-b4a
 
-  tar@8.1.7: {}
+  tar@8.1.8: {}
 
   teex@1.0.1:
     dependencies:
