@@ -1,6 +1,23 @@
 # Changelog
 
 
+## v0.16.0
+
+[compare changes](https://github.com/AntelopeJS/dms-marketing/compare/v0.15.0...v0.16.0)
+
+### 🩹 Fixes
+
+- **deps:** Accept interface-dms 0.21.0 and dms 0.31.0 ([#296](https://github.com/AntelopeJS/dms-marketing/pull/296))
+
+### 🏡 Chore
+
+- **deps:** Update dependency @antelopejs/tooling-configs to v0.11.9 ([#293](https://github.com/AntelopeJS/dms-marketing/pull/293))
+- **deps:** Update antelopejs packages ([#292](https://github.com/AntelopeJS/dms-marketing/pull/292))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.15.0
 
 [compare changes](https://github.com/AntelopeJS/dms-marketing/compare/v0.14.1...v0.15.0)
