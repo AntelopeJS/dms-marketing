@@ -1,6 +1,23 @@
 # Changelog
 
 
+## v0.9.4
+
+[compare changes](https://github.com/AntelopeJS/dms-marketing/compare/interface-v0.9.3...interface-v0.9.4)
+
+### 🩹 Fixes
+
+- **deps:** Accept interface-dms 0.21.0 and dms 0.31.0 ([#296](https://github.com/AntelopeJS/dms-marketing/pull/296))
+
+### 🏡 Chore
+
+- **deps:** Dms, dms-frontend and api ready to release together on… ([#291](https://github.com/AntelopeJS/dms-marketing/pull/291))
+- **deps:** Update antelopejs packages ([#292](https://github.com/AntelopeJS/dms-marketing/pull/292))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.9.3
 
 [compare changes](https://github.com/AntelopeJS/dms-marketing/compare/interface-v0.9.2...interface-v0.9.3)

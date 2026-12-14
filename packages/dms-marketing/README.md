@@ -52,7 +52,7 @@ Behind a reverse proxy, set the DMS `auth.trustedProxies` option. See [Installat
 | `@antelopejs/interface-database`            | `~0.4.6`  | `0.4.6`     |
 | `@antelopejs/interface-database-decorators` | `~0.6.0`  | `0.6.0`     |
 | `@antelopejs/interface-dms`                 | `~0.21.0` | `0.21.0`    |
-| `@antelopejs/interface-dms-marketing`       | `~0.9.3`  | `0.9.3`     |
+| `@antelopejs/interface-dms-marketing`       | `~0.9.4`  | `0.9.4`     |
 
 <!-- antelopejs-docs-compat:end -->
 
