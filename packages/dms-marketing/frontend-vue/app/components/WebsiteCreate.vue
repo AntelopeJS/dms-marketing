@@ -125,7 +125,7 @@ async function cancel(): Promise<void> {
         <UInput
           id="website-create-domain"
           v-model="domain"
-          class="w-full font-mono"
+          class="w-full font-label"
           placeholder="shop.example.com"
           :maxlength="MAX_WEBSITE_DOMAIN_LENGTH"
           v-bind="fieldErrors.aria('domain')"
@@ -139,7 +139,7 @@ async function cancel(): Promise<void> {
     </div>
     <DmsFormRequiredLegend />
     <footer
-      class="flex items-center justify-end gap-2 border-t border-default pt-4"
+      class="flex items-center justify-end gap-2 border-t-thin border-default pt-4"
     >
       <UButton
         color="neutral"

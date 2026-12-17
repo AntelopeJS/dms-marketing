@@ -323,7 +323,7 @@ async function remove(): Promise<void> {
   <div class="flex flex-col gap-5">
     <header class="flex min-w-0 items-center gap-3">
       <span
-        class="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/15 font-mono text-sm font-semibold text-(--ui-color-primary-800) dark:text-primary"
+        class="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/15 font-label text-sm font-semibold text-(--ui-color-primary-800) dark:text-primary"
       >
         {{ initials(card.name) }}
       </span>
@@ -331,7 +331,7 @@ async function remove(): Promise<void> {
         <span class="truncate text-lg font-semibold text-highlighted">
           {{ card.name }}
         </span>
-        <span class="font-mono text-xs break-all text-dimmed">
+        <span class="font-label text-xs break-all text-dimmed">
           {{ card.id }} ·
           {{
             t('page.marketing.websites.modal.added', {
@@ -384,7 +384,7 @@ async function remove(): Promise<void> {
           <UInput
             id="website-domain"
             v-model="draft.domain"
-            class="w-full font-mono"
+            class="w-full font-label"
             :maxlength="MAX_WEBSITE_DOMAIN_LENGTH"
             v-bind="fieldErrors.aria('domain')"
             @update:model-value="fieldErrors.clear('domain')"
@@ -406,7 +406,7 @@ async function remove(): Promise<void> {
         <UInputTags
           id="website-hosts"
           v-model="draft.hosts"
-          class="w-full font-mono"
+          class="w-full font-label"
           :placeholder="'staging.example.com'"
           v-bind="fieldErrors.aria('extraDomains')"
           @update:model-value="fieldErrors.clear('extraDomains')"
@@ -464,7 +464,7 @@ async function remove(): Promise<void> {
     </template>
     <div v-else class="flex flex-col gap-4">
       <section
-        class="flex flex-col gap-3 rounded-lg border border-warning/40 p-4"
+        class="flex flex-col gap-3 rounded-lg border-thin border-warning/40 p-4"
       >
         <span class="text-sm font-semibold text-highlighted">
           {{ t('page.marketing.websites.purge.section') }}
@@ -475,7 +475,7 @@ async function remove(): Promise<void> {
         <div
           v-for="scope in PURGE_SCOPES"
           :key="scope"
-          class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-default pt-3"
+          class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t-thin border-default pt-3"
         >
           <span class="min-w-0 flex-1 basis-64 text-sm text-muted">
             {{ t(`page.marketing.websites.purge.${scope}_hint`) }}
@@ -492,7 +492,7 @@ async function remove(): Promise<void> {
         </div>
       </section>
       <section
-        class="flex flex-col gap-3 rounded-lg border border-error/40 p-4"
+        class="flex flex-col gap-3 rounded-lg border-thin border-error/40 p-4"
       >
         <span class="text-sm font-semibold text-highlighted">
           {{ t('page.marketing.websites.delete.section') }}
@@ -518,7 +518,7 @@ async function remove(): Promise<void> {
 
     <footer
       v-if="tab !== 'danger'"
-      class="flex items-center justify-end gap-2 border-t border-default pt-4"
+      class="flex items-center justify-end gap-2 border-t-thin border-default pt-4"
     >
       <UButton
         color="neutral"

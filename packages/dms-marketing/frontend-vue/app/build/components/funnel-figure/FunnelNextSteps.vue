@@ -27,10 +27,10 @@ const { t, locale } = useI18n()
 
 <template>
   <section v-if="!noTraffic" class="dms-card p-0">
-    <header class="border-b border-default px-4 py-3">
+    <header class="border-b-thin border-default px-4 py-3">
       <DmsEyebrowLabel :label="t('page.marketing.funnel.next.title')" />
     </header>
-    <ul class="divide-y divide-default">
+    <ul class="divide-y-thin divide-default">
       <li v-if="worst" class="flex items-start gap-3 px-4 py-3">
         <DmsIconWell icon="i-ph-browser" tone="error" size="sm" />
         <span class="min-w-0 flex-1">
@@ -53,7 +53,7 @@ const { t, locale } = useI18n()
         <DmsAutoLink
           v-if="steps[worst.index]?.step.kind === 'url'"
           :to="inContext(pagesLink(stepLabel(worst.index)))"
-          class="font-mono text-xs text-primary hover:underline"
+          class="font-label text-xs text-primary hover:underline"
         >
           {{ t('page.marketing.funnel.next.heatmap') }}
         </DmsAutoLink>
@@ -83,7 +83,7 @@ const { t, locale } = useI18n()
         </span>
         <DmsAutoLink
           :to="inContext(funnelBuilderLink(definition._id, { split: true }))"
-          class="font-mono text-xs text-primary hover:underline"
+          class="font-label text-xs text-primary hover:underline"
         >
           {{ t('page.marketing.funnel.next.split') }}
         </DmsAutoLink>

@@ -326,7 +326,7 @@ const stepTwoState = computed(() =>
         <li class="grid grid-cols-[2.5rem_minmax(0,1fr)] gap-3 pb-6">
           <span class="flex flex-col items-center">
             <span
-              class="grid size-8 place-items-center rounded-full border font-mono text-xs"
+              class="grid size-8 place-items-center rounded-pill border-thin font-label text-xs"
               :class="
                 website
                   ? 'border-primary/40 text-primary'
@@ -355,7 +355,7 @@ const stepTwoState = computed(() =>
                 {{ website.name }}
               </span>
               ·
-              <span class="font-mono">{{ website.domain }}</span>
+              <span class="font-label">{{ website.domain }}</span>
               {{ t('page.marketing.install.and_subdomains') }}
               <DmsAutoLink
                 :to="websitesLink(website.id)"
@@ -403,7 +403,7 @@ const stepTwoState = computed(() =>
                 <UInput
                   id="install-domain"
                   v-model="domain"
-                  class="w-full font-mono"
+                  class="w-full font-label"
                   placeholder="shop.example.com"
                   :maxlength="MAX_DOMAIN_LENGTH"
                   v-bind="fieldErrors.aria('domain')"
@@ -435,7 +435,7 @@ const stepTwoState = computed(() =>
         <li class="grid grid-cols-[2.5rem_minmax(0,1fr)] gap-3">
           <span class="flex flex-col items-center">
             <span
-              class="grid size-8 place-items-center rounded-full border font-mono text-xs"
+              class="grid size-8 place-items-center rounded-pill border-thin font-label text-xs"
               :class="
                 visit
                   ? 'border-success bg-success text-inverted'
@@ -491,7 +491,7 @@ const stepTwoState = computed(() =>
               <div
                 v-for="refused in status.rejected"
                 :key="refused.hostname"
-                class="flex flex-wrap items-center gap-4 rounded-lg border border-error/40 bg-error/10 p-4"
+                class="flex flex-wrap items-center gap-4 rounded-lg border-thin border-error/40 bg-error/10 p-4"
               >
                 <DmsIconWell icon="i-ph-prohibit" tone="error" />
                 <span class="min-w-0 flex-1">
@@ -528,12 +528,12 @@ const stepTwoState = computed(() =>
 
       <aside class="flex flex-col gap-4">
         <section class="dms-card p-0">
-          <header class="border-b border-default px-4 py-3">
+          <header class="border-b-thin border-default px-4 py-3">
             <DmsEyebrowLabel
               :label="t('page.marketing.install.records_title')"
             />
           </header>
-          <ul class="divide-y divide-default">
+          <ul class="divide-y-thin divide-default">
             <li
               v-for="record in RECORDS"
               :key="record"
@@ -555,7 +555,7 @@ const stepTwoState = computed(() =>
           </ul>
         </section>
         <section class="dms-card p-0">
-          <header class="border-b border-default px-4 py-3">
+          <header class="border-b-thin border-default px-4 py-3">
             <DmsEyebrowLabel :label="t('page.marketing.install.live_title')" />
           </header>
           <div class="flex flex-col gap-2 p-4">
@@ -563,7 +563,7 @@ const stepTwoState = computed(() =>
               {{ t('page.marketing.install.live_description') }}
             </p>
             <code
-              class="rounded-lg border border-default px-3 py-2 font-mono text-xs text-toned"
+              class="rounded-lg border-thin border-default px-3 py-2 font-mono text-xs text-toned"
             >
               dmsMarketing?.track("quote_requested")
             </code>

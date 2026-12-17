@@ -38,7 +38,7 @@ const { t, locale } = useI18n()
       <UButton
         color="neutral"
         variant="ghost"
-        class="flex w-full flex-col items-stretch gap-1 rounded-lg border px-3 py-2 text-left font-normal transition-colors"
+        class="flex w-full flex-col items-stretch gap-1 rounded-lg border-thin px-3 py-2 text-left font-normal transition-colors"
         :class="
           page.path === selectedPath
             ? 'border-primary bg-primary/10 hover:bg-primary/10'
@@ -50,7 +50,7 @@ const { t, locale } = useI18n()
       >
         <span class="flex items-center gap-2">
           <span
-            class="min-w-0 flex-1 truncate font-mono text-md"
+            class="min-w-0 flex-1 truncate font-label text-md"
             :class="
               page.path === selectedPath
                 ? 'font-medium text-highlighted'
@@ -59,7 +59,7 @@ const { t, locale } = useI18n()
           >
             {{ page.path }}
           </span>
-          <span class="font-mono text-xs tabular-nums text-highlighted">
+          <span class="font-label text-xs tabular-nums text-highlighted">
             {{ formatNumber(metricOf(page), locale) }}
           </span>
         </span>
@@ -104,11 +104,11 @@ const { t, locale } = useI18n()
             <span aria-hidden="true">{{ page.badge.label }}</span>
           </span>
           <span
-            class="h-1 w-14 overflow-hidden rounded-full bg-elevated"
+            class="h-1 w-14 overflow-hidden rounded-pill bg-elevated"
             aria-hidden="true"
           >
             <span
-              class="block h-full rounded-full bg-primary"
+              class="block h-full rounded-pill bg-primary"
               :style="{
                 width: `${(metricOf(page) / maxMetric) * 100}%`,
               }"

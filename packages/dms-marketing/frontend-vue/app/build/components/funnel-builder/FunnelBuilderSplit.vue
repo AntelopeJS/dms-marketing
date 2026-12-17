@@ -39,14 +39,14 @@ const experimentKey = defineModel<string>('experimentKey', { required: true })
       <h2
         class="flex items-center gap-2 text-sm font-semibold text-highlighted"
       >
-        <span class="font-mono text-xs text-primary">04</span>
+        <span class="font-label text-xs text-primary">04</span>
         {{ t('page.marketing.builder.sections.split') }}
       </h2>
       <span class="text-xs text-dimmed">
         {{ t('page.marketing.builder.optional') }}
       </span>
     </div>
-    <div class="flex items-start gap-3 rounded-lg border border-default p-4">
+    <div class="flex items-start gap-3 rounded-lg border-thin border-default p-4">
       <DmsIconWell icon="i-ph-flask" tone="primary" size="md" />
       <span class="min-w-0 flex-1">
         <span class="block text-sm font-semibold text-highlighted">
@@ -83,7 +83,7 @@ const experimentKey = defineModel<string>('experimentKey', { required: true })
         <UInput
           id="funnel-experiment-key"
           v-model="experimentKey"
-          class="w-full max-w-72 font-mono"
+          class="w-full max-w-72 font-label"
           placeholder="sale-hero"
           :maxlength="MAX_EXPERIMENT_KEY_LENGTH"
           :disabled="frozen"
@@ -116,7 +116,7 @@ const experimentKey = defineModel<string>('experimentKey', { required: true })
           class="grid grid-cols-[1.5rem_minmax(0,1fr)_6rem_3rem_auto] items-center gap-2 sm:grid-cols-[1.5rem_minmax(0,1fr)_6rem_5rem_3rem_auto]"
         >
           <span
-            class="grid size-6 place-items-center rounded font-mono text-2xs font-semibold"
+            class="grid size-6 place-items-center rounded font-label text-2xs font-semibold"
             :class="
               index === 0
                 ? 'bg-elevated text-toned'
@@ -129,7 +129,7 @@ const experimentKey = defineModel<string>('experimentKey', { required: true })
             :id="`${variationControlPrefix}${arm.uid}`"
             v-model="arm.key"
             size="sm"
-            class="font-mono"
+            class="font-label"
             :maxlength="MAX_EXPERIMENT_KEY_LENGTH"
             :placeholder="index === 0 ? 'control' : 'video-hero'"
             :disabled="frozen"
@@ -163,16 +163,16 @@ const experimentKey = defineModel<string>('experimentKey', { required: true })
             </template>
           </UInput>
           <span
-            class="hidden h-1.5 overflow-hidden rounded-full bg-elevated sm:block"
+            class="hidden h-1.5 overflow-hidden rounded-pill bg-elevated sm:block"
           >
             <span
-              class="block h-full rounded-full"
+              class="block h-full rounded-pill"
               :class="index === 0 ? 'bg-(--ui-text-dimmed)' : 'bg-primary'"
               :style="{ width: `${share(arm)}%` }"
             />
           </span>
           <span
-            class="text-right font-mono text-xs font-semibold text-highlighted"
+            class="text-right font-label text-xs font-semibold text-highlighted"
           >
             {{ formatPercentage(share(arm) / 100, locale, fractionDigits(0)) }}
           </span>
@@ -206,9 +206,9 @@ const experimentKey = defineModel<string>('experimentKey', { required: true })
         :label="t('page.marketing.builder.add_variation')"
         @click="addVariation"
       />
-      <div class="overflow-hidden rounded-lg border border-default">
+      <div class="overflow-hidden rounded-lg border-thin border-default">
         <div
-          class="flex items-center justify-between gap-2 border-b border-default px-3 py-1.5"
+          class="flex items-center justify-between gap-2 border-b-thin border-default px-3 py-1.5"
         >
           <DmsEyebrowLabel
             class="min-w-0 truncate"

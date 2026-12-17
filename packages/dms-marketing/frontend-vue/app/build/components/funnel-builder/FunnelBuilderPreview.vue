@@ -32,7 +32,7 @@ const { t, locale } = useI18n()
 <template>
   <section class="dms-card p-0">
     <header
-      class="flex items-center justify-between border-b border-default px-4 py-3"
+      class="flex items-center justify-between border-b-thin border-default px-4 py-3"
     >
       <DmsEyebrowLabel :label="t('page.marketing.builder.preview')" />
       <UIcon
@@ -64,31 +64,31 @@ const { t, locale } = useI18n()
           class="flex flex-col gap-1"
         >
           <div class="flex items-center gap-2 text-xs">
-            <span class="w-4 shrink-0 font-mono text-2xs text-dimmed">
+            <span class="w-4 shrink-0 font-label text-2xs text-dimmed">
               {{ index + 1 }}
             </span>
             <span
-              class="min-w-0 flex-1 truncate font-mono text-toned"
+              class="min-w-0 flex-1 truncate font-label text-toned"
               :title="row.step.value"
             >
               {{ row.step.value }}
             </span>
             <span
               v-if="stepRate(index)"
-              class="shrink-0 font-mono text-2xs text-dimmed"
+              class="shrink-0 font-label text-2xs text-dimmed"
               :title="t('page.marketing.builder.step_rate')"
             >
               {{ stepRate(index) }}
             </span>
             <span
-              class="w-14 shrink-0 text-right font-mono font-semibold text-highlighted"
+              class="w-14 shrink-0 text-right font-label font-semibold text-highlighted"
             >
               {{ formatNumber(row.sessions, locale) }}
             </span>
           </div>
-          <span class="ms-6 h-1.5 overflow-hidden rounded-full bg-elevated">
+          <span class="ms-6 h-1.5 overflow-hidden rounded-pill bg-elevated">
             <span
-              class="block h-full rounded-full bg-primary"
+              class="block h-full rounded-pill bg-primary"
               :style="{
                 width: `${entered > 0 ? (row.sessions / entered) * 100 : 0}%`,
               }"
@@ -96,12 +96,12 @@ const { t, locale } = useI18n()
           </span>
         </div>
         <div
-          class="mt-2 flex items-center justify-between border-t border-default pt-2"
+          class="mt-2 flex items-center justify-between border-t-thin border-default pt-2"
         >
           <span class="text-sm text-muted">
             {{ t('page.marketing.builder.end_to_end') }}
           </span>
-          <span class="font-mono text-sm font-semibold text-highlighted">
+          <span class="font-label text-sm font-semibold text-highlighted">
             {{
               endToEnd === null
                 ? '—'

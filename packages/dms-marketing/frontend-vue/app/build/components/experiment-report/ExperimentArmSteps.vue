@@ -28,21 +28,21 @@ const { t, locale } = useI18n()
 <template>
   <section class="dms-card min-w-0 overflow-hidden p-0">
     <header
-      class="flex items-center justify-between gap-3 border-b border-default px-4 py-3"
+      class="flex items-center justify-between gap-3 border-b-thin border-default px-4 py-3"
     >
       <DmsEyebrowLabel :label="t('page.marketing.experiment.steps_title')" />
       <span class="flex gap-1">
         <span
           v-for="(arm, index) in arms"
           :key="arm.key"
-          class="grid size-5 place-items-center rounded font-mono text-3xs font-semibold"
+          class="grid size-5 place-items-center rounded font-label text-3xs font-semibold"
           :class="armStyle(index).chip"
         >
           {{ letter(index) }}
         </span>
       </span>
     </header>
-    <ol class="divide-y divide-default">
+    <ol class="divide-y-thin divide-default">
       <!-- Phone: the step on its own line, the arms under it full width.
                From md: the step beside its arms. -->
       <li
@@ -51,7 +51,7 @@ const { t, locale } = useI18n()
         class="grid grid-cols-[2rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2 px-4 py-3 md:grid-cols-[2rem_minmax(8rem,14rem)_minmax(0,1fr)] md:gap-x-4"
       >
         <span
-          class="grid size-7 place-items-center rounded-md font-mono text-xs"
+          class="grid size-7 place-items-center rounded-md font-label text-xs"
           :class="
             stepIndex === results.funnel.steps.length - 1
               ? 'bg-primary text-inverted'
@@ -67,7 +67,7 @@ const { t, locale } = useI18n()
         </span>
         <span class="min-w-0">
           <span
-            class="block truncate font-mono text-md text-highlighted"
+            class="block truncate font-label text-md text-highlighted"
             :title="step.value"
           >
             {{ step.value }}
@@ -92,14 +92,14 @@ const { t, locale } = useI18n()
             class="grid grid-cols-[1.25rem_minmax(0,1fr)_auto] items-center gap-2"
           >
             <span
-              class="grid size-5 place-items-center rounded font-mono text-3xs font-semibold"
+              class="grid size-5 place-items-center rounded font-label text-3xs font-semibold"
               :class="armStyle(index).chip"
             >
               {{ letter(index) }}
             </span>
-            <span class="h-2 overflow-hidden rounded-full bg-elevated">
+            <span class="h-2 overflow-hidden rounded-pill bg-elevated">
               <span
-                class="block h-full rounded-full"
+                class="block h-full rounded-pill"
                 :class="armStyle(index).bar"
                 :style="{ width: `${stepShare(arm, stepIndex)}%` }"
               />
@@ -107,13 +107,13 @@ const { t, locale } = useI18n()
             <!-- Nobody exposed to the arm: no share to give, not 0 %. -->
             <span
               v-if="arm.exposedSessions === 0"
-              class="min-w-30 text-right font-mono text-2xs text-dimmed"
+              class="min-w-30 text-right font-label text-2xs text-dimmed"
             >
               —
             </span>
             <span
               v-else
-              class="min-w-30 text-right font-mono text-2xs whitespace-nowrap tabular-nums"
+              class="min-w-30 text-right font-label text-2xs whitespace-nowrap tabular-nums"
             >
               <span class="font-semibold text-highlighted">
                 {{
@@ -148,7 +148,7 @@ const { t, locale } = useI18n()
       </li>
     </ol>
     <footer
-      class="flex items-start gap-1.5 border-t border-default px-4 py-2.5 text-xs text-dimmed"
+      class="flex items-start gap-1.5 border-t-thin border-default px-4 py-2.5 text-xs text-dimmed"
     >
       <UIcon name="i-ph-info" class="mt-0.5 size-3.5 shrink-0" />
       {{ t('page.marketing.experiment.colours_note') }}

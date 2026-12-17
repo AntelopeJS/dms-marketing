@@ -136,7 +136,7 @@ function resume(): Promise<void> {
 
 <template>
   <article
-    class="@container flex cursor-pointer flex-col overflow-hidden rounded-xl border bg-(--ui-bg) transition-colors"
+    class="@container flex cursor-pointer flex-col overflow-hidden rounded-xl border-thin bg-(--ui-bg) transition-colors"
     :class="[
       card.state === 'waiting'
         ? 'border-dashed border-warning/60'
@@ -147,7 +147,7 @@ function resume(): Promise<void> {
   >
     <header class="flex items-start gap-3 px-4 pt-4">
       <span
-        class="grid size-10 shrink-0 place-items-center rounded-lg bg-primary/15 font-mono text-sm font-semibold text-(--ui-color-primary-800) dark:text-primary"
+        class="grid size-10 shrink-0 place-items-center rounded-lg bg-primary/15 font-label text-sm font-semibold text-(--ui-color-primary-800) dark:text-primary"
       >
         {{ initials(card.name) }}
       </span>
@@ -155,7 +155,7 @@ function resume(): Promise<void> {
         <span class="block truncate font-semibold text-highlighted">
           {{ card.name }}
         </span>
-        <span class="block truncate font-mono text-xs text-dimmed">
+        <span class="block truncate font-label text-xs text-dimmed">
           {{ card.domain }}
         </span>
       </span>
@@ -171,10 +171,10 @@ function resume(): Promise<void> {
       />
     </header>
     <p
-      class="flex items-center gap-2 px-4 pt-3 pb-3 font-mono text-xs text-muted"
+      class="flex items-center gap-2 px-4 pt-3 pb-3 font-label text-xs text-muted"
     >
       <span
-        class="size-2 rounded-full"
+        class="size-2 rounded-pill"
         :class="WEBSITE_STATE_DOTS[displayState]"
       />
       {{ stateLine }}
@@ -231,17 +231,17 @@ function resume(): Promise<void> {
     </div>
 
     <template v-if="card.state !== 'waiting'">
-      <div class="border-y border-default">
+      <div class="border-y-thin border-default">
         <!-- The window the three counts cover, whatever period the other
              pages show. -->
-        <p class="px-4 pt-1.5 text-right font-mono text-3xs text-dimmed">
+        <p class="px-4 pt-1.5 text-right font-label text-3xs text-dimmed">
           {{ t('page.marketing.websites.stats.window') }}
         </p>
         <dl class="grid grid-cols-3">
           <div
             v-for="stat in ['sessions', 'pages', 'funnels'] as const"
             :key="stat"
-            class="min-w-0 border-default px-4 pt-0.5 pb-3 not-first:border-l @max-[20rem]:px-3"
+            class="min-w-0 border-default px-4 pt-0.5 pb-3 not-first:border-l-thin @max-[20rem]:px-3"
           >
             <dt>
               <DmsEyebrowLabel
@@ -249,7 +249,7 @@ function resume(): Promise<void> {
               />
             </dt>
             <dd
-              class="mt-1 font-mono text-lg font-semibold tabular-nums text-highlighted @max-[20rem]:text-base"
+              class="mt-1 font-label text-lg font-semibold tabular-nums text-highlighted @max-[20rem]:text-base"
             >
               {{ formatNumber(card[stat], locale) }}
             </dd>
@@ -268,7 +268,7 @@ function resume(): Promise<void> {
             <span
               v-for="host in card.extraDomains"
               :key="host"
-              class="max-w-full truncate rounded bg-elevated px-1.5 py-0.5 font-mono text-2xs text-toned"
+              class="max-w-full truncate rounded bg-elevated px-1.5 py-0.5 font-label text-2xs text-toned"
             >
               {{ host }}
             </span>
@@ -293,7 +293,7 @@ function resume(): Promise<void> {
             <UButton
               color="neutral"
               variant="link"
-              class="rounded-full p-0"
+              class="rounded-pill p-0"
               :title="
                 t('page.marketing.websites.snapshots_edit', { name: card.name })
               "
@@ -326,7 +326,7 @@ function resume(): Promise<void> {
             {{ t('page.marketing.websites.sampling') }}
           </dt>
           <dd
-            class="ml-auto text-right font-mono text-xs whitespace-nowrap text-highlighted"
+            class="ml-auto text-right font-label text-xs whitespace-nowrap text-highlighted"
           >
             {{ formatPercentage(card.sampleRate, locale, fractionDigits(0)) }}
             ·
@@ -335,7 +335,7 @@ function resume(): Promise<void> {
         </div>
       </dl>
       <footer
-        class="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-default px-4 py-3"
+        class="mt-auto flex flex-wrap items-center justify-between gap-2 border-t-thin border-default px-4 py-3"
       >
         <UButton
           icon="i-ph-code"
