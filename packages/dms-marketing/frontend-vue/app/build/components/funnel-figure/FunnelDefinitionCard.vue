@@ -20,7 +20,7 @@ const { t } = useI18n()
 <template>
   <section class="dms-card p-0" :class="noTraffic ? 'lg:col-span-2' : ''">
     <header
-      class="flex items-center justify-between border-b border-default px-4 py-3"
+      class="flex items-center justify-between border-b-thin border-default px-4 py-3"
     >
       <DmsEyebrowLabel :label="t('page.marketing.funnel.definition.title')" />
       <DmsAutoLink
@@ -48,7 +48,7 @@ const { t } = useI18n()
             class="size-3 text-dimmed"
           />
           <span
-            class="max-w-full truncate rounded border px-1.5 py-0.5 font-mono text-2xs"
+            class="max-w-full truncate rounded border-thin px-1.5 py-0.5 font-label text-2xs"
             :class="
               step.kind === 'custom'
                 ? 'border-primary/40 text-primary'

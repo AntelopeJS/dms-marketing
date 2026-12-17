@@ -137,7 +137,7 @@ const stateHint = computed(() =>
         :aria-label="t('page.marketing.context.switch_website')"
       >
         <span
-          class="grid size-5 place-items-center rounded bg-primary/15 font-mono text-3xs font-semibold text-(--ui-color-primary-800) dark:text-primary"
+          class="grid size-5 place-items-center rounded bg-primary/15 font-label text-3xs font-semibold text-(--ui-color-primary-800) dark:text-primary"
         >
           {{ initials(selected.name) }}
         </span>
@@ -145,7 +145,7 @@ const stateHint = computed(() =>
       </UButton>
       <template #website="{ item }">
         <span
-          class="grid size-6 shrink-0 place-items-center rounded bg-primary/15 font-mono text-3xs font-semibold text-(--ui-color-primary-800) dark:text-primary"
+          class="grid size-6 shrink-0 place-items-center rounded bg-primary/15 font-label text-3xs font-semibold text-(--ui-color-primary-800) dark:text-primary"
         >
           {{ initials(item.site.name) }}
         </span>
@@ -155,11 +155,11 @@ const stateHint = computed(() =>
           </span>
           <span class="flex min-w-0 items-center gap-1.5 text-xs text-dimmed">
             <span
-              class="size-1.5 shrink-0 rounded-full"
+              class="size-1.5 shrink-0 rounded-pill"
               :class="WEBSITE_STATE_DOTS[displayState(item.site)]"
               aria-hidden="true"
             />
-            <span class="truncate font-mono">{{ item.site.domain }}</span>
+            <span class="truncate font-label">{{ item.site.domain }}</span>
             <span class="shrink-0">· {{ stateLine(item.site) }}</span>
           </span>
         </span>
@@ -179,7 +179,7 @@ const stateHint = computed(() =>
         :aria-label="stateHint"
       >
         <span
-          class="size-2 rounded-full"
+          class="size-2 rounded-pill"
           :class="WEBSITE_STATE_DOTS[displayState(selected)]"
           aria-hidden="true"
         />

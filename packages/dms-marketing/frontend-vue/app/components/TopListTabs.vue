@@ -156,14 +156,14 @@ const TABS_UI = {
   list: 'gap-1 overflow-x-auto border-b-0 p-0 mb-0 [scrollbar-width:none]',
   indicator: 'hidden',
   trigger:
-    'shrink-0 rounded-sm px-2 py-3 text-md font-normal whitespace-nowrap data-[state=active]:font-semibold data-[state=active]:text-highlighted hover:data-[state=inactive]:not-disabled:text-highlighted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary data-[state=active]:after:absolute data-[state=active]:after:inset-x-2 data-[state=active]:after:bottom-0 data-[state=active]:after:h-0.5 data-[state=active]:after:rounded-full data-[state=active]:after:bg-primary',
+    'shrink-0 rounded-sm px-2 py-3 text-md font-normal whitespace-nowrap data-[state=active]:font-semibold data-[state=active]:text-highlighted hover:data-[state=inactive]:not-disabled:text-highlighted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary data-[state=active]:after:absolute data-[state=active]:after:inset-x-2 data-[state=active]:after:bottom-0 data-[state=active]:after:h-0.5 data-[state=active]:after:rounded-pill data-[state=active]:after:bg-primary',
 }
 </script>
 
 <template>
   <section class="dms-card flex min-w-0 flex-col overflow-hidden p-0">
     <header
-      class="flex flex-wrap items-center gap-x-4 border-b border-default px-4"
+      class="flex flex-wrap items-center gap-x-4 border-b-thin border-default px-4"
     >
       <DmsEyebrowLabel :label="processI18n(eyebrow)" class="shrink-0 py-3" />
       <!-- UTabs cannot name its tablist: the group around it carries the name. -->
@@ -226,7 +226,7 @@ const TABS_UI = {
            and share. -->
       <ul
         v-else-if="pending"
-        class="divide-y divide-default"
+        class="divide-y-thin divide-default"
         aria-hidden="true"
       >
         <li
@@ -253,7 +253,7 @@ const TABS_UI = {
       </p>
       <ol
         v-else
-        class="divide-y divide-default transition-opacity"
+        class="divide-y-thin divide-default transition-opacity"
         :class="isLoading ? 'opacity-60' : ''"
       >
         <!-- A row's height, kept while its link component loads on a first
@@ -275,7 +275,7 @@ const TABS_UI = {
             ]"
           >
             <span
-              class="font-mono text-2xs"
+              class="font-label text-2xs"
               :class="
                 index < HIGHLIGHTED_RANKS
                   ? 'font-semibold text-primary'
@@ -288,7 +288,7 @@ const TABS_UI = {
               <span class="flex min-w-0 items-center gap-2">
                 <span
                   class="truncate text-md text-highlighted"
-                  :class="MONO_KINDS.has(active.labelKind) ? 'font-mono' : ''"
+                  :class="MONO_KINDS.has(active.labelKind) ? 'font-label' : ''"
                   :title="LABELERS[active.labelKind](item.title)"
                 >
                   {{ LABELERS[active.labelKind](item.title) }}
@@ -303,15 +303,15 @@ const TABS_UI = {
                 />
               </span>
               <span
-                class="mt-1 block h-0.5 rounded-full bg-primary/70"
+                class="mt-1 block h-0.5 rounded-pill bg-primary/70"
                 :style="{ width: `${(item.share / maxShare) * 100}%` }"
               />
             </span>
-            <span class="font-mono text-md text-highlighted tabular-nums">
+            <span class="font-label text-md text-highlighted tabular-nums">
               {{ formatNumber(item.value, locale) }}
             </span>
             <span
-              class="text-right font-mono text-2xs text-dimmed tabular-nums"
+              class="text-right font-label text-2xs text-dimmed tabular-nums"
             >
               {{
                 formatPercentage(item.share / 100, locale, fractionDigits(1))
@@ -319,7 +319,7 @@ const TABS_UI = {
             </span>
             <span
               v-if="compared"
-              class="text-right font-mono text-2xs tabular-nums"
+              class="text-right font-label text-2xs tabular-nums"
               :class="deltaClass(item.delta)"
             >
               {{ deltaLabel(item.delta) }}
@@ -331,7 +331,7 @@ const TABS_UI = {
 
     <footer
       v-if="footerTo || note"
-      class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-default px-4 py-2.5 text-xs"
+      class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t-thin border-default px-4 py-2.5 text-xs"
     >
       <DmsAutoLink
         v-if="footerTo && footerLabel"

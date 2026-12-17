@@ -435,12 +435,12 @@ const {
       v-else
       class="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]"
     >
-      <div class="dms-card flex min-w-0 flex-col divide-y divide-default p-0">
+      <div class="dms-card flex min-w-0 flex-col divide-y-thin divide-default p-0">
         <section class="flex flex-col gap-4 p-5">
           <h2
             class="flex items-center gap-2 text-sm font-semibold text-highlighted"
           >
-            <span class="font-mono text-xs text-primary">01</span>
+            <span class="font-label text-xs text-primary">01</span>
             {{ t('page.marketing.builder.sections.basics') }}
           </h2>
           <div class="grid gap-4 md:grid-cols-2">
@@ -530,7 +530,7 @@ const {
             <h2
               class="flex items-center gap-2 text-sm font-semibold text-highlighted"
             >
-              <span class="font-mono text-xs text-primary">03</span>
+              <span class="font-label text-xs text-primary">03</span>
               {{ t('page.marketing.builder.sections.window') }}
             </h2>
             <span class="text-xs text-dimmed">

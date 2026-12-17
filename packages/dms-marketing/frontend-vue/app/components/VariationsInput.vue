@@ -127,7 +127,7 @@ watch(
         :placeholder="t('page.marketing.funnels.form.variation_key')"
         :maxlength="MAX_EXPERIMENT_KEY_LENGTH"
         :disabled="props.disabled"
-        class="flex-1 font-mono"
+        class="flex-1 font-label"
         size="sm"
         @update:model-value="onEdit"
       />

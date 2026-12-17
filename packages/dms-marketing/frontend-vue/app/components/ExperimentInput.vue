@@ -101,7 +101,7 @@ watch(
           :placeholder="t('page.marketing.funnels.form.key')"
           :maxlength="MAX_EXPERIMENT_KEY_LENGTH"
           :disabled="inputsDisabled"
-          class="font-mono"
+          class="font-label"
           size="sm"
           @update:model-value="onEdit"
         />

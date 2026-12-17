@@ -17,7 +17,7 @@ const { t } = useI18n()
   <li class="grid grid-cols-[2.5rem_minmax(0,1fr)] gap-3 pb-6">
     <span class="flex flex-col items-center">
       <span
-        class="grid size-8 place-items-center rounded-full border font-mono text-xs"
+        class="grid size-8 place-items-center rounded-pill border-thin font-label text-xs"
         :class="
           stepTwoState === 'done'
             ? 'border-primary/40 text-primary'
@@ -48,7 +48,7 @@ const { t } = useI18n()
         {{ t('page.marketing.install.step2_description') }}
       </p>
       <DmsMarketingTrackerSnippet v-if="website" :website-id="website.id" />
-      <UCollapsible v-if="website" class="rounded-lg border border-default">
+      <UCollapsible v-if="website" class="rounded-lg border-thin border-default">
         <UButton
           color="neutral"
           variant="ghost"
@@ -68,19 +68,19 @@ const { t } = useI18n()
           <dl
             class="grid grid-cols-[12rem_minmax(0,1fr)] gap-x-4 gap-y-2 px-4 pb-4 text-sm"
           >
-            <dt class="font-mono text-xs text-highlighted">
+            <dt class="font-label text-xs text-highlighted">
               data-heatmap-sample
             </dt>
             <dd class="text-muted">
               {{ t('page.marketing.install.option_sample') }}
             </dd>
-            <dt class="font-mono text-xs text-highlighted">
+            <dt class="font-label text-xs text-highlighted">
               data-do-not-track
             </dt>
             <dd class="text-muted">
               {{ t('page.marketing.install.option_dnt') }}
             </dd>
-            <dt class="font-mono text-xs text-highlighted">data-host-url</dt>
+            <dt class="font-label text-xs text-highlighted">data-host-url</dt>
             <dd class="text-muted">
               {{ t('page.marketing.install.option_host') }}
             </dd>

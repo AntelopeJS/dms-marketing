@@ -342,7 +342,7 @@ const withheldCounts = computed(() =>
         <li
           v-for="arm in withheldCounts"
           :key="arm.key"
-          class="flex flex-wrap items-center gap-x-3 gap-y-0.5 font-mono text-sm"
+          class="flex flex-wrap items-center gap-x-3 gap-y-0.5 font-label text-sm"
         >
           <span
             class="grid size-5 place-items-center rounded text-3xs font-semibold"
@@ -426,23 +426,23 @@ const withheldCounts = computed(() =>
             class="grid grid-cols-[1.25rem_minmax(0,6rem)_minmax(0,1fr)_4rem] items-center gap-2 sm:grid-cols-[1.25rem_7rem_minmax(0,1fr)_4rem] sm:gap-3"
           >
             <span
-              class="grid size-5 place-items-center rounded font-mono text-3xs font-semibold"
+              class="grid size-5 place-items-center rounded font-label text-3xs font-semibold"
               :class="armStyle(index).chip"
             >
               {{ letter(index) }}
             </span>
-            <span class="truncate font-mono text-md text-highlighted">
+            <span class="truncate font-label text-md text-highlighted">
               {{ arm.key }}
             </span>
-            <span class="h-2 overflow-hidden rounded-full bg-elevated">
+            <span class="h-2 overflow-hidden rounded-pill bg-elevated">
               <span
-                class="block h-full rounded-full"
+                class="block h-full rounded-pill"
                 :class="armStyle(index).bar"
                 :style="{ width: `${(arm.conversionRate / maxRate) * 100}%` }"
               />
             </span>
             <span
-              class="text-right font-mono text-md font-semibold tabular-nums text-highlighted"
+              class="text-right font-label text-md font-semibold tabular-nums text-highlighted"
             >
               {{
                 formatPercentage(arm.conversionRate, locale, fractionDigits(2))
@@ -452,7 +452,7 @@ const withheldCounts = computed(() =>
         </ul>
       </div>
       <div
-        class="flex flex-col gap-1 border-t border-default p-5 lg:border-t-0 lg:border-l"
+        class="flex flex-col gap-1 border-t-thin border-default p-5 lg:border-t-0 lg:border-l-thin"
       >
         <DmsEyebrowLabel :label="t('page.marketing.experiment.lift')" />
         <span
@@ -467,25 +467,25 @@ const withheldCounts = computed(() =>
         >
           {{ best ? signed(lift) : '—' }}
         </span>
-        <span class="font-mono text-2xs text-dimmed">
+        <span class="font-label text-2xs text-dimmed">
           {{
             t('page.marketing.experiment.lift_hint', {
               letter: letter(bestIndex),
             })
           }}
         </span>
-        <span v-if="interval" class="font-mono text-2xs text-muted">
+        <span v-if="interval" class="font-label text-2xs text-muted">
           {{ interval }}
         </span>
       </div>
       <div
-        class="flex flex-col gap-1 border-t border-default p-5 lg:border-t-0 lg:border-l"
+        class="flex flex-col gap-1 border-t-thin border-default p-5 lg:border-t-0 lg:border-l-thin"
       >
         <DmsEyebrowLabel :label="t('page.marketing.experiment.p_value')" />
         <span class="text-3xl font-semibold tabular-nums text-highlighted">
           {{ pValueText }}
         </span>
-        <span class="font-mono text-2xs text-dimmed">
+        <span class="font-label text-2xs text-dimmed">
           {{
             t('page.marketing.experiment.p_value_hint', {
               alpha: formatNumber(experiment?.alpha ?? 0.05, locale, 3).replace(
@@ -497,13 +497,13 @@ const withheldCounts = computed(() =>
         </span>
       </div>
       <div
-        class="flex flex-col gap-1 border-t border-default p-5 lg:border-t-0 lg:border-l"
+        class="flex flex-col gap-1 border-t-thin border-default p-5 lg:border-t-0 lg:border-l-thin"
       >
         <DmsEyebrowLabel :label="t('page.marketing.experiment.exposed')" />
         <span class="text-3xl font-semibold tabular-nums text-highlighted">
           {{ formatNumber(totalExposed, locale) }}
         </span>
-        <span class="font-mono text-2xs text-dimmed">
+        <span class="font-label text-2xs text-dimmed">
           {{
             arms
               .map(
@@ -513,7 +513,7 @@ const withheldCounts = computed(() =>
               .join(' · ')
           }}
         </span>
-        <span v-if="decision" class="font-mono text-2xs text-muted">
+        <span v-if="decision" class="font-label text-2xs text-muted">
           {{
             t(
               'page.marketing.experiment.days_served',
@@ -525,7 +525,7 @@ const withheldCounts = computed(() =>
       </div>
       <footer
         v-if="srmLine && !srmMismatch"
-        class="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-default px-5 py-2.5 text-xs text-dimmed lg:col-span-4"
+        class="flex flex-wrap items-center gap-x-4 gap-y-1 border-t-thin border-default px-5 py-2.5 text-xs text-dimmed lg:col-span-4"
       >
         <span class="flex items-center gap-1.5">
           <UIcon name="i-ph-scales" class="size-3.5" />
@@ -549,7 +549,7 @@ const withheldCounts = computed(() =>
       <div class="flex min-w-0 flex-col gap-4">
         <section class="dms-card p-0">
           <header
-            class="flex items-center justify-between border-b border-default px-4 py-3"
+            class="flex items-center justify-between border-b-thin border-default px-4 py-3"
           >
             <DmsEyebrowLabel
               :label="t('page.marketing.experiment.variations')"
@@ -568,18 +568,18 @@ const withheldCounts = computed(() =>
               class="flex items-center gap-3"
             >
               <span
-                class="grid size-5 place-items-center rounded font-mono text-3xs font-semibold"
+                class="grid size-5 place-items-center rounded font-label text-3xs font-semibold"
                 :class="armStyle(index).chip"
               >
                 {{ letter(index) }}
               </span>
-              <span class="truncate font-mono text-sm text-highlighted">
+              <span class="truncate font-label text-sm text-highlighted">
                 {{ arm.key }}
               </span>
-              <span v-if="index === 0" class="font-mono text-2xs text-dimmed">
+              <span v-if="index === 0" class="font-label text-2xs text-dimmed">
                 {{ t('page.marketing.experiment.control_arm') }}
               </span>
-              <span class="ms-auto font-mono text-sm text-muted">
+              <span class="ms-auto font-label text-sm text-muted">
                 {{
                   formatPercentage(
                     (weights[index] ?? 0) / 100,
@@ -592,7 +592,7 @@ const withheldCounts = computed(() =>
           </ul>
         </section>
         <section class="dms-card p-0">
-          <header class="border-b border-default px-4 py-3">
+          <header class="border-b-thin border-default px-4 py-3">
             <DmsEyebrowLabel
               :label="
                 t(
@@ -611,9 +611,9 @@ const withheldCounts = computed(() =>
                 })
               }}
             </p>
-            <div class="overflow-hidden rounded-lg border border-default">
+            <div class="overflow-hidden rounded-lg border-thin border-default">
               <div
-                class="flex items-center justify-between border-b border-default px-3 py-1.5"
+                class="flex items-center justify-between border-b-thin border-default px-3 py-1.5"
               >
                 <DmsEyebrowLabel label="JavaScript" />
                 <DmsCopyButton :value="snippet" />

@@ -405,7 +405,7 @@ const sortItems = computed(() => [
                the page, so the row is there from the first paint. -->
           <div
             v-if="workspaceOptions.length > 1"
-            class="border-b border-default p-3"
+            class="border-b-thin border-default p-3"
           >
             <DmsMarketingWorkspaceScope
               :workspaces="workspaceOptions"
@@ -413,7 +413,7 @@ const sortItems = computed(() => [
               @update:model-value="selectWorkspace"
             />
           </div>
-          <div class="flex items-center gap-2 border-b border-default p-3">
+          <div class="flex items-center gap-2 border-b-thin border-default p-3">
             <UInput
               v-model="search"
               size="sm"
@@ -503,7 +503,7 @@ const sortItems = computed(() => [
             :pick="pick"
           />
           <footer
-            class="flex items-center gap-1.5 border-t border-default px-4 py-2.5 text-xs text-dimmed"
+            class="flex items-center gap-1.5 border-t-thin border-default px-4 py-2.5 text-xs text-dimmed"
           >
             <UIcon name="i-ph-info" class="size-3.5 shrink-0" />
             {{

@@ -134,24 +134,24 @@ function onPointerMove(event: PointerEvent): void {
          whatever the first screen ends with (a button, a price). -->
     <div
       v-if="showFold"
-      class="pointer-events-none absolute inset-x-0 border-t border-on-media-overlay/55"
+      class="pointer-events-none absolute inset-x-0 border-t-thin border-on-media-overlay/55"
       :aria-label="t('page.marketing.pages.scroll.fold_line')"
       role="img"
       :style="{ top: `${foldY}px` }"
     >
       <span
-        class="absolute left-0 top-0 h-2 w-2 -translate-y-1/2 rounded-full bg-default shadow ring-1 ring-on-media-overlay/70"
+        class="absolute left-0 top-0 h-2 w-2 -translate-y-1/2 rounded-pill bg-default shadow ring-1 ring-on-media-overlay/70"
       />
     </div>
 
     <div
       v-for="mark in marks"
       :key="mark.percent"
-      class="pointer-events-none absolute inset-x-0 border-t-2 border-dashed border-on-media-overlay/85 drop-shadow-xs drop-shadow-media-overlay/40"
+      class="pointer-events-none absolute inset-x-0 border-t-thick border-dashed border-on-media-overlay/85 drop-shadow-xs drop-shadow-media-overlay/40"
       :style="{ top: `${mark.y}px` }"
     >
       <span
-        class="absolute right-2 top-0 -translate-y-1/2 rounded-full bg-default/90 px-1.5 py-0.5 font-mono text-2xs font-medium text-highlighted shadow"
+        class="absolute right-2 top-0 -translate-y-1/2 rounded-pill bg-default/90 px-1.5 py-0.5 font-label text-2xs font-medium text-highlighted shadow"
         :title="
           t('page.marketing.pages.scroll.reach_line', { percent: mark.percent })
         "
@@ -162,11 +162,11 @@ function onPointerMove(event: PointerEvent): void {
 
     <div
       v-if="hover"
-      class="pointer-events-none absolute inset-x-0 border-t border-on-media-overlay/95"
+      class="pointer-events-none absolute inset-x-0 border-t-thin border-on-media-overlay/95"
       :style="{ top: `${hover.y}px` }"
     >
       <span
-        class="absolute left-2 top-0 -translate-y-1/2 rounded-full bg-default/90 px-2 py-0.5 text-xs font-medium text-highlighted shadow"
+        class="absolute left-2 top-0 -translate-y-1/2 rounded-pill bg-default/90 px-2 py-0.5 text-xs font-medium text-highlighted shadow"
       >
         {{
           t('page.marketing.pages.scroll.reach_line', {

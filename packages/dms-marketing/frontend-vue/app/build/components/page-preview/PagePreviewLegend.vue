@@ -24,14 +24,14 @@ const { t, locale } = useI18n()
 
 <template>
   <aside
-    class="flex flex-col gap-4 border-t border-default p-4 xl:border-t-0 xl:border-l"
+    class="flex flex-col gap-4 border-t-thin border-default p-4 xl:border-t-0 xl:border-l-thin"
     :class="filled ? 'min-h-0 overflow-y-auto' : ''"
   >
     <template v-if="overlayMode === 'clicks'">
       <div class="flex flex-col gap-1.5">
         <DmsEyebrowLabel :label="t('page.marketing.pages.density')" />
         <span
-          class="h-2 rounded-full"
+          class="h-2 rounded-pill"
           :style="{ backgroundImage: heatLegendGradient() }"
         />
         <span class="flex justify-between text-3xs text-dimmed">
@@ -53,7 +53,7 @@ const { t, locale } = useI18n()
             <span class="flex items-start justify-between gap-2">
               <span
                 class="truncate text-md font-medium text-highlighted"
-                :class="element.text ? '' : 'font-mono'"
+                :class="element.text ? '' : 'font-label'"
                 :title="element.text || element.selector"
               >
                 {{
@@ -64,13 +64,13 @@ const { t, locale } = useI18n()
                     : element.selector
                 }}
               </span>
-              <span class="font-mono text-xs text-highlighted">
+              <span class="font-label text-xs text-highlighted">
                 {{ formatNumber(element.weight, locale) }}
               </span>
             </span>
             <span
               v-if="element.text"
-              class="truncate font-mono text-3xs text-dimmed"
+              class="truncate font-label text-3xs text-dimmed"
               :title="element.selector"
             >
               {{ element.selector }}
@@ -82,7 +82,7 @@ const { t, locale } = useI18n()
     <div v-else class="flex flex-col gap-2">
       <DmsEyebrowLabel :label="t('page.marketing.pages.scroll.legend_title')" />
       <span
-        class="h-2 rounded-full"
+        class="h-2 rounded-pill"
         :style="{ backgroundImage: heatLegendGradient(true) }"
       />
       <span class="flex justify-between text-3xs text-dimmed">
@@ -94,7 +94,7 @@ const { t, locale } = useI18n()
         class="flex items-center gap-2 text-xs text-muted"
       >
         <span
-          class="h-2 w-2 shrink-0 rounded-full bg-default shadow ring-1 ring-default"
+          class="h-2 w-2 shrink-0 rounded-pill bg-default shadow ring-1 ring-default"
           aria-hidden="true"
         />
         <span class="h-px w-4 shrink-0 bg-current" aria-hidden="true" />
@@ -117,7 +117,7 @@ const { t, locale } = useI18n()
         v-for="funnel in usedIn"
         :key="funnel._id"
         :to="funnelLink(funnel._id)"
-        class="flex items-center gap-2 rounded-lg border border-default p-2.5 transition-colors hover:border-primary"
+        class="flex items-center gap-2 rounded-lg border-thin border-default p-2.5 transition-colors hover:border-primary"
       >
         <DmsIconWell icon="i-ph-funnel" size="sm" tone="primary" />
         <span class="truncate text-sm font-medium text-highlighted">

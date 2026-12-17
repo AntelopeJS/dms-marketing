@@ -102,7 +102,7 @@ function stepsKey(steps: MarketingFunnelStep[]): string {
       <UButton
         color="neutral"
         variant="ghost"
-        class="flex flex-col items-start gap-2 rounded-xl border border-dashed border-default p-4 text-left font-normal transition-colors hover:border-primary hover:bg-transparent"
+        class="flex flex-col items-start gap-2 rounded-xl border-thin border-dashed border-default p-4 text-left font-normal transition-colors hover:border-primary hover:bg-transparent"
         @click="startFrom(null)"
       >
         <DmsEyebrowLabel :label="t('page.marketing.funnels.empty.blank')" />
@@ -126,7 +126,7 @@ function stepsKey(steps: MarketingFunnelStep[]): string {
       >
         <DmsEyebrowLabel :label="t('page.marketing.funnels.empty.template')" />
         <span
-          class="max-w-full truncate font-mono text-sm font-semibold text-highlighted"
+          class="max-w-full truncate font-label text-sm font-semibold text-highlighted"
         >
           {{ template.steps.at(-1)?.value }}
         </span>
@@ -134,7 +134,7 @@ function stepsKey(steps: MarketingFunnelStep[]): string {
           <span
             v-for="step in template.steps"
             :key="step.value"
-            class="max-w-full truncate rounded border px-1.5 py-0.5 font-mono text-2xs"
+            class="max-w-full truncate rounded border-thin px-1.5 py-0.5 font-label text-2xs"
             :class="
               step.kind === 'custom'
                 ? 'border-primary/40 text-primary'

@@ -26,7 +26,7 @@ const { t } = useI18n()
 <template>
   <div
     v-if="visit"
-    class="flex flex-wrap items-center gap-4 rounded-lg border border-success/40 bg-success/10 p-4"
+    class="flex flex-wrap items-center gap-4 rounded-lg border-thin border-success/40 bg-success/10 p-4"
   >
     <DmsIconWell icon="i-ph-check" tone="success" />
     <span class="min-w-0 flex-1">
@@ -37,7 +37,7 @@ const { t } = useI18n()
           })
         }}
       </span>
-      <span class="block font-mono text-xs break-all text-muted">
+      <span class="block font-label text-xs break-all text-muted">
         {{ visit.host ?? '' }}{{ visit.url }} · {{ visit.browser ?? '—' }} ·
         {{ visit.deviceType }}
       </span>
@@ -59,14 +59,14 @@ const { t } = useI18n()
   </div>
   <div
     v-else
-    class="flex flex-wrap items-center gap-4 rounded-lg border border-dashed border-primary/50 bg-primary/5 p-4"
+    class="flex flex-wrap items-center gap-4 rounded-lg border-thin border-dashed border-primary/50 bg-primary/5 p-4"
   >
     <span
-      class="relative grid size-10 place-items-center rounded-full border border-primary/40 text-primary"
+      class="relative grid size-10 place-items-center rounded-pill border-thin border-primary/40 text-primary"
     >
       <UIcon name="i-ph-broadcast" class="size-5" />
       <span
-        class="absolute inset-0 animate-ping rounded-full border border-primary/30"
+        class="absolute inset-0 animate-ping rounded-pill border-thin border-primary/30"
       />
     </span>
     <span class="min-w-0 flex-1">

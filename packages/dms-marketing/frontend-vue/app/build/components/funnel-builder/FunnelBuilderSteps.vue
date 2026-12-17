@@ -49,7 +49,7 @@ const { t, locale } = useI18n()
       <h2
         class="flex items-center gap-2 text-sm font-semibold text-highlighted"
       >
-        <span class="font-mono text-xs text-primary">02</span>
+        <span class="font-label text-xs text-primary">02</span>
         <span>
           {{ t('page.marketing.builder.sections.steps') }}
           <span class="text-error" aria-hidden="true">*</span>
@@ -71,7 +71,7 @@ const { t, locale } = useI18n()
       <li
         v-for="(step, index) in steps"
         :key="step.uid"
-        class="relative grid grid-cols-[auto_1.75rem_minmax(0,1fr)_auto_auto] items-center gap-2 rounded-lg border p-2 md:grid-cols-[auto_1.75rem_9rem_minmax(0,1fr)_auto_auto]"
+        class="relative grid grid-cols-[auto_1.75rem_minmax(0,1fr)_auto_auto] items-center gap-2 rounded-lg border-thin p-2 md:grid-cols-[auto_1.75rem_9rem_minmax(0,1fr)_auto_auto]"
         :class="
           flaggedStep === step.uid
             ? 'border-error'
@@ -105,7 +105,7 @@ const { t, locale } = useI18n()
           />
         </span>
         <span
-          class="grid size-7 place-items-center rounded-md font-mono text-xs"
+          class="grid size-7 place-items-center rounded-md font-label text-xs"
           :class="
             index === steps.length - 1 && steps.length > 1
               ? 'bg-primary text-inverted'
@@ -135,7 +135,7 @@ const { t, locale } = useI18n()
             :id="`${stepControlPrefix}${step.uid}`"
             v-model="step.value"
             size="sm"
-            class="w-full font-mono"
+            class="w-full font-label"
             :maxlength="MAX_STEP_VALUE_LENGTH"
             :placeholder="step.kind === 'url' ? '/pricing' : 'signup_submitted'"
             role="combobox"
@@ -160,7 +160,7 @@ const { t, locale } = useI18n()
           />
           <div
             v-if="listOpen(step)"
-            class="absolute inset-x-0 top-full z-20 mt-1 overflow-hidden rounded-lg border border-default bg-default shadow-lg"
+            class="absolute inset-x-0 top-full z-20 mt-1 overflow-hidden rounded-lg border-thin border-default bg-default shadow-lg"
           >
             <div class="px-3 pt-2 pb-1">
               <DmsEyebrowLabel
@@ -191,11 +191,11 @@ const { t, locale } = useI18n()
                   class="size-3.5 text-dimmed"
                 />
                 <span
-                  class="flex-1 truncate font-mono text-md text-highlighted"
+                  class="flex-1 truncate font-label text-md text-highlighted"
                 >
                   {{ match.value }}
                 </span>
-                <span class="font-mono text-2xs text-dimmed">
+                <span class="font-label text-2xs text-dimmed">
                   {{
                     t(
                       step.kind === 'url'
@@ -221,7 +221,7 @@ const { t, locale } = useI18n()
             {{ stepHint(step)!.text }}
           </p>
         </div>
-        <span class="text-right font-mono text-2xs text-muted md:min-w-20">
+        <span class="text-right font-label text-2xs text-muted md:min-w-20">
           <template v-if="previewCount(step) !== null">
             <span class="font-semibold text-highlighted">
               {{ formatNumber(previewCount(step)!, locale) }}
