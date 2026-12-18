@@ -16,6 +16,7 @@ function sdk(publicOptions: Parameters<typeof dashboardTrackingOptions>[0]) {
     registerComponent: vi.fn(),
     registerPage: vi.fn(),
     registerDynamicPage: vi.fn(),
+    registerAppWrapper: vi.fn(),
     registerLayout: vi.fn(),
     registerErrorPage: vi.fn(),
     registerAccessRedirect: vi.fn(),

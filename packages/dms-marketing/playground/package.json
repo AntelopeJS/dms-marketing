@@ -9,7 +9,7 @@
     "lint": "eslint ."
   },
   "dependencies": {
-    "@antelopejs/dms": "~0.31.0",
+    "@antelopejs/dms": "~0.31.9",
     "@antelopejs/interface-api": "~0.4.0",
     "@antelopejs/interface-api-util": "~0.4.0",
     "@antelopejs/interface-core": "~0.5.2",
@@ -20,7 +20,7 @@
   },
   "devDependencies": {
     "@antelopejs/core": "~1.26.0",
-    "@antelopejs/dms-eslint-plugin": "0.0.4-next.1424.g61f288c",
+    "@antelopejs/dms-eslint-plugin": "0.0.4",
     "@antelopejs/dms-frontend": "~0.13.0",
     "@types/node": "^22.20.7",
     "@typescript-eslint/parser": "^8.70.0",
