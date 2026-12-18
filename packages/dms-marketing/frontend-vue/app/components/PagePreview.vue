@@ -426,7 +426,7 @@ const {
             class="overflow-x-hidden overflow-y-scroll rounded-lg border-thin border-default bg-elevated"
             :class="
               filled
-                ? 'bg-[repeating-linear-gradient(135deg,transparent_0_8px,var(--ui-border)_8px_9px)]'
+                ? 'bg-(image:--dms-hatch-image)'
                 : ''
             "
             :style="paneStyle"
