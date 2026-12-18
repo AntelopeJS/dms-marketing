@@ -50,10 +50,10 @@ const GHOST_TILES = 3
       <div
         v-for="index in GHOST_TILES"
         :key="index"
-        class="h-20 rounded-lg border border-dashed border-default"
+        class="h-20 rounded-lg border-thin border-dashed border-default"
       />
       <div
-        class="col-span-3 h-32 rounded-lg border border-dashed border-default"
+        class="col-span-3 h-32 rounded-lg border-thin border-dashed border-default"
       />
     </div>
   </section>

@@ -284,11 +284,11 @@ const {
   >
     <!-- Toolbar -->
     <header
-      class="flex flex-wrap items-center justify-between gap-3 border-b border-default px-4 py-3"
+      class="flex flex-wrap items-center justify-between gap-3 border-b-thin border-default px-4 py-3"
     >
       <div class="min-w-0 flex-1 basis-64">
         <p
-          class="flex min-w-0 items-center gap-2 font-mono text-base font-semibold text-highlighted"
+          class="flex min-w-0 items-center gap-2 font-label text-base font-semibold text-highlighted"
         >
           <span class="min-w-0 truncate" :title="props.path">
             {{ props.path }}
@@ -307,19 +307,19 @@ const {
         </p>
         <p class="flex flex-wrap gap-x-3 text-xs text-muted">
           <span v-if="props.pageviews !== undefined">
-            <b class="font-mono text-highlighted">
+            <b class="font-label text-highlighted">
               {{ formatNumber(props.pageviews, locale) }}
             </b>
             {{ t('page.marketing.pages.views_unit', props.pageviews) }}
           </span>
           <span>
-            <b class="font-mono text-highlighted">
+            <b class="font-label text-highlighted">
               {{ formatNumber(totalClicks, locale) }}
             </b>
             {{ t('page.marketing.pages.clicks_unit', totalClicks) }}
           </span>
           <span v-if="scrollDepth !== null">
-            <b class="font-mono text-highlighted">
+            <b class="font-label text-highlighted">
               {{ formatNumber(scrollViews, locale) }}
             </b>
             {{ t('page.marketing.pages.sampled_unit', scrollViews) }}
@@ -366,14 +366,14 @@ const {
     />
     <p
       v-else-if="snapshot"
-      class="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-default px-4 py-2 text-xs text-muted"
+      class="flex flex-wrap items-center gap-x-3 gap-y-1 border-b-thin border-default px-4 py-2 text-xs text-muted"
     >
       <span class="flex items-center gap-1.5">
         <UIcon name="i-ph-camera" class="size-3.5 text-success" />
         {{ statusLine }}
       </span>
       <span
-        class="min-w-0 truncate font-mono text-dimmed"
+        class="min-w-0 truncate font-label text-dimmed"
         :title="t('page.marketing.pages.preview.captured_from_hint')"
       >
         {{
@@ -396,7 +396,7 @@ const {
          text-xs line): arriving in a free row, it pushed the pane down. -->
     <p
       v-else-if="!snapshotSettled"
-      class="flex items-center border-b border-default px-4 py-2"
+      class="flex items-center border-b-thin border-default px-4 py-2"
       aria-hidden="true"
     >
       <USkeleton class="h-4 w-72 max-w-full" />
@@ -423,10 +423,10 @@ const {
         >
           <div
             ref="container"
-            class="overflow-x-hidden overflow-y-scroll rounded-lg border border-default bg-elevated"
+            class="overflow-x-hidden overflow-y-scroll rounded-lg border-thin border-default bg-elevated"
             :class="
               filled
-                ? 'bg-[repeating-linear-gradient(135deg,transparent_0_8px,var(--ui-border)_8px_9px)]'
+                ? 'bg-(image:--dms-hatch-image)'
                 : ''
             "
             :style="paneStyle"
@@ -486,7 +486,7 @@ const {
                   v-for="pin in pins"
                   :key="pin.key"
                   aria-hidden="true"
-                  class="pointer-events-none absolute flex -translate-x-1/2 -translate-y-1/2 items-center gap-1 rounded-full bg-media-overlay/90 px-2 py-0.5 font-mono font-semibold text-on-media-overlay shadow"
+                  class="pointer-events-none absolute flex -translate-x-1/2 -translate-y-1/2 items-center gap-1 rounded-pill bg-media-overlay/90 px-2 py-0.5 font-label font-semibold text-on-media-overlay shadow"
                   :style="{
                     left: `${pin.left * scale}px`,
                     top: `${pin.top * scale}px`,
@@ -495,7 +495,7 @@ const {
                   }"
                 >
                   <span
-                    class="size-1.5 rounded-full bg-(--ui-color-error-500)"
+                    class="size-1.5 rounded-pill bg-(--ui-color-error-500)"
                   />
                   {{ formatNumber(pin.weight, locale) }}
                 </span>
@@ -516,7 +516,7 @@ const {
                  below is not page, and must not read as a blank part of it. -->
             <p
               v-if="filled"
-              class="mx-auto flex items-center justify-center gap-1.5 border-t border-dashed border-accented py-2 text-2xs text-dimmed"
+              class="mx-auto flex items-center justify-center gap-1.5 border-t-thin border-dashed border-accented py-2 text-2xs text-dimmed"
               :style="{ width: `${surfaceWidth}px` }"
             >
               <UIcon name="i-ph-arrow-line-down" class="size-3.5" />

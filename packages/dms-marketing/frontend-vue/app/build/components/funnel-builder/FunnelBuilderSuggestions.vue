@@ -19,10 +19,10 @@ const { t, locale } = useI18n()
 
 <template>
   <section class="dms-card p-0">
-    <header class="border-b border-default px-4 py-3">
+    <header class="border-b-thin border-default px-4 py-3">
       <DmsEyebrowLabel :label="t('page.marketing.builder.events_title')" />
     </header>
-    <ul class="divide-y divide-default">
+    <ul class="divide-y-thin divide-default">
       <li v-for="event in suggestions.events.slice(0, 6)" :key="event.value">
         <UButton
           color="neutral"
@@ -35,10 +35,10 @@ const { t, locale } = useI18n()
           "
           @click="addStep('custom', event.value)"
         >
-          <span class="flex-1 truncate font-mono text-md text-highlighted">
+          <span class="flex-1 truncate font-label text-md text-highlighted">
             {{ event.value }}
           </span>
-          <span class="font-mono text-2xs text-dimmed">
+          <span class="font-label text-2xs text-dimmed">
             {{ formatNumber(event.count, locale) }}
           </span>
         </UButton>
@@ -51,7 +51,7 @@ const { t, locale } = useI18n()
       </li>
     </ul>
     <footer
-      class="flex items-center gap-1.5 border-t border-default px-4 py-2.5 font-mono text-2xs text-dimmed"
+      class="flex items-center gap-1.5 border-t-thin border-default px-4 py-2.5 font-label text-2xs text-dimmed"
     >
       <UIcon name="i-ph-code" class="size-3.5 shrink-0" />
       <span class="min-w-0 break-words">

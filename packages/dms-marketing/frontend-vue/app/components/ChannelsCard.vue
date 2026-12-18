@@ -56,7 +56,7 @@ const rows = computed(() => data.value?.items ?? [])
  * "No comparison" leaves it out rather than a column of dashes.
  */
 const compared = computed(() => data.value?.compared !== false)
-const NUMBER_CELL = 'text-right font-mono tabular-nums text-highlighted'
+const NUMBER_CELL = 'text-right font-label tabular-nums text-highlighted'
 const columns = computed(() => [
   {
     id: 'channel',
@@ -134,7 +134,7 @@ function showCampaigns(channel: string): void {
 
 <template>
   <section class="dms-card flex h-full flex-col overflow-hidden p-0">
-    <header class="flex items-center gap-4 border-b border-default px-4 py-3">
+    <header class="flex items-center gap-4 border-b-thin border-default px-4 py-3">
       <DmsEyebrowLabel
         :label="
           t(
@@ -146,7 +146,7 @@ function showCampaigns(channel: string): void {
       />
       <div
         v-if="data && data.total > 0"
-        class="ms-auto flex h-2 w-56 max-w-[40%] overflow-hidden rounded-full bg-elevated"
+        class="ms-auto flex h-2 w-56 max-w-[40%] overflow-hidden rounded-pill bg-elevated"
         role="img"
         :aria-label="splitLabel"
       >
@@ -211,7 +211,7 @@ function showCampaigns(channel: string): void {
           <!-- The row's share bar keys the stacked bar from sm; a swatch
                does below it. -->
           <span
-            class="-me-2 size-2 shrink-0 rounded-full sm:hidden"
+            class="-me-2 size-2 shrink-0 rounded-pill sm:hidden"
             :class="channelStyle(row.original.id).bar"
             aria-hidden="true"
           />
@@ -229,10 +229,10 @@ function showCampaigns(channel: string): void {
             {{ t(`page.marketing.channels.${row.original.id}`) }}
           </UButton>
           <span
-            class="hidden h-1.5 flex-1 overflow-hidden rounded-full bg-elevated sm:block"
+            class="hidden h-1.5 flex-1 overflow-hidden rounded-pill bg-elevated sm:block"
           >
             <span
-              class="block h-full rounded-full"
+              class="block h-full rounded-pill"
               :class="channelStyle(row.original.id).bar"
               :style="{ width: `${(row.original.share / maxShare) * 100}%` }"
             />
@@ -256,7 +256,7 @@ function showCampaigns(channel: string): void {
       </template>
       <template #delta-cell="{ row }">
         <span
-          class="rounded px-1.5 py-0.5 font-mono text-2xs whitespace-nowrap tabular-nums"
+          class="rounded px-1.5 py-0.5 font-label text-2xs whitespace-nowrap tabular-nums"
           :class="deltaClass(row.original.delta)"
         >
           {{ deltaLabel(row.original.delta) }}
@@ -267,7 +267,7 @@ function showCampaigns(channel: string): void {
           v-for="index in SKELETON_ROWS"
           :key="index"
           aria-hidden="true"
-          class="flex items-center gap-4 border-t border-default py-2.5 ps-4.5 pe-4 first:border-t-0"
+          class="flex items-center gap-4 border-t-thin border-default py-2.5 ps-4.5 pe-4 first:border-t-0"
         >
           <!-- A channel row's size: its icon well sets the height. -->
           <USkeleton class="size-8 shrink-0 rounded-md" />
@@ -279,7 +279,7 @@ function showCampaigns(channel: string): void {
 
     <p
       v-if="data?.compareUnavailable && data.total > 0"
-      class="mt-auto border-t border-default px-4 py-2 text-xs text-muted"
+      class="mt-auto border-t-thin border-default px-4 py-2 text-xs text-muted"
     >
       {{ t('page.marketing.acquisition.channels.compare_unavailable') }}
     </p>

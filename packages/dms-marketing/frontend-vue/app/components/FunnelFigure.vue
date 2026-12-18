@@ -372,7 +372,7 @@ const coverageDate = computed(() =>
       :class="loading ? 'opacity-70' : ''"
     >
       <header
-        class="flex flex-wrap items-center justify-between gap-3 border-b border-default px-4 py-3"
+        class="flex flex-wrap items-center justify-between gap-3 border-b-thin border-default px-4 py-3"
       >
         <DmsEyebrowLabel :label="t('page.marketing.funnel.figure_title')" />
         <DmsSegmentedControl v-model="basis" :items="basisItems" size="xs" />
@@ -385,7 +385,7 @@ const coverageDate = computed(() =>
             class="grid grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 py-2 md:grid-cols-[2rem_minmax(10rem,16rem)_minmax(0,1fr)_7rem] md:gap-x-4"
           >
             <span
-              class="grid size-7 place-items-center rounded-md font-mono text-xs"
+              class="grid size-7 place-items-center rounded-md font-label text-xs"
               :class="
                 index === goalIndex
                   ? 'bg-primary text-inverted'
@@ -401,7 +401,7 @@ const coverageDate = computed(() =>
             </span>
             <span class="min-w-0">
               <span
-                class="block truncate font-mono text-md text-highlighted"
+                class="block truncate font-label text-md text-highlighted"
                 :title="row.step.value"
               >
                 {{ row.step.value }}
@@ -442,18 +442,18 @@ const coverageDate = computed(() =>
               class="col-span-3 col-start-1 row-start-2 h-6 overflow-hidden rounded-md bg-elevated/60 md:col-span-1 md:col-start-3 md:row-start-1 md:h-8"
             >
               <span
-                class="block h-full rounded-md bg-gradient-to-r from-primary/40 to-primary transition-[width] duration-500"
+                class="block h-full rounded-md bg-(image:--dms-chart-fill-image) transition-[width] duration-500"
                 :style="{ width: `${barPercent(row.sessions, index)}%` }"
               />
             </span>
             <span class="col-start-3 row-start-1 text-right md:col-start-4">
               <span
-                class="block font-mono text-sm font-semibold tabular-nums text-highlighted"
+                class="block font-label text-sm font-semibold tabular-nums text-highlighted"
               >
                 {{ shareLabel(row.sessions, index) }}
               </span>
               <span
-                class="block font-mono text-3xs whitespace-nowrap text-dimmed"
+                class="block font-label text-3xs whitespace-nowrap text-dimmed"
               >
                 {{
                   t(
@@ -464,7 +464,7 @@ const coverageDate = computed(() =>
                 }}
               </span>
               <span
-                class="block font-mono text-3xs whitespace-nowrap text-dimmed"
+                class="block font-label text-3xs whitespace-nowrap text-dimmed"
               >
                 {{ shareCaption(index) }}
               </span>
@@ -478,7 +478,7 @@ const coverageDate = computed(() =>
             <span class="hidden md:block" />
             <span class="min-w-0">
               <span
-                class="inline-flex max-w-full flex-wrap items-center gap-x-1.5 rounded border px-2 py-0.5 font-mono text-2xs"
+                class="inline-flex max-w-full flex-wrap items-center gap-x-1.5 rounded border-thin px-2 py-0.5 font-label text-2xs"
                 :class="
                   transitions[index]!.lost > 0
                     ? 'border-error/30 bg-error/10 text-error'
@@ -509,7 +509,7 @@ const coverageDate = computed(() =>
         </template>
       </ol>
       <footer
-        class="flex items-start gap-1.5 border-t border-default px-4 py-2.5 text-xs text-dimmed"
+        class="flex items-start gap-1.5 border-t-thin border-default px-4 py-2.5 text-xs text-dimmed"
       >
         <UIcon name="i-ph-info" class="mt-0.5 size-3.5 shrink-0" />
         {{ t('page.marketing.funnel.figure_note', { hours: windowHours }) }}

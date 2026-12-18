@@ -50,9 +50,9 @@ const items = computed(() =>
       size="sm"
       class="self-start"
     />
-    <div class="overflow-hidden rounded-lg border border-default">
+    <div class="overflow-hidden rounded-lg border-thin border-default">
       <div
-        class="flex items-center justify-between border-b border-default px-3 py-1.5"
+        class="flex items-center justify-between border-b-thin border-default px-3 py-1.5"
       >
         <DmsEyebrowLabel :label="FILE_LABELS[flavor]" />
         <DmsCopyButton :value="code" />
