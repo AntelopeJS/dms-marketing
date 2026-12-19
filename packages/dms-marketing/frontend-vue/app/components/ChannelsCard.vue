@@ -134,7 +134,9 @@ function showCampaigns(channel: string): void {
 
 <template>
   <section class="dms-card flex h-full flex-col overflow-hidden p-0">
-    <header class="flex items-center gap-4 border-b-thin border-default px-4 py-3">
+    <header
+      class="flex items-center gap-4 border-b-thin border-default px-4 py-3"
+    >
       <DmsEyebrowLabel
         :label="
           t(

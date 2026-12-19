@@ -46,7 +46,9 @@ const experimentKey = defineModel<string>('experimentKey', { required: true })
         {{ t('page.marketing.builder.optional') }}
       </span>
     </div>
-    <div class="flex items-start gap-3 rounded-lg border-thin border-default p-4">
+    <div
+      class="flex items-start gap-3 rounded-lg border-thin border-default p-4"
+    >
       <DmsIconWell icon="i-ph-flask" tone="primary" size="md" />
       <span class="min-w-0 flex-1">
         <span class="block text-sm font-semibold text-highlighted">
