@@ -424,11 +424,7 @@ const {
           <div
             ref="container"
             class="overflow-x-hidden overflow-y-scroll rounded-lg border-thin border-default bg-elevated"
-            :class="
-              filled
-                ? 'bg-(image:--dms-hatch-image)'
-                : ''
-            "
+            :class="filled ? 'bg-(image:--dms-hatch-image)' : ''"
             :style="paneStyle"
           >
             <!-- A layout narrower than the pane keeps its width, centred. -->

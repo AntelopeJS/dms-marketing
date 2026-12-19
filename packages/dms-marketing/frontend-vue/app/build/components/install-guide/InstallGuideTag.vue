@@ -48,7 +48,10 @@ const { t } = useI18n()
         {{ t('page.marketing.install.step2_description') }}
       </p>
       <DmsMarketingTrackerSnippet v-if="website" :website-id="website.id" />
-      <UCollapsible v-if="website" class="rounded-lg border-thin border-default">
+      <UCollapsible
+        v-if="website"
+        class="rounded-lg border-thin border-default"
+      >
         <UButton
           color="neutral"
           variant="ghost"
