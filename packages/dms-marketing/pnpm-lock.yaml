@@ -31,7 +31,7 @@ importers:
         version: 0.6.0(@antelopejs/interface-api@0.4.0(@antelopejs/interface-core@0.5.5))(@antelopejs/interface-core@0.5.5)(@antelopejs/interface-database@0.4.6(@antelopejs/interface-core@0.5.5))
       '@antelopejs/interface-dms':
         specifier: ~0.21.0
-        version: 0.21.3(244ec57070ff2ca60566f1e9ce88d879)
+        version: 0.21.4(244ec57070ff2ca60566f1e9ce88d879)
       '@antelopejs/interface-dms-marketing':
         specifier: workspace:~
         version: link:../interface-dms-marketing
@@ -59,7 +59,7 @@ importers:
         version: 1.26.1(mocha@12.0.3)
       '@antelopejs/dms':
         specifier: ~0.31.9
-        version: 0.31.9(@antelopejs/core@1.26.1(mocha@12.0.3))(bare-buffer@3.7.4)(typescript@6.0.3)
+        version: 0.31.12(@antelopejs/core@1.26.1(mocha@12.0.3))(bare-buffer@3.7.4)(typescript@6.0.3)
       '@antelopejs/dms-frontend':
         specifier: ~0.13.0
         version: 0.13.3(@antelopejs/core@1.26.1(mocha@12.0.3))
@@ -131,7 +131,7 @@ importers:
         version: 0.6.0(@antelopejs/interface-api@0.4.0(@antelopejs/interface-core@0.5.5))(@antelopejs/interface-core@0.5.5)(@antelopejs/interface-database@0.4.6(@antelopejs/interface-core@0.5.5))
       '@antelopejs/interface-dms':
         specifier: ~0.21.0
-        version: 0.21.3(244ec57070ff2ca60566f1e9ce88d879)
+        version: 0.21.4(244ec57070ff2ca60566f1e9ce88d879)
       '@types/node':
         specifier: 22.20.7
         version: 22.20.7
@@ -182,8 +182,8 @@ packages:
     peerDependencies:
       '@antelopejs/core': ~1.26.0
 
-  '@antelopejs/dms@0.31.9':
-    resolution: {integrity: sha512-8vvDtykfw1sZPMR4DpBunOvLHQNDokPZO58RohDtL/QjAKzyyU/9Vv+2BxXQaETL6EutCyRZsRw1hURWEw3uCA==}
+  '@antelopejs/dms@0.31.12':
+    resolution: {integrity: sha512-M7pWXrx+DAfrxOCwb4fQtJo0q+iWtLVQhFgumzmws9CLX2WncIvKcDl9uh74OTG0q4N83FC+JFKB3xF4lt4vfA==}
     engines: {node: '>=22.12.0'}
     peerDependencies:
       '@antelopejs/core': ~1.26.0
@@ -247,8 +247,8 @@ packages:
     peerDependencies:
       '@antelopejs/interface-core': ~0.5.2
 
-  '@antelopejs/interface-dms@0.21.3':
-    resolution: {integrity: sha512-iEREMRr9363kZibBmUePKKMdsZKTbfWRPcjk6Q6R2ie7GV4VKdcouveEreYmYoIHnMeaakyYCLPhA5s0bc4G2g==}
+  '@antelopejs/interface-dms@0.21.4':
+    resolution: {integrity: sha512-Iibn0HH9qxyXt/JgHlbElEafdMGt2xawvo9m1Rctd4K1gY7lW5f8tKut/fqys+09bTPJQEf0HZX4XTB3k+sXWg==}
     peerDependencies:
       '@antelopejs/interface-api': ~0.4.0
       '@antelopejs/interface-api-util': ~0.4.0
@@ -702,6 +702,9 @@ packages:
 
   '@isaacs/nonrecursive-glob-match@1.1.8':
     resolution: {integrity: sha512-sm3aWXfsWRV8Q8EN1QAabxPrKoHPkqaXmjtCyMQQTcHCUMwHlddg9BJLJ0dChVyQZ9yEgo7o+hT5SrP+QR06ag==}
+
+  '@isaacs/nonrecursive-glob-match@1.1.9':
+    resolution: {integrity: sha512-uXuV6TxU6czn7KUFnzIMwFCv4WJjOQWFViuBHIagewb5IVG4wvziEE6PIecZ68onEFrvfIRFoI1CqsQrKnC3tA==}
 
   '@jitl/quickjs-ffi-types@0.32.0':
     resolution: {integrity: sha512-v9T+GQpmk43VDJ7d72sf0Nexhk+ArvtUihW27dy7lqAl0zBObFKtSBBIm5RBjwIhE8VwsPPm9PNuvPvNqLWUEg==}
@@ -1557,8 +1560,8 @@ packages:
     resolution: {integrity: sha512-ZcbTaIqJOfCc03QwD468Unz/5Ir8ATtvAHsK+FdXbDIbGfihqh9mrvdcYunQzqn4HrvWWaFyaxJhGZagaJJpPQ==}
     engines: {node: '>= 14'}
 
-  argparse@3.0.4:
-    resolution: {integrity: sha512-fwWK3Zq22l4XJJjx5mcBHGikIk+hJqO+32dPm0Jur7+rtG5x1scOjSfdT9ZKeWHPpsya/l0HHK4tDImBkTrtvA==}
+  argparse@3.0.5:
+    resolution: {integrity: sha512-U1dXhyJkpza1NJXMyVfCTWtELao3TFxb8BW060AdsHFNCOtfRxPCCB9vQTthvAJJv7WdSX1wFBc6r4/y/zeiyw==}
 
   array-union@2.1.0:
     resolution: {integrity: sha512-HGyxoOTYUyCM6stUe6EJgnd4EoewAI7zMdfqO+kGjnlZmBDz/cR5pf8r/cR4Wq60sL/p0IkcjUEEPwS3GFrIyw==}
@@ -2347,8 +2350,8 @@ packages:
     resolution: {integrity: sha512-b94GiNHQNy6JNTrt5w6zNyffMrNkXZb3KTkCZJb2V1xaEGCk093vkZ2jk3tpaeP33/OiXC+WvK9AxUebnf5nbw==}
     engines: {node: '>= 0.6.3'}
 
-  libphonenumber-js@1.13.18:
-    resolution: {integrity: sha512-2Llz3WJHYERXg0S23G9oSK2FX2eVDwjJlNiCaujI7CPedP44tFfChBv6f63hzuHQJnkIXoMOxQZ0M+XmEKjc3Q==}
+  libphonenumber-js@1.13.19:
+    resolution: {integrity: sha512-8M4x3urCocM+QsOy5jX4GQkWFBMCBQEw9GUO8ydnWmeiZhRV9cRLFAnDR/dkwEnlJWNGfe8sBL2/xaAiOf4yNw==}
 
   locate-path@5.0.0:
     resolution: {integrity: sha512-t7hw9pI+WvuwNJXwk5zVHpyhIqzg2qTlklJOf0mVxGSbe3Fp2VieZcduNYjaLDoy6p9uGpQEGWG87WpMKlNq8g==}
@@ -2402,6 +2405,10 @@ packages:
 
   lru-cache@11.6.0:
     resolution: {integrity: sha512-YkzBl7mf6lJnQyG73hQg/cP4ScPVne3glI5MWlBRdHawpugolNHSQE6hQQ98JhSLldiMpC0JC38DUgZsKqXrDQ==}
+    engines: {node: 20 || >=22}
+
+  lru-cache@11.6.2:
+    resolution: {integrity: sha512-dc+TJW5SVJQK/tHLKO5WjtqdXQi0VJkBrBHAqC14pcPGlVO1XT5XXv7YhXJfJD+vz6ZLtALz4DHgoj7CfSkLBw==}
     engines: {node: 20 || >=22}
 
   lru-cache@7.18.3:
@@ -2459,6 +2466,10 @@ packages:
 
   minimatch@11.0.17:
     resolution: {integrity: sha512-SdnhZOAOPrdJXUaAO1pFPHYX7qNmY7hqNPyPvIog8rB9hf4C0cHb0LIM6mAOK1dxZ/A+B3L4NrlfbXoZHkco1Q==}
+    engines: {node: 20 || >=22}
+
+  minimatch@11.0.18:
+    resolution: {integrity: sha512-sL8R+gWZvASkF/qbV/71se5RXpyx5SkNvOZbJUVQX5fHHVnuMKJ5nm3l+pAyr+nlaYuKdRJLikWQDD4w324DvA==}
     engines: {node: 20 || >=22}
 
   minimatch@5.1.9:
@@ -2872,6 +2883,10 @@ packages:
     resolution: {integrity: sha512-NoZh0jF9y99dAkf33tT0oX43drX8KUYiZvD1ZdVavLkpOkBaMP0YiSADNr35e50bvaB1jGpgs/zGarLk2Wcj9w==}
     hasBin: true
 
+  randomstring@1.3.4:
+    resolution: {integrity: sha512-VwHjdyx3kb8hfOX+opF8AHjiOOjCE5HHxchbnW4x3soNj+q4aQd01rw88b8B08euQp2Ksfi5ixC0Bgf7ZyWkFQ==}
+    hasBin: true
+
   rc9@2.1.2:
     resolution: {integrity: sha512-btXCnMmRIBINM2LDZoEmOogIZU7Qe7zn4BpomSKZ/ykbLObuBdvG+mFq11DL6fjH1DRwHhrlgtYWG96bJiC7Cg==}
 
@@ -3157,11 +3172,11 @@ packages:
     resolution: {integrity: sha512-Pugqs6M0m7Lv1I7FtxN4aoyToKg1C4tu+/381vH35y8oENM/Ai7f7C4StcoK4/+BSw9ebcS8jRiVrORFKCALLw==}
     engines: {node: ^20.0.0 || >=22.0.0}
 
-  tldts-core@7.6.8:
-    resolution: {integrity: sha512-CChhaCa8RBvOIB7nSEntIWHyh9OBUr0ZrrBEDRhBf8BqCeXqzZcDQMEArtwdMRPrgWNXNMburI7RbkPnrcaKQg==}
+  tldts-core@7.6.9:
+    resolution: {integrity: sha512-Zg/E+Ea4gdr/IyTKRb6oZIR5e5DmtHZxwaYZTd1reO0zF68TgmFBbBlVmmewzmT+qpFZ9U9jKKR/eLlThcBhjQ==}
 
-  tldts@7.6.8:
-    resolution: {integrity: sha512-ThrKz/7EJkhuYCHG89H9uWdrC22NGdmCVe741AiKpOTqVak56tpcx5U6GZGVS91tpOeuyNkrmlbuV5PumPgNdg==}
+  tldts@7.6.9:
+    resolution: {integrity: sha512-+fZ1JHVP1v8QVngQV2sh6E3gajCG6xB3rw8gteAud/JzE7zQn8THIA44Dtgz5maH7sjXpc6MHa5d7Q3QWBlCiQ==}
     hasBin: true
 
   to-regex-range@5.0.1:
@@ -3405,7 +3420,7 @@ snapshots:
       '@oxc-parser/binding-linux-x64-gnu': 0.160.0
       '@oxc-parser/binding-win32-x64-msvc': 0.160.0
 
-  '@antelopejs/dms@0.31.9(@antelopejs/core@1.26.1(mocha@12.0.3))(bare-buffer@3.7.4)(typescript@6.0.3)':
+  '@antelopejs/dms@0.31.12(@antelopejs/core@1.26.1(mocha@12.0.3))(bare-buffer@3.7.4)(typescript@6.0.3)':
     dependencies:
       2fa: 0.1.2
       '@antelopejs/dms-design': 0.0.3
@@ -3416,7 +3431,7 @@ snapshots:
       '@antelopejs/interface-data-api': 0.9.2(@antelopejs/interface-api-util@0.4.0(@antelopejs/interface-api@0.4.0(@antelopejs/interface-core@0.5.5))(@antelopejs/interface-core@0.5.5))(@antelopejs/interface-api@0.4.0(@antelopejs/interface-core@0.5.5))(@antelopejs/interface-core@0.5.5)(@antelopejs/interface-database-decorators@0.6.0(@antelopejs/interface-api@0.4.0(@antelopejs/interface-core@0.5.5))(@antelopejs/interface-core@0.5.5)(@antelopejs/interface-database@0.4.6(@antelopejs/interface-core@0.5.5)))(@antelopejs/interface-database@0.4.6(@antelopejs/interface-core@0.5.5))
       '@antelopejs/interface-database': 0.4.6(@antelopejs/interface-core@0.5.5)
       '@antelopejs/interface-database-decorators': 0.6.0(@antelopejs/interface-api@0.4.0(@antelopejs/interface-core@0.5.5))(@antelopejs/interface-core@0.5.5)(@antelopejs/interface-database@0.4.6(@antelopejs/interface-core@0.5.5))
-      '@antelopejs/interface-dms': 0.21.3(244ec57070ff2ca60566f1e9ce88d879)
+      '@antelopejs/interface-dms': 0.21.4(244ec57070ff2ca60566f1e9ce88d879)
       '@antelopejs/interface-dms-builder': 0.8.2(@antelopejs/interface-core@0.5.5)
       '@antelopejs/interface-email': 0.2.2(@antelopejs/interface-core@0.5.5)
       '@antelopejs/interface-file-storage': 0.1.11(@antelopejs/interface-core@0.5.5)
@@ -3430,12 +3445,12 @@ snapshots:
       dompurify: 3.5.1
       jsdom: 29.1.1
       jsonwebtoken: 9.0.3
-      libphonenumber-js: 1.13.18
+      libphonenumber-js: 1.13.19
       mmdb-lib: 3.0.5
       node-cron: 4.6.0
       parse5: 7.3.0
       quickjs-emscripten: 0.32.0
-      randomstring: 1.3.2
+      randomstring: 1.3.4
       semver: 7.8.6
       smol-toml: 1.9.1
       striptags: 3.2.0
@@ -3504,7 +3519,7 @@ snapshots:
     dependencies:
       '@antelopejs/interface-core': 0.5.5
 
-  '@antelopejs/interface-dms@0.21.3(244ec57070ff2ca60566f1e9ce88d879)':
+  '@antelopejs/interface-dms@0.21.4(244ec57070ff2ca60566f1e9ce88d879)':
     dependencies:
       '@antelopejs/interface-api': 0.4.0(@antelopejs/interface-core@0.5.5)
       '@antelopejs/interface-api-util': 0.4.0(@antelopejs/interface-api@0.4.0(@antelopejs/interface-core@0.5.5))(@antelopejs/interface-core@0.5.5)
@@ -3513,7 +3528,7 @@ snapshots:
       '@antelopejs/interface-database': 0.4.6(@antelopejs/interface-core@0.5.5)
       '@antelopejs/interface-database-decorators': 0.6.0(@antelopejs/interface-api@0.4.0(@antelopejs/interface-core@0.5.5))(@antelopejs/interface-core@0.5.5)(@antelopejs/interface-database@0.4.6(@antelopejs/interface-core@0.5.5))
       '@antelopejs/interface-file-storage': 0.1.11(@antelopejs/interface-core@0.5.5)
-      randomstring: 1.3.2
+      randomstring: 1.3.4
       zod: 4.6.7
 
   '@antelopejs/interface-email@0.2.2(@antelopejs/interface-core@0.5.5)':
@@ -3902,6 +3917,8 @@ snapshots:
       wrap-ansi-cjs: wrap-ansi@7.0.0
 
   '@isaacs/nonrecursive-glob-match@1.1.8': {}
+
+  '@isaacs/nonrecursive-glob-match@1.1.9': {}
 
   '@jitl/quickjs-ffi-types@0.32.0': {}
 
@@ -4297,7 +4314,7 @@ snapshots:
 
   '@ts-morph/common@0.29.1':
     dependencies:
-      minimatch: 11.0.17
+      minimatch: 11.0.18
       path-browserify: 1.0.1
       tinyglobby: 0.2.17
 
@@ -4453,7 +4470,7 @@ snapshots:
       - bare-buffer
       - react-native-b4a
 
-  argparse@3.0.4:
+  argparse@3.0.5:
     optional: true
 
   array-union@2.1.0: {}
@@ -5214,7 +5231,7 @@ snapshots:
 
   js-yaml@5.6.0:
     dependencies:
-      argparse: 3.0.4
+      argparse: 3.0.5
     optional: true
 
   jsdom@29.1.1:
@@ -5229,7 +5246,7 @@ snapshots:
       decimal.js: 10.6.0
       html-encoding-sniffer: 6.0.0
       is-potential-custom-element-name: 1.0.1
-      lru-cache: 11.6.0
+      lru-cache: 11.6.2
       parse5: 8.1.1
       saxes: 6.0.0
       symbol-tree: 3.2.4
@@ -5293,7 +5310,7 @@ snapshots:
     dependencies:
       readable-stream: 2.3.8
 
-  libphonenumber-js@1.13.18: {}
+  libphonenumber-js@1.13.19: {}
 
   locate-path@5.0.0:
     dependencies:
@@ -5335,6 +5352,8 @@ snapshots:
   lru-cache@10.4.3: {}
 
   lru-cache@11.6.0: {}
+
+  lru-cache@11.6.2: {}
 
   lru-cache@7.18.3: {}
 
@@ -5379,6 +5398,11 @@ snapshots:
   minimatch@11.0.17:
     dependencies:
       '@isaacs/nonrecursive-glob-match': 1.1.8
+      brace-expansion: 5.1.6
+
+  minimatch@11.0.18:
+    dependencies:
+      '@isaacs/nonrecursive-glob-match': 1.1.9
       brace-expansion: 5.1.6
 
   minimatch@5.1.9:
@@ -5752,7 +5776,7 @@ snapshots:
 
   path-scurry@2.0.2:
     dependencies:
-      lru-cache: 11.6.0
+      lru-cache: 11.6.2
       minipass: 7.1.3
     optional: true
 
@@ -5862,6 +5886,10 @@ snapshots:
       safe-buffer: 5.2.1
 
   randomstring@1.3.2:
+    dependencies:
+      randombytes: 2.1.0
+
+  randomstring@1.3.4:
     dependencies:
       randombytes: 2.1.0
 
@@ -6172,11 +6200,11 @@ snapshots:
   tinypool@2.1.0:
     optional: true
 
-  tldts-core@7.6.8: {}
+  tldts-core@7.6.9: {}
 
-  tldts@7.6.8:
+  tldts@7.6.9:
     dependencies:
-      tldts-core: 7.6.8
+      tldts-core: 7.6.9
 
   to-regex-range@5.0.1:
     dependencies:
@@ -6184,7 +6212,7 @@ snapshots:
 
   tough-cookie@6.1.1:
     dependencies:
-      tldts: 7.6.8
+      tldts: 7.6.9
 
   tr46@5.1.1:
     dependencies:
