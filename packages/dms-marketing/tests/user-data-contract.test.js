@@ -16,9 +16,17 @@ const { byDimension } = require("../dist/types");
 const tables = require("../dist/db/tables");
 const { eventStream, storedEvents } = require("./helpers/marketing-events");
 
-/** The contract scans every row the earlier test files left, in every tenant. */
+/**
+ * The contract scans every row and event the earlier test files left, in every
+ * tenant.
+ */
 const CONTRACT_TIMEOUT_MS = 120_000;
 const DAY_MS = 86_400_000;
+/**
+ * The export holds the daily statistics of this stream, not its events: they
+ * are kept 2 days and the statistics hold what they add.
+ */
+const UNEXPORTED_STREAMS = ["marketing_counts"];
 
 /**
  * What each marketing table keeps about DMS users. A member's website pick
@@ -55,6 +63,7 @@ describe("the user data contract", () => {
     await assertUserDataContract({
       userData: "erased",
       tables: ERASED,
+      unexportedStreams: UNEXPORTED_STREAMS,
       async store(subject) {
         await GetModel(
           MarketingPreferencesModel,
@@ -66,7 +75,11 @@ describe("the user data contract", () => {
 
   test("keeps nothing about users in the other tables", async function () {
     this.timeout(CONTRACT_TIMEOUT_MS);
-    await assertUserDataContract({ userData: "none", tables: NONE });
+    await assertUserDataContract({
+      userData: "none",
+      tables: NONE,
+      unexportedStreams: UNEXPORTED_STREAMS,
+    });
   });
 
   test("exports every raw event of the workspace, which no table holds", async () => {
