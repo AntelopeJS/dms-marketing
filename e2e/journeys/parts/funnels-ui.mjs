@@ -1,11 +1,33 @@
 import { list, mkt, reads, same } from "../../../packages/dms-marketing/tests/journeys/marketing.mjs";
 import { eventually } from "../../../packages/dms-marketing/tests/journeys/site.mjs";
-import { session, shop } from "../../../packages/dms-marketing/tests/journeys/parts/funnels-helpers.mjs";
+import { declare, session, shop } from "../../../packages/dms-marketing/tests/journeys/parts/funnels-helpers.mjs";
 
 /** @typedef {import("../../../packages/dms-marketing/tests/journeys/marketing.mjs").Ctx} Ctx */
 
 /** The funnel builder and the Funnels list in the browser (4.usage/5.funnels.md). */
 export const journeys = [
+  {
+    id: "the-funnel-figure-draws-each-step-bar-at-its-share",
+    title: "the funnel report draws one filled bar per step, as long as the step's share of the sessions that entered",
+    entryPoint: "/modules/marketing/funnel",
+    tag: "@smoke",
+    async run(/** @type {Ctx} */ ctx) {
+      const site = await shop(ctx);
+      await declare(ctx, site, { id: "bars", steps: [{ kind: "url", value: "/landing" }, { kind: "url", value: "/pricing" }] });
+      await session(ctx, site, "converted", [{ path: "/landing", ago: 60_000 }, { path: "/pricing", ago: 30_000 }]);
+      await session(ctx, site, "dropped", [{ path: "/landing", ago: 60_000 }]);
+      const tab = await ctx.tab();
+      await tab.signIn("admin");
+      await tab.goto(`/modules/marketing/funnel?id=bars&website=${site.id}`);
+      await ctx.verify("the report scores the funnel", [reads(tab, /2 sessions[\s\S]*1 session/, { timeoutMs: 60_000 })], { critical: true });
+      const bars = () => tab.page.locator('ol li span[style*="width"]').evaluateAll((elements) => elements.map((bar) => ({
+        share: Math.round((bar.getBoundingClientRect().width / (bar.parentElement?.getBoundingClientRect().width ?? 0)) * 100),
+        filled: getComputedStyle(bar).backgroundColor !== "rgba(0, 0, 0, 0)",
+      })));
+      const drawn = await eventually(bars, (answer) => answer[1]?.share === 50);
+      await ctx.verify("each bar is filled and as long as its share", [same("bars", drawn, [{ share: 100, filled: true }, { share: 50, filled: true }])]);
+    },
+  },
   {
     id: "the-funnel-builder-saves-a-funnel-that-the-list-scores-and-deletes",
     title: "the funnel builder counts the sessions at each step and saves a two-step funnel, the Funnels list scores it, and Delete removes it once its name is typed",
