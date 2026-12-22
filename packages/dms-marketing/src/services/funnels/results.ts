@@ -8,7 +8,6 @@ import type { QueryWindow } from "@/services/period";
 import { type FunnelComputation, FunnelTally } from "./compute";
 import { stepPathMatcher } from "./step-path";
 
-/** Past this many paths, a read takes every pageview and sifts them here. */
 const MAX_FILTERED_PATHS = 500;
 
 export interface FunnelResults {
@@ -97,7 +96,6 @@ function servedMs(runs: EventWindow[]): number {
   return runs.reduce((sum, run) => sum + Math.max(0, run.until - run.since), 0);
 }
 
-/** The paths of the window a page step matches, or undefined past the limit. */
 function pathsToRead(
   steps: Funnel["steps"],
   viewed: readonly string[],
@@ -114,11 +112,12 @@ function pathsToRead(
 /**
  * Read-time computation over the raw events of the period, so a definition
  * change re-reads history: precomputed counters could not. It counts what the
- * window holds, then reads only the events a step matches. One pass feeds the
- * funnel and, when the row carries a started experiment, the per-arm read; the
- * window is then the experiment's runs rather than the requested period, and
- * the plain funnel figure follows it (the pane shows the arms, not the merged
- * funnel, as soon as a split runs).
+ * window holds, then reads the events a step matches, or every pageview when
+ * the page steps match more than {@link MAX_FILTERED_PATHS} paths. One pass
+ * feeds the funnel and, when the row carries a started experiment, the per-arm
+ * read; the window is then the experiment's runs rather than the requested
+ * period, and the plain funnel figure follows it (the pane shows the arms, not
+ * the merged funnel, as soon as a split runs).
  */
 export async function funnelResultsIn(
   funnel: ReadableFunnel,

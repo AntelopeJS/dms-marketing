@@ -51,10 +51,6 @@ function hasEnded({ day }: WebsiteDay): boolean {
   return day + MS_PER_DAY <= Date.now();
 }
 
-/**
- * A day as counts, each under an id its place gives it, so a day stored again
- * counts once. The counters come last: once they show, the lists are stored.
- */
 function countsOf(
   websiteId: string,
   origin: CountOrigin,
@@ -170,9 +166,10 @@ export class MarketingCountsModel {
   }
 
   /**
-   * Stores the days of one origin in the place of those it has. A day that has
-   * not ended cannot be replaced: it goes in once, and a different version of it
-   * may or may not take its place.
+   * Stores the days of one origin in the place of those it has. The store
+   * cannot replace a day that has not ended: such a day is appended under ids
+   * of its own, so the same day stored again counts once. Store a changed one
+   * after it has ended.
    */
   async storeDays(
     websiteId: string,

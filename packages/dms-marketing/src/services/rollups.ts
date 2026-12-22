@@ -139,6 +139,10 @@ export interface RankedEntry {
   value: number;
 }
 
+/**
+ * The entries that count something, highest first. A day can hold a count of
+ * zero or less: what it took back from an earlier day.
+ */
 export function rankEntries(
   entries: TopEntries,
   limit?: number,

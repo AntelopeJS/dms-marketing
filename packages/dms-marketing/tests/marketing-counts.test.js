@@ -43,7 +43,6 @@ function daysOf(firstDay, lastDay = firstDay) {
   return { websiteId: WEBSITE, firstDay, lastDay };
 }
 
-/** The counting service as an instance that has just started has it. */
 function startedInstance() {
   delete require.cache[require.resolve("../dist/services/counts")];
   return require("../dist/services/counts");

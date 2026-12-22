@@ -55,7 +55,6 @@ export interface VisitorEvent {
 
 type ReplayCounts = Omit<ImportedDay, "day">;
 
-/** An import as a replay needs it: its id, its claim and its row. */
 export interface HeldImport {
   importId: string;
   claim: ImportClaim;
@@ -288,7 +287,6 @@ async function discardUncommitted(
   );
 }
 
-/** The days an import already counted, those 0.16.0 counted included. */
 async function readCountedDays(
   website: Website,
   importId: string,
@@ -301,12 +299,6 @@ async function readCountedDays(
   return [...before, ...resumed];
 }
 
-/**
- * Stores the statistics of a day in the place of what an earlier attempt stored
- * there, then names the day in the import row. Only a call whose row no other
- * call took over stores them, so the ones a slow call stores late are the ones
- * its taker computes: a day counts once wherever an attempt stopped.
- */
 async function commitDay(
   website: Website,
   { importId, row }: HeldImport,
@@ -323,7 +315,11 @@ async function commitDay(
 }
 
 /**
- * Replays the history day by day, skipping the days already counted.
+ * Replays the history day by day, skipping the days already counted. A day
+ * stores its statistics in the place of what an earlier attempt stored there,
+ * then names itself in the import row. Only a call whose row no other call took
+ * over stores them, so the ones a slow call stores late are the ones its taker
+ * computes: a day counts once wherever an attempt stopped.
  *
  * @param resumed The import row as the call found it, or undefined for a new
  * import

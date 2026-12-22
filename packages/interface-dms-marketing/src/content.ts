@@ -266,7 +266,7 @@ export interface MarketingImportResult {
    *   failed or its process died, is resumed by a later call, which answers
    *   `"imported"` with the counts of the whole import.
    * - `"skipped"`: it was applied by an earlier call, whose counts these are.
-   * - `"failed"`: an import that never named the days it counted stopped part-way; it is
+   * - `"failed"`: an import that does not name the days it counted failed; it is
    *   never replayed and its counts are not authoritative.
    */
   status: MarketingImportStatus;

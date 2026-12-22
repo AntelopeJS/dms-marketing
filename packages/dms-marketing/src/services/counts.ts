@@ -12,8 +12,9 @@ import {
   type TopEntries,
 } from "@/types";
 import {
-  COUNTED_DAYS_CACHE_MAX_ENTRIES,
+  MAX_CACHE_ENTRIES,
   MAX_ENTRIES_PER_TOP_MAP,
+  MS_PER_DAY,
 } from "@/types/constants";
 import { setBounded } from "./bounded-cache";
 
@@ -36,7 +37,6 @@ function isStorableTopKey(key: string): boolean {
   return !key.startsWith("$") && key !== "__proto__";
 }
 
-/** What a batch changes in the lists, one change per list and key. */
 function listChanges({ tops, drops }: MarketingStatsDelta): ListChange[] {
   return TOP_DIMENSIONS.flatMap((list) => {
     const counts = new Map<string, number>();
@@ -52,11 +52,6 @@ function listChanges({ tops, drops }: MarketingStatsDelta): ListChange[] {
   });
 }
 
-/**
- * The keys one website counted on one day, by list. A list takes new keys
- * until it holds {@link MAX_ENTRIES_PER_TOP_MAP}: the paths and UTM values of a
- * page load are the visitor's to invent.
- */
 class CountedKeys {
   private readonly lists = new Map<TopDimension, Set<string>>();
 
@@ -84,28 +79,40 @@ class CountedKeys {
   }
 }
 
-const countedDays = new Map<string, Promise<CountedKeys>>();
+interface CountedDay {
+  day: number;
+  keys: Promise<CountedKeys>;
+}
 
-/**
- * Loaded from the figures once per day and instance, so a restart does not
- * open the lists again. Instances do not see each other's new keys: a list
- * holds at most its limit per instance.
- */
+const countedDays = new Map<string, CountedDay>();
+
+function forgetDaysBefore(day: number): void {
+  for (const [id, counted] of countedDays) {
+    if (counted.day < day) countedDays.delete(id);
+  }
+}
+
 function countedKeysOf(website: Website, day: number): Promise<CountedKeys> {
   const id = JSON.stringify([website.tenantId, website._id, day]);
   const known = countedDays.get(id);
-  if (known) return known;
-  const loading = CountedKeys.load(website, day);
-  setBounded(countedDays, id, loading, COUNTED_DAYS_CACHE_MAX_ENTRIES);
-  loading.catch(() => {
-    if (countedDays.get(id) === loading) countedDays.delete(id);
+  if (known) return known.keys;
+  forgetDaysBefore(day - MS_PER_DAY);
+  const counted = { day, keys: CountedKeys.load(website, day) };
+  setBounded(countedDays, id, counted, MAX_CACHE_ENTRIES);
+  counted.keys.catch(() => {
+    if (countedDays.get(id) === counted) countedDays.delete(id);
   });
-  return loading;
+  return counted.keys;
 }
 
 /**
  * Counts one batch of live traffic, every change dated at `at`: a batch sent
  * across midnight counts whole on the day of its first event.
+ *
+ * A list takes {@link MAX_ENTRIES_PER_TOP_MAP} keys a day, since the paths and
+ * UTM values of a page load are the visitor's to invent. A restarted instance
+ * reads the keys of the day back from the figures. Instances do not see each
+ * other's new keys, so the limit holds for each of them.
  */
 export async function recordCounts(
   website: Website,

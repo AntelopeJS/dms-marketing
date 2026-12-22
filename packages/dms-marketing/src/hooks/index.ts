@@ -24,7 +24,6 @@ import { MARKETING_MODULE_ID } from "@/types/constants";
 
 type TenantModel = Parameters<typeof GetModel>[0];
 
-/** The tables nothing writes any more: the event store holds what they held. */
 const RETIRED_MODELS: TenantModel[] = [
   FunnelTrailsModel,
   FunnelTrailBackfillsModel,
@@ -61,7 +60,6 @@ async function purgeTenantMarketingData(tenantId: string): Promise<void> {
   await GetModel(WebsitesModel).deleteByTenant(tenantId);
 }
 
-/** The daily statistics, one row per website and UTC day. */
 async function exportStatistics(tenantId: string, websites: Website[]) {
   const counts = new MarketingCountsModel(tenantId);
   const perWebsite = await Promise.all(

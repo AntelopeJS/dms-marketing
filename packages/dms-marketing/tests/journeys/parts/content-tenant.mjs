@@ -8,7 +8,6 @@ import { history } from "./overview-helpers.mjs";
 /** @typedef {import("../site.mjs").Site} Site */
 
 const TABLES = ["marketing_events", "marketing_sessions", "marketing_funnels", "marketing_imports"];
-/** Where the event store keeps the statistics an import restores. */
 const ROLLUP_TABLE = "kept_rows";
 /** Tables keyed by something else than the website: every row of the run is the tenant's. */
 const TENANT_TABLES = ["marketing_page_snapshots", "marketing_preferences"];

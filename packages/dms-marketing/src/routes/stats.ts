@@ -86,7 +86,6 @@ interface OverviewSummary {
 
 type OverviewPayload = OverviewSummary & Record<TopDimension, TopEntries>;
 
-/** The entries still counted: a day can hold what it took back from another. */
 function countedEntries(entries: TopEntries, limit?: number): TopEntries {
   return Object.fromEntries(
     rankEntries(entries, limit).map(({ key, value }) => [key, value]),

@@ -32,7 +32,6 @@ export interface FunnelComputation {
 
 type StepMatcher = (event: FunnelEvent) => boolean;
 
-/** One session past the first step: how many it reached, and since when. */
 interface SessionProgress {
   reached: number;
   readonly enteredAt: number;

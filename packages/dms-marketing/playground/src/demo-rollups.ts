@@ -258,7 +258,6 @@ function dayStatistics(
   };
 }
 
-/** The counts the module's daily rollups add up into that day. */
 function dayCounts(
   websiteId: string,
   day: number,

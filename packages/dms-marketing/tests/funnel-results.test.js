@@ -25,8 +25,7 @@ const { referenceFunnelResults } = require("./helpers/raw-funnel-reference");
 const TENANT = "funnel-results";
 const DAY = 86_400_000;
 const HEAVY_EVENTS = 6000;
-/** More paths than one read filters on. */
-const MANY_PATHS = 600;
+const PATHS_PAST_FILTER = 600;
 
 /** @typedef {Awaited<ReturnType<typeof seedFixture>>} Fixture */
 
@@ -43,9 +42,6 @@ function funnelNamed(site, name) {
 }
 
 /**
- * One session of many events: exposed to `bold` in the split's second run, it
- * converts at once, then sends pageviews one second apart.
- *
  * @returns {{ kind: string, path: string, name?: string, data?: Record<string, unknown>, at: number }[]}
  */
 function heavySession() {
@@ -264,7 +260,7 @@ describe("a step that matches more paths than one read filters on", () => {
       url,
     });
     await eventStream(TENANT).append(
-      Array.from({ length: MANY_PATHS }, (_, index) => [
+      Array.from({ length: PATHS_PAST_FILTER }, (_, index) => [
         view(`blog-${index}`, `/blog/${index}`, at(index / 100)),
         view(`blog-${index}`, index % 3 === 0 ? "/end" : "/other", at(10)),
         view(`shop-${index}`, `/shop/${index}`, at(1)),
@@ -284,12 +280,12 @@ describe("a step that matches more paths than one read filters on", () => {
       TENANT,
       WINDOWS[0],
     );
-    assert.equal(computation.events, 4 * MANY_PATHS);
+    assert.equal(computation.events, 4 * PATHS_PAST_FILTER);
     assert.deepEqual(
       computation.steps.map((step) => [step.sessions, step.matches]),
       [
-        [MANY_PATHS, MANY_PATHS],
-        [MANY_PATHS / 3, MANY_PATHS / 3 + MANY_PATHS],
+        [PATHS_PAST_FILTER, PATHS_PAST_FILTER],
+        [PATHS_PAST_FILTER / 3, PATHS_PAST_FILTER / 3 + PATHS_PAST_FILTER],
       ],
     );
   });

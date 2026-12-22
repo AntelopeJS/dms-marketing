@@ -12,13 +12,10 @@ export interface FunnelTemplate {
 
 const MAX_TEMPLATES = 2;
 
-/** What one session did over the window, each page and name once. */
 interface SessionJourney {
   sessionId: string;
   startedAt: number;
-  /** With the pageviews that came before the first one of the page. */
-  pages: Map<string, number>;
-  /** With the custom events before the first of the name, and the distinct pages. */
+  pages: Map<string, { position: number }>;
   names: Map<string, { position: number; pagesBefore: number }>;
   pageviews: number;
   customEvents: number;
@@ -78,7 +75,7 @@ class SessionCounts {
 function addToJourney(journey: SessionJourney, event: FunnelEvent): void {
   if (event.kind === "pageview") {
     if (!journey.pages.has(event.path)) {
-      journey.pages.set(event.path, journey.pageviews);
+      journey.pages.set(event.path, { position: journey.pageviews });
     }
     journey.pageviews++;
   } else if (event.kind === "custom" && event.name) {
@@ -121,7 +118,6 @@ async function readJourneys(
   return [...journeys.values()];
 }
 
-/** The pages sessions viewed before they first triggered `name`. */
 function pagesBefore(
   name: string,
   journeys: readonly SessionJourney[],
@@ -129,7 +125,7 @@ function pagesBefore(
   const pages = new SessionCounts();
   for (const journey of journeys) {
     const seen = journey.names.get(name)?.pagesBefore ?? 0;
-    for (const [page, position] of [...journey.pages].slice(0, seen)) {
+    for (const [page, { position }] of [...journey.pages].slice(0, seen)) {
       pages.add(journey, page, position);
     }
   }
@@ -156,7 +152,7 @@ export async function funnelTemplates(
     for (const [name, { position }] of journey.names) {
       names.add(journey, name, position);
     }
-    for (const [page, position] of journey.pages) {
+    for (const [page, { position }] of journey.pages) {
       pages.add(journey, page, position);
     }
   }

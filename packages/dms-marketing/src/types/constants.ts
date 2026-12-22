@@ -88,8 +88,6 @@ export const RAW_COVERAGE_CACHE_TTL_MS = 10 * 60_000;
 
 /** Keys one list of top values takes in one day, on each instance. */
 export const MAX_ENTRIES_PER_TOP_MAP = 1000;
-/** Days of websites whose counted keys an instance remembers. */
-export const COUNTED_DAYS_CACHE_MAX_ENTRIES = 64;
 
 /**
  * How long the counts of a batch are kept once the daily rollups hold them. A

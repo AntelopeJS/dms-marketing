@@ -41,9 +41,8 @@ export interface PageWindow extends WebsitesWindow {
 }
 
 /**
- * A raw event as funnels, splits and templates read it. Each kind carries the
- * one value they read off it: the path of a pageview, the name of a custom
- * event, the experiment and variation of an exposure.
+ * A raw event as funnels, splits and templates read it: the path of a pageview,
+ * the name of a custom event, the experiment and variation of an exposure.
  */
 export type FunnelEvent = { sessionId: string; at: number } & (
   | { kind: "pageview"; path: string }
@@ -55,21 +54,17 @@ export type FunnelEvent = { sessionId: string; at: number } & (
     }
 );
 
-/** Which events of one website over one window a funnel reads. */
 interface FunnelEventQuery extends WebsitesWindow {
   /** The pageviews to read, by path. Every one when left out. */
   paths?: readonly string[];
   /** The custom events to read, by name. Every one when left out. */
   names?: readonly string[];
-  /** Exposures are read for a split only. */
   withExposures: boolean;
 }
 
-/** What a window holds for a funnel, before any of its events is read. */
 interface FunnelTraffic {
   /** Pageviews and custom events. */
   events: number;
-  /** The paths viewed. */
   paths: string[];
 }
 

@@ -18,7 +18,6 @@ const DAY = 86_400_000;
 const TODAY = Math.floor(Date.now() / DAY) * DAY;
 
 /**
- * A row as 0.16.0 stored it.
  * @param {string} websiteId
  * @param {number} day
  * @param {object} [change]
@@ -97,6 +96,7 @@ describe("the copy of the statistics 0.16.0 stored", () => {
     const yesterday = TODAY - DAY;
     const { old, counts } = await seed("copy-rolling", [
       oldRow(websiteId, yesterday),
+      oldRow(websiteId, TODAY),
     ]);
     await copy();
     const grown = {
@@ -107,6 +107,7 @@ describe("the copy of the statistics 0.16.0 stored", () => {
     await copy();
     assert.deepEqual(await counts.getDays({ websiteId }), [
       dayOf(oldRow(websiteId, yesterday, grown)),
+      dayOf(oldRow(websiteId, TODAY)),
     ]);
   });
 

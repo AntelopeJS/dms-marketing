@@ -27,12 +27,6 @@ function dayOf(row: WebsiteStatistics): WebsiteDay {
   };
 }
 
-/**
- * Copies the days of one website, oldest first, from the newest one copied
- * before: that day may have been copied before it ended. Yesterday's and
- * today's rows are looked at again on every pass, since an instance of 0.16.0
- * may still count there while a deployment replaces it.
- */
 async function copyWebsite(tenantId: string, websiteId: string) {
   const old = GetModel(WebsiteStatisticsModel, tenantId);
   const newest = await old.getNewestDay(websiteId);
@@ -41,14 +35,16 @@ async function copyWebsite(tenantId: string, websiteId: string) {
   const copied = await counts.getNewestDay(websiteId, "statistics");
   const now = Date.now();
   const today = getUtcMidnight(new Date(now));
-  if (copied !== undefined && copied >= newest && newest < today - MS_PER_DAY)
-    return;
+  const yesterday = today - MS_PER_DAY;
+  if (copied !== undefined && copied >= newest && newest < yesterday) return;
   const oldestKept = getUtcMidnight(
     new Date(now - getConfig().statisticsRetention),
   );
   const rows = await old.getDaysFrom(
     websiteId,
-    Math.max(copied ?? oldestKept, oldestKept),
+    copied === undefined
+      ? oldestKept
+      : Math.max(Math.min(copied, yesterday), oldestKept),
   );
   const days = rows.filter(({ day }) => day < today || day !== copied);
   for (let start = 0; start < days.length; start += DAYS_PER_WRITE) {
@@ -64,8 +60,11 @@ async function copyWebsite(tenantId: string, websiteId: string) {
 /**
  * Copies the statistics that releases up to 0.16.0 kept in a table of their own
  * into the rollups, for every website of every tenant. The copy has an origin of
- * its own there, so it can run again, on any instance, and change no figure.
- * Failures are per website.
+ * its own there, so it can run again, on any instance, and count no day twice.
+ *
+ * A pass goes on from the newest day copied before, and copies yesterday again:
+ * an instance of 0.16.0 may still count there while a deployment replaces it.
+ * Today goes in once, then again after it has ended. Failures are per website.
  */
 export async function copyOldStatistics(
   onError: (failure: Error) => void,
