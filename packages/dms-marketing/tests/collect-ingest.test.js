@@ -4,7 +4,7 @@ const { setTimeout: sleep } = require("node:timers/promises");
 const test = it;
 const models = require("@antelopejs/interface-database-decorators/model");
 const { Logging } = require("@antelopejs/interface-core/logging");
-const { stop } = require("../dist");
+const { stop } = require("../dist/index");
 const { setConfig } = require("../dist/config");
 const {
   FunnelTrailsModel,
