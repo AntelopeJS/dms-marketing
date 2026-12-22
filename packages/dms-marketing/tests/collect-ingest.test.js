@@ -299,7 +299,11 @@ describe("the raw events and funnel trail of a collect batch", () => {
         now: new Date(),
         device: {},
         trustTimestamps: true,
-        imported: { importId: "import-trail-failure", holdRollup: () => {} },
+        imported: {
+          importId: "import-trail-failure",
+          holdRollup: () => {},
+          holdEvents: () => false,
+        },
       }),
       /the trail write failed/,
     );

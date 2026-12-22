@@ -6,6 +6,8 @@ import {
   MarketingSessionsModel,
   WebsiteStatisticsModel,
 } from "@/db";
+import type { NewMarketingEvent } from "@/db/tables/marketing_events.table";
+import type { MarketingSession } from "@/db/tables/marketing_sessions.table";
 import type { Website } from "@/db/tables/websites.table";
 import type { AppliedImport } from "@/db/tables/website_statistics.table";
 import type { DeviceInfo, MarketingStatsDelta } from "@/types";
@@ -18,6 +20,7 @@ import {
   type PreparedEvent,
 } from "./collect";
 import { isModulesStopping } from "./modules-stopping";
+import { noteCollected } from "./realtime";
 import { commitImportedDay, getUtcMidnight } from "./rollup-write";
 import { getVisitorHashSecret } from "./settings";
 import { computeVisitorId } from "./visitor-id";
@@ -29,6 +32,7 @@ import { computeVisitorId } from "./visitor-id";
 const TRACKER_FLUSH_INTERVAL_MS = 5000;
 /** Visitors replayed side by side; one visitor's events stay in order. */
 const IMPORT_CONCURRENCY = 4;
+const IMPORT_APPEND_SIZE = 1000;
 /** Imported visitors hash apart from live ones: never the same visitor id. */
 const IMPORTED_VISITOR_PREFIX = "import:";
 const PAGEVIEW_KIND = "pageview";
@@ -157,9 +161,17 @@ async function replayDay(
   claim: ImportClaim,
 ): Promise<{ deltas: MarketingStatsDelta[]; counts: ReplayCounts }> {
   const deltas: MarketingStatsDelta[] = [];
+  const held: NewMarketingEvent[] = [];
   const imported = {
     importId,
     holdRollup: (delta: MarketingStatsDelta) => deltas.push(delta),
+    holdEvents: (session: MarketingSession, docs: NewMarketingEvent[]) => {
+      const discardFindsSession =
+        session.importId === importId &&
+        getUtcMidnight(new Date(session.startedAt)) === docs[0]?.day;
+      if (discardFindsSession) held.push(...docs);
+      return discardFindsSession;
+    },
   };
   const queue = [...visitors.entries()];
   const counts: ReplayCounts = { sessions: 0, events: 0, dropped: 0 };
@@ -186,7 +198,27 @@ async function replayDay(
   for (const result of settled) {
     if (result.status === "rejected") throw result.reason;
   }
+  await storeHeld(website, held, claim);
   return { deltas, counts };
+}
+
+async function storeHeld(
+  { _id: websiteId, tenantId }: Website,
+  held: NewMarketingEvent[],
+  claim: ImportClaim,
+): Promise<void> {
+  for (let start = 0; start < held.length; start += IMPORT_APPEND_SIZE) {
+    requireHeld(claim);
+    if (isModulesStopping()) throw new Error("the modules are stopping");
+    const docs = held.slice(start, start + IMPORT_APPEND_SIZE);
+    const ids = await new MarketingEventsModel(tenantId).append(docs);
+    const stored = docs.map((doc, index) => ({ ...doc, _id: ids[index] }));
+    await GetModel(FunnelTrailsModel, tenantId).recordMany(
+      websiteId,
+      Map.groupBy(stored, (event) => event.sessionId),
+    );
+    noteCollected(tenantId, docs.length);
+  }
 }
 
 /** Throws once the claim's renewal found another instance's token. */

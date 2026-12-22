@@ -370,6 +370,7 @@ describe("an analytics import resumed after a stop", () => {
     );
     /** @type {string[]} */
     const resumed = [];
+    let flushing = false;
     const racing = mock.method(
       GetModel(FunnelTrailsModel, tenant),
       "recordMany",
@@ -379,7 +380,8 @@ describe("an analytics import resumed after a stop", () => {
        * @param {Map<string, import("../dist/db").TrailedEvent[]>} sessions
        */
       async function (site, sessions) {
-        if (resumed.length === 0) {
+        if (!flushing) {
+          flushing = true;
           resumed.push((await importAnalytics(batch)).status);
         }
         return FunnelTrailsModel.prototype.recordMany.call(

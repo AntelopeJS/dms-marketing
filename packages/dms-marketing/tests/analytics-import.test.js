@@ -2,6 +2,8 @@ const assert = require("node:assert/strict");
 const { mock } = require("node:test");
 const test = it;
 const { Events } = require("@antelopejs/interface-core/modules");
+const models = require("@antelopejs/interface-database-decorators/model");
+const { MarketingSessionsModel } = require("../dist/db");
 const { importAnalytics } = require("../dist/services/analytics-import");
 const { processCollectBatch } = require("../dist/services/collect");
 const MINUTE = 60_000;
@@ -13,10 +15,10 @@ const {
   at,
   dayRows,
   drain,
-  eventWrites,
+  eventsOf,
+  interceptWrites,
   runCount,
   store,
-  storeEvents,
   useFakeModels,
   website,
 } = require("./helpers/analytics-import-fakes");
@@ -81,12 +83,56 @@ describe("an analytics import", () => {
   });
 });
 
+describe("an analytics import into a slow event store", () => {
+  useFakeModels();
+
+  test("waits for one append per day, whatever the visits of that day", async () => {
+    const site = website("slow-store");
+    let appends = 0;
+    interceptWrites(() => {
+      appends += 1;
+    });
+    await importAnalytics({
+      tenantId: "default",
+      importId: "many-visits",
+      websiteId: site._id,
+      sessions: Array.from({ length: 40 }, (_, visitor) => ({
+        visitor: `v${visitor}`,
+        events: [0, 1].flatMap((day) =>
+          [0, 1, 2].map((minute) => ({
+            kind: "pageview",
+            at: at(day, 10, minute),
+            url: `${ORIGIN}/`,
+          })),
+        ),
+      })),
+    });
+    assert.equal(eventsOf(site).length, 240);
+    assert.equal(appends, 2);
+  });
+});
+
 describe("an analytics import while the modules stop", () => {
   useFakeModels();
 
   afterEach(() => {
     Events.ModulesStarted.emit();
   });
+
+  function stopOnSessionWrite() {
+    const sessions = models.GetModel(MarketingSessionsModel);
+    const recordActivity = sessions.recordActivity.bind(sessions);
+    return mock.method(
+      sessions,
+      "recordActivity",
+      /** @param {Parameters<typeof recordActivity>} args */ async (
+        ...args
+      ) => {
+        Events.ModulesStopping.emit();
+        return recordActivity(...args);
+      },
+    );
+  }
 
   /**
    * Twelve visitors, more than the replay runs side by side, on three days.
@@ -113,25 +159,16 @@ describe("an analytics import while the modules stop", () => {
     const expected = await importAnalytics(batchFor(whole));
 
     const site = website("stopped");
-    const stopping = mock.method(
-      eventWrites,
-      "append",
-      /** @param {import("../dist/db").NewMarketingEvent[]} docs */ async (
-        docs,
-      ) => {
-        Events.ModulesStopping.emit();
-        return storeEvents(docs);
-      },
-    );
+    const stopping = stopOnSessionWrite();
     await assert.rejects(
       importAnalytics(batchFor(site)),
       /failed part-way; call it again to resume: the modules are stopping/,
     );
     stopping.mock.restore();
-    const written = store().events.filter((e) => e.websiteId === site._id);
-    assert.ok(written.length > 0);
-    assert.ok(written.length < 12);
-    assert.ok(written.every((e) => e.timestamp.getTime() < at(1, 0, 0)));
+    const opened = store().sessions.filter((s) => s.websiteId === site._id);
+    assert.ok(opened.length > 0);
+    assert.ok(opened.length < 12);
+    assert.ok(opened.every((s) => s.startedAt.getTime() < at(1, 0, 0)));
 
     Events.ModulesStarted.emit();
     const resumed = await importAnalytics(batchFor(site));
@@ -152,16 +189,7 @@ describe("an analytics import while the modules stop", () => {
 
   test("stops between the batches of one visitor's day", async () => {
     const site = website("busy");
-    const stopping = mock.method(
-      eventWrites,
-      "append",
-      /** @param {import("../dist/db").NewMarketingEvent[]} docs */ async (
-        docs,
-      ) => {
-        Events.ModulesStopping.emit();
-        return storeEvents(docs);
-      },
-    );
+    const stopping = stopOnSessionWrite();
     await assert.rejects(
       importAnalytics({
         tenantId: "default",
@@ -181,9 +209,8 @@ describe("an analytics import while the modules stop", () => {
       /the modules are stopping/,
     );
     stopping.mock.restore();
-    assert.ok(
-      store().events.filter((e) => e.websiteId === site._id).length < 100,
-    );
+    const [visit] = store().sessions.filter((s) => s.websiteId === site._id);
+    assert.ok(visit.eventsCount < 100);
   });
 });
 

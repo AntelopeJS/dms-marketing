@@ -86,6 +86,11 @@ export interface IngestIdentity {
   imported?: {
     importId: string;
     holdRollup: (delta: MarketingStatsDelta) => void;
+    /** Takes the events over, or answers false: the batch then stores them. */
+    holdEvents: (
+      session: MarketingSession,
+      docs: NewMarketingEvent[],
+    ) => boolean;
   };
 }
 
@@ -204,7 +209,10 @@ export async function ingestPreparedBatch(
     buildEventDoc(context, resolution.session, event),
   );
 
-  const storing = storeEvents(website, resolution.session._id, docs);
+  const held = identity.imported?.holdEvents(resolution.session, docs) ?? false;
+  const storing = held
+    ? Promise.resolve()
+    : storeEvents(website, resolution.session._id, docs);
   trackWrite(storing);
   const stored = identity.imported
     ? await storing
@@ -221,7 +229,7 @@ export async function ingestPreparedBatch(
     stored,
     recordRollup(context, resolution, docs, previous),
   ]);
-  const notify = () => noteCollected(website.tenantId, docs.length);
+  const notify = () => noteCollected(website.tenantId, held ? 0 : docs.length);
   void written.then(notify, notify);
   return {
     accepted: docs.length,

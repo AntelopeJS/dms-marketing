@@ -120,6 +120,45 @@ describe("resuming an analytics import", () => {
     assert.deepEqual(dayRows(site._id), dayRows(whole._id));
   });
 
+  test("a resumed replay counts once in a visit an earlier import opened", async () => {
+    const site = website("joined");
+    /**
+     * @param {string} importId
+     * @param {number[]} minutes
+     */
+    const visit = (importId, minutes) => ({
+      tenantId: "default",
+      importId,
+      websiteId: site._id,
+      sessions: [
+        {
+          visitor: "same",
+          events: minutes.map((minute) => ({
+            kind: "pageview",
+            at: at(0, 10, minute),
+            url: "/",
+          })),
+        },
+      ],
+    });
+    await importAnalytics(visit("first", [0]));
+    const failing = interceptWrites(() => {
+      throw new Error("storage failed");
+    });
+    await assert.rejects(
+      importAnalytics(visit("next", [10, 12])),
+      /failed part-way/,
+    );
+    failing.mock.restore();
+    await importAnalytics(visit("next", [10, 12]));
+    assert.deepEqual(
+      store()
+        .sessions.filter((session) => session.websiteId === site._id)
+        .map((session) => [session.pageviewsCount, session.eventsCount]),
+      [[3, 3]],
+    );
+  });
+
   test("an import stopped before the ledger existed is never replayed", async () => {
     const site = website("unledgered");
     store().imports.set(`${site._id}:history`, {

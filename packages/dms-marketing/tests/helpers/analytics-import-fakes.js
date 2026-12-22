@@ -286,7 +286,10 @@ function fakeModels() {
   }
   const byModel = new Map([
     [MarketingSessionsModel, fakeSessions()],
-    [FunnelTrailsModel, { async record() {}, async forgetEvents() {} }],
+    [
+      FunnelTrailsModel,
+      { async record() {}, async recordMany() {}, async forgetEvents() {} },
+    ],
     [FunnelTrailBackfillsModel, { async fence() {} }],
     [WebsiteStatisticsModel, fakeStatistics()],
     [MarketingImportsModel, fakeImports()],

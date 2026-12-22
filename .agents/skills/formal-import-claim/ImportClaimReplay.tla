@@ -8,11 +8,11 @@ EXTENDS ImportClaim
 
 (* ------------------------------ replaying ------------------------------ *)
 
-(* A resumed replay reads which days the ledger names (replay.ts:287-289, *)
-(* 253-269); a new one starts from the first day. A resume also lists the *)
+(* A resumed replay reads which days the ledger names (replay.ts:319-321, *)
+(* 288-304); a new one starts from the first day. A resume also lists the *)
 (* raw rows of the days the ledger does not name, then, when it found any, *)
 (* moves the backfill generation and takes those rows out of the trails   *)
-(* (replay.ts:219-221, 238-241). The model does this here, before the     *)
+(* (replay.ts:251-253, 270-273). The model does this here, before the     *)
 (* isHeld() check that Discard holds: a call that fails that check took   *)
 (* entries out that the raw rows keep, which no trail rule reads.         *)
 ReadLedger(c) ==
@@ -34,8 +34,8 @@ ReadLedger(c) ==
                  fenceOf, tail, walks, wpc, wgen, wread, wrote>>
 
 (* discardUncommitted deletes the import's raw rows on every day that    *)
-(* ledger read did not name (replay.ts:289-292, 205-253), after an       *)
-(* isHeld() check that throws once it is false (replay.ts:290).           *)
+(* ledger read did not name (replay.ts:321-324, 237-285), after an       *)
+(* isHeld() check that throws once it is false (replay.ts:322).           *)
 Discard(c) ==
   /\ pc[c] = "discard"
   /\ IF holds[c]
@@ -51,7 +51,7 @@ Discard(c) ==
                  fenceOf, trail, gen, listed, walks, wpc, wgen, wread, wrote>>
 
 (* A worker checks isHeld() before each visitor and throws once it is     *)
-(* false (replay.ts:168, 192-197). With no day left, the replay returns.  *)
+(* false (replay.ts:180, 224-229). With no day left, the replay returns.  *)
 Check(c) ==
   /\ pc[c] = "check"
   /\ Go(c, IF day[c] > Days THEN "markDone"
@@ -59,8 +59,10 @@ Check(c) ==
   /\ UNCHANGED <<claim, holds, seen, moved, answer>>
   /\ Frozen
 
-(* replayVisitor writes the day's raw events and sessions through        *)
-(* ingestPreparedBatch and holds the rollup in memory (replay.ts:170-175).*)
+(* replayVisitor writes the day's sessions through ingestPreparedBatch    *)
+(* and holds the rollup in memory (replay.ts:182-187). The raw events of  *)
+(* a session the import did not open that day go with it; the others go   *)
+(* together at the end of the day (replay.ts:201, 205-222).               *)
 WriteRaw(c) ==
   /\ pc[c] = "write"
   /\ raw' = [raw EXCEPT ![day[c]] = @ \cup {c}]
@@ -71,7 +73,7 @@ WriteRaw(c) ==
   /\ UNCHANGED trailVars
 
 (* commitImportedDay adds the day's counters and its ledger entry in one  *)
-(* write to the day row, with no look at the claim (replay.ts:301-306,    *)
+(* write to the day row, with no look at the claim (replay.ts:333-338,    *)
 (* rollup.ts:121-157, 183-193). Then the next day the ledger read did not *)
 (* name.                                                                  *)
 Commit(c) ==
@@ -160,10 +162,10 @@ callVars == <<claim, row, ledger, raw, everDone, pc, holds, seen, moved,
               resuming, counted, day, answer, failed, failures, crashes, lost,
               fence, fenceOf>>
 
-(* ingestPreparedBatch writes the day's events, then adds them to their  *)
-(* session's trail before it returns (collect.ts:179-187, 204-215). A    *)
-(* trail write that never lands, as when the call dies first, leaves the  *)
-(* entry to the backfill.                                                 *)
+(* storeHeld and ingestPreparedBatch add the events they wrote to their   *)
+(* sessions' trails before they return (replay.ts:214-219,                *)
+(* collect.ts:212-224, 241-252). A trail write that never lands, as when  *)
+(* the call dies first, leaves the entry to the backfill.                 *)
 TrailWrite(c) ==
   /\ TrailsTracked
   /\ pc[c] = "commit"
@@ -174,7 +176,7 @@ TrailWrite(c) ==
 
 (* Once its deletes are done, discardUncommitted moves the generation     *)
 (* again, then takes the rows it listed out of the trails once more       *)
-(* (replay.ts:246-251). The model lets these two steps run at any later  *)
+(* (replay.ts:278-283). The model lets these two steps run at any later  *)
 (* point, which covers the code's order, and a call that dies first never *)
 (* runs them.                                                             *)
 TailFence(c) ==
@@ -194,7 +196,7 @@ TailForget(c) ==
 (* A backfill walk of the website reads the generation, then its events, *)
 (* then flushes: it checks the generation, adds what the trails did not  *)
 (* hold, checks the generation again and takes its own additions back    *)
-(* when it moved (trail-backfill.ts:87, 129-163, 165-194).              *)
+(* when it moved (trail-backfill.ts:124, 166-200, 202-231).              *)
 WalkBegin ==
   /\ wpc = "idle" /\ walks < Walks
   /\ walks' = walks + 1 /\ wgen' = gen /\ wpc' = "read"
