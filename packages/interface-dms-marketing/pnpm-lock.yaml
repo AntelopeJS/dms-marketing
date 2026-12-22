@@ -911,10 +911,6 @@ packages:
   randombytes@2.1.0:
     resolution: {integrity: sha512-vYl3iOX+4CKUWuxGi9Ukhie6fsqXqS9FE2Zaic4tNFD2N2QQaXOMFbuKK4QmDHC0JO6B1Zp41J0LpT0oR68amQ==}
 
-  randomstring@1.3.4:
-    resolution: {integrity: sha512-VwHjdyx3kb8hfOX+opF8AHjiOOjCE5HHxchbnW4x3soNj+q4aQd01rw88b8B08euQp2Ksfi5ixC0Bgf7ZyWkFQ==}
-    hasBin: true
-
   randomstring@1.3.5:
     resolution: {integrity: sha512-KMZypxEWS5Oq/hCbhtU7YwGfMgvvFn0thRsIOhn424KHs4nq139pUONS1j08rAu/lfgIr/83tP2HWgqrlrlIDA==}
     hasBin: true
@@ -1164,7 +1160,7 @@ snapshots:
       '@antelopejs/interface-api': 0.4.0(@antelopejs/interface-core@0.5.5)
       '@antelopejs/interface-core': 0.5.5
       '@antelopejs/interface-database': 0.4.6(@antelopejs/interface-core@0.5.5)
-      randomstring: 1.3.4
+      randomstring: 1.3.5
       reflect-metadata: 0.2.2
 
   '@antelopejs/interface-database@0.4.6(@antelopejs/interface-core@0.5.5)':
@@ -1982,10 +1978,6 @@ snapshots:
   randombytes@2.1.0:
     dependencies:
       safe-buffer: 5.2.1
-
-  randomstring@1.3.4:
-    dependencies:
-      randombytes: 2.1.0
 
   randomstring@1.3.5:
     dependencies:
