@@ -13,7 +13,9 @@
  * @typedef {object} Vars
  * @property {string} claim
  * @property {string} row
- * @property {Record<string, number>} ledger
+ * @property {string[]} named
+ * @property {Record<string, number>} namings
+ * @property {Record<string, string>} stats
  * @property {Record<string, string[]>} raw
  * @property {Record<string, string>} pc
  * @property {Record<string, boolean>} holds
@@ -32,15 +34,20 @@ function importRow(v) {
 
 /** @param {Vars} v */
 function history(v) {
-  const days = Object.keys(v.ledger).map((day) => ({
-    commits: v.ledger[day] ?? 0,
+  const days = Object.keys(v.namings).map((day) => ({
+    named: v.named.map(String).includes(day),
+    namings: v.namings[day] ?? 0,
+    stored: v.stats[day] !== "none",
     writers: (v.raw[day] ?? []).length,
   }));
-  if (days.some((day) => day.commits > 1)) return "A day counted twice";
-  if (days.some((day) => day.commits > 0 && day.writers > 1)) return "A counted day stored twice";
-  if (days.some((day) => day.commits > 0 && day.writers === 0)) return "A counted day lost its raw rows";
-  if (days.every((day) => day.commits === 1)) return "Every day counted once";
-  if (days.some((day) => day.commits > 0)) return "Some days counted";
+  const counted = days.filter((day) => day.named);
+  if (days.some((day) => day.namings > 1)) return "A day counted twice";
+  if (counted.some((day) => day.writers > 1)) return "A counted day stored twice";
+  if (counted.some((day) => day.writers === 0)) return "A counted day lost its raw rows";
+  if (counted.some((day) => !day.stored)) return "A counted day lost its statistics";
+  if (counted.length === days.length) return "Every day counted once";
+  if (counted.length > 0) return "Some days counted";
+  if (days.some((day) => day.stored)) return "Statistics stored, no day counted";
   if (days.some((day) => day.writers > 0)) return "Raw rows written, nothing counted";
   return "Nothing written";
 }
@@ -56,11 +63,14 @@ const PHASES = new Map([
   ["current", "Preparing the replay"],
   ["writeRow", "Preparing the replay"],
   ["readBack", "Preparing the replay"],
-  ["ledger", "Preparing the replay"],
-  ["discard", "Deleting uncounted rows"],
+  ["discard", "Taking back uncounted days"],
+  ["recheck", "Taking back uncounted days"],
+  ["clear", "Taking back uncounted days"],
   ["check", "Replaying"],
   ["write", "Replaying"],
-  ["commit", "Replaying"],
+  ["commit", "Counting a day"],
+  ["store", "Counting a day"],
+  ["name", "Counting a day"],
   ["markDone", "Finishing"],
   ["release", "Finishing"],
   ["markFailed", "Failing"],
@@ -79,7 +89,9 @@ function callPhase(v, call) {
   const pc = v.pc[call] ?? "idle";
   if (pc === "end") return `Returned ${v.answer[call]}`;
   const phase = PHASES.get(pc) ?? pc;
-  const lost = ["check", "write", "commit", "discard", "markDone", "release"].includes(pc) && !v.holds[call];
+  const lost =
+    ["discard", "recheck", "clear", "check", "write", "commit", "store", "name", "markDone", "release"].includes(pc) &&
+    !v.holds[call];
   return lost ? `${phase}, claim lost` : phase;
 }
 
@@ -112,11 +124,14 @@ const STEPS = new Map([
   ["ReadBack", "the holder reads back the import row another call wrote"],
   ["ReleaseFound", "the holder releases and answers the row it read back"],
   ["ReleaseErr", "the holder releases and rejects"],
-  ["ReadLedger", "the holder reads the ledger"],
-  ["Discard", "the holder deletes the rows of uncounted days"],
+  ["Discard", "the holder deletes the events and sessions of uncounted days"],
+  ["Recheck", "the holder checks the import row still has its fence"],
+  ["Clear", "the holder deletes the statistics of uncounted days"],
   ["Check", "the holder checks it still holds the claim"],
   ["WriteRaw", "the holder stores a day's events and sessions"],
-  ["Commit", "the holder commits the day's counters and ledger entry"],
+  ["Commit", "the holder checks the import row still has its fence"],
+  ["StoreDay", "the holder stores the day's statistics"],
+  ["NameDay", "the holder names the day in the import row while it has its fence"],
   ["StorageFails", "a write fails in storage"],
   ["MarkDone", "the holder marks the import done while the row has its fence"],
   ["Release", "the holder releases the claim"],
