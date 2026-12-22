@@ -14,6 +14,7 @@ import { registerMarketingHookListeners } from "./hooks";
 import { frontendModule } from "./frontend-module";
 import {
   backfillAllTenants,
+  drainCollectedWrites,
   loadGeoipDatabase,
   loadSettings,
   pruneAllTenants,
@@ -105,12 +106,11 @@ function backfillTrails(): Promise<void> {
 export function destroy(): void {}
 
 /**
- * Stops the collected notices, the settings reload and the prune task.
- * node-cron's `stop()` returns `void | Promise<void>`, and this `stop` is
- * synchronous, so the task is told to stop and not waited on.
+ * Stops the settings reload and the prune task, waits for the writes of the
+ * collect batches already answered, then drops the notices they armed. The
+ * core stops this module before the ones it writes through.
  */
-export function stop(): void {
-  stopCollectedNotices();
+export async function stop(): Promise<void> {
   if (settingsReload) {
     clearInterval(settingsReload);
     settingsReload = null;
@@ -119,4 +119,6 @@ export function stop(): void {
     void pruneTask.stop();
     pruneTask = null;
   }
+  await drainCollectedWrites();
+  stopCollectedNotices();
 }

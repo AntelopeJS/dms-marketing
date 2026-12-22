@@ -295,7 +295,7 @@ const countRetentionCut: RetentionCutCounter = async (field, cutoff) => {
 };
 
 /**
- * A lowered retention deletes data at the next hourly prune. The first save
+ * A lowered retention deletes data at the next prune. The first save
  * that would delete anything is answered 409, under its field, with how much
  * it deletes; the same save sent again within ten minutes goes through.
  * Kept in memory: behind several instances, a second save landing on

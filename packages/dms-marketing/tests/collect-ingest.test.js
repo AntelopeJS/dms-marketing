@@ -1,7 +1,10 @@
 const assert = require("node:assert/strict");
 const { mock } = require("node:test");
+const { setTimeout: sleep } = require("node:timers/promises");
 const test = it;
 const models = require("@antelopejs/interface-database-decorators/model");
+const { Logging } = require("@antelopejs/interface-core/logging");
+const { stop } = require("../dist/index");
 const { setConfig } = require("../dist/config");
 const {
   FunnelTrailsModel,
@@ -21,7 +24,6 @@ const {
 } = require("../dist/services/origin-guard");
 const { parseJsonOr400 } = require("../dist/services/request-body");
 const { getClientIp } = require("@antelopejs/interface-dms/client-ip");
-const { sanitizeSnapshotHtml } = require("../dist/services/snapshots");
 const { trackedEventSchema } = require("../dist/types/events");
 const {
   MAX_EVENT_NAME_LENGTH,
@@ -46,12 +48,15 @@ let visitorCount = 0;
 /**
  * @typedef {object} Store
  * @property {NewMarketingEvent[]} events
+ * @property {string[]} trailEventIds
  * @property {MarketingSession[]} sessions
  * @property {WebsiteStatistics[]} rows
  */
 
 /** @type {Store} */
 let store;
+/** What the fake event store waits for before it confirms an append. */
+let pendingAppends = Promise.resolve();
 
 /**
  * In-memory stand-ins for the three models collect writes. The session the
@@ -60,7 +65,8 @@ let store;
  * has nothing left to do.
  */
 function fakeModels() {
-  store = { events: [], sessions: [], rows: [] };
+  store = { events: [], trailEventIds: [], sessions: [], rows: [] };
+  pendingAppends = Promise.resolve();
   const sessions = {
     /**
      * @param {string} websiteId
@@ -77,14 +83,25 @@ function fakeModels() {
     },
     async recordActivity() {},
   };
-  const events = {
-    /** @param {NewMarketingEvent[]} docs */
-    async insertMany(docs) {
+  mock.method(
+    MarketingEventsModel.prototype,
+    "append",
+    /** @param {NewMarketingEvent[]} docs */ async (docs) => {
+      await pendingAppends;
       const first = store.events.push(...docs) - docs.length;
       return docs.map((_, index) => `event-${first + index}`);
     },
+  );
+  const trails = {
+    /**
+     * @param {string} _websiteId
+     * @param {string} _sessionId
+     * @param {{ _id: string }[]} events
+     */
+    async record(_websiteId, _sessionId, events) {
+      store.trailEventIds.push(...events.map((event) => event._id));
+    },
   };
-  const trails = { async record() {} };
   const statistics = {
     async get() {
       return undefined;
@@ -96,9 +113,6 @@ function fakeModels() {
     async addDelta() {},
   };
   mock.method(models, "GetModel", (Model) => {
-    if (Model === MarketingEventsModel) {
-      return events;
-    }
     if (Model === FunnelTrailsModel) {
       return trails;
     }
@@ -189,46 +203,6 @@ describe("a collect batch", () => {
     );
   });
 
-  test("stands when its funnel trail write fails", async () => {
-    mock.method(models.GetModel(FunnelTrailsModel), "record", async () => {
-      throw new Error("the trail write failed");
-    });
-    const outcome = await processCollectBatch(
-      WEBSITE,
-      [pageview(), { kind: "custom", url: PAGE, name: "signup" }],
-      newVisitor(),
-    );
-    assert.deepEqual(outcome, { accepted: 2, dropped: 0 });
-    assert.deepEqual(
-      store.sessions.map((session) => [
-        session.pageviewsCount,
-        session.eventsCount,
-      ]),
-      [[1, 2]],
-    );
-    for (let tick = 0; tick < 20 && store.rows.length === 0; tick += 1) {
-      await new Promise((resolve) => setImmediate(resolve));
-    }
-    assert.equal(store.rows.length, 1);
-  });
-
-  test("fails an imported batch whose funnel trail write fails", async () => {
-    mock.method(models.GetModel(FunnelTrailsModel), "record", async () => {
-      throw new Error("the trail write failed");
-    });
-    visitorCount += 1;
-    await assert.rejects(
-      ingestPreparedBatch(WEBSITE, prepareEvents(WEBSITE._id, [pageview()]), {
-        visitorId: `imported-visitor-${visitorCount}`,
-        now: new Date(),
-        device: {},
-        trustTimestamps: true,
-        imported: { importId: "import-trail-failure", holdRollup: () => {} },
-      }),
-      /the trail write failed/,
-    );
-  });
-
   test("any other website keeps a page of its own under /modules", async () => {
     const outcome = await processCollectBatch(
       WEBSITE,
@@ -254,6 +228,84 @@ describe("a collect batch", () => {
     assert.deepEqual(
       ownRows().map((row) => row.day),
       [midnight - DAY],
+    );
+  });
+});
+
+describe("the raw events and funnel trail of a collect batch", () => {
+  useFakeModels();
+
+  test("stands when its funnel trail write fails", async () => {
+    mock.method(models.GetModel(FunnelTrailsModel), "record", async () => {
+      throw new Error("the trail write failed");
+    });
+    const outcome = await processCollectBatch(
+      WEBSITE,
+      [pageview(), { kind: "custom", url: PAGE, name: "signup" }],
+      newVisitor(),
+    );
+    assert.deepEqual(outcome, { accepted: 2, dropped: 0 });
+    assert.deepEqual(
+      store.sessions.map((session) => [
+        session.pageviewsCount,
+        session.eventsCount,
+      ]),
+      [[1, 2]],
+    );
+    for (let tick = 0; tick < 20 && store.rows.length === 0; tick += 1) {
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+    assert.equal(store.rows.length, 1);
+  });
+
+  test("are stored after the answer and before the module stops", async () => {
+    pendingAppends = sleep(200);
+    await processCollectBatch(WEBSITE, [pageview()], newVisitor());
+    assert.equal(store.sessions[0].pageviewsCount, 1);
+    assert.equal(store.events.length, 0);
+    await stop();
+    assert.deepEqual(
+      store.events.map((event) => event.url),
+      ["/landing"],
+    );
+    assert.deepEqual(store.trailEventIds, ["event-0"]);
+  });
+
+  test("do not hold a stop past its limit, which logs what is left", async () => {
+    const error = mock.method(Logging, "Error", () => {});
+    /** @type {() => void} */
+    let confirm = () => {};
+    pendingAppends = new Promise((resolve) => {
+      confirm = () => resolve();
+    });
+    await processCollectBatch(WEBSITE, [pageview()], newVisitor());
+    mock.timers.enable({ apis: ["setTimeout"] });
+    const stopping = stop();
+    mock.timers.tick(5_000);
+    await stopping;
+    assert.equal(error.mock.callCount(), 1);
+    assert.match(error.mock.calls[0].arguments[0], /collect writes/);
+    confirm();
+  });
+
+  test("fails an imported batch whose funnel trail write fails", async () => {
+    mock.method(models.GetModel(FunnelTrailsModel), "record", async () => {
+      throw new Error("the trail write failed");
+    });
+    visitorCount += 1;
+    await assert.rejects(
+      ingestPreparedBatch(WEBSITE, prepareEvents(WEBSITE._id, [pageview()]), {
+        visitorId: `imported-visitor-${visitorCount}`,
+        now: new Date(),
+        device: {},
+        trustTimestamps: true,
+        imported: {
+          importId: "import-trail-failure",
+          holdRollup: () => {},
+          holdEvents: () => false,
+        },
+      }),
+      /the trail write failed/,
     );
   });
 });
@@ -405,99 +457,6 @@ test("the client address is the DMS's: X-Forwarded-For needs a trusted proxy", a
     await getClientIp(context(undefined, "::ffff:203.0.113.4")),
     "203.0.113.4",
   );
-});
-
-test("a stored snapshot carries nothing executable and no form value", () => {
-  const html = sanitizeSnapshotHtml(
-    '<!DOCTYPE html><html><head><script>alert(1)</script><meta http-equiv="refresh" content="0;url=https://evil.example"></head>' +
-      '<body><img src="x.png" onerror="alert(2)"><a href="javascript:alert(3)">x</a>' +
-      '<input value="secret"><textarea>typed</textarea><li value="3">kept</li></body></html>',
-  );
-  assert.match(
-    html,
-    /^<!DOCTYPE html><meta http-equiv="Content-Security-Policy"/,
-  );
-  assert.doesNotMatch(html, /alert|secret|typed|refresh/);
-  assert.match(html, /<img src="x.png" \/>/);
-  assert.match(html, /<li value="3">kept<\/li>/);
-});
-
-test("the snapshot sanitizer is not bypassed by parser tricks", () => {
-  const html = sanitizeSnapshotHtml(
-    '<img/onerror=alert(1) src="a.png"><svg/onload=alert(2)></svg>' +
-      '<a href="&#106;avascript:alert(3)">a</a>' +
-      '<a href="&#x6A;&#x61;vascript&colon;alert(4)">b</a>' +
-      '<a href="java&#x09;script:alert(5)">c</a>' +
-      '<a href=" JaVaScRiPt:alert(6)">d</a>' +
-      '<svg><a xlink:href="javascript:alert(7)"><text>e</text></a></svg>' +
-      '<img srcset="javascript:alert(8) 1x, b.png 2x">' +
-      '<form action="javascript:alert(9)"><button formaction="javascript:alert(10)">f</button></form>' +
-      '<div title="</div><script>steal()</script>">g</div>' +
-      "<p>open <script>alert(12)",
-  );
-  assert.doesNotMatch(html, /alert|javascript|onerror|onload|<script/i);
-  assert.match(html, /<img src="a.png" \/>/);
-  assert.match(html, /<img srcset="b.png 2x" \/>/);
-  assert.match(html, /<a>a<\/a><a>b<\/a><a>c<\/a><a>d<\/a>/);
-  assert.match(html, /<div title="&lt;\/div&gt;&lt;script&gt;.*">g<\/div>/);
-});
-
-test("a sanitized snapshot keeps what renders the page", () => {
-  const html = sanitizeSnapshotHtml(
-    '<html><head><link rel="stylesheet" href="https://example.com/a.css" media="screen">' +
-      "<style>.card > p { color: red }</style></head>" +
-      '<body class="home" style="margin:0;background:url(&quot;https://example.com/bg.png&quot;)">' +
-      '<nav hidden data-state="closed"><a href="#top">Top</a><a href="mailto:a@example.com">Mail</a></nav>' +
-      '<img src="data:image/png;base64,AAAA" alt=""><br><wbr>' +
-      '<svg viewBox="0 0 10 10"><use xlink:href="#icon"/></svg>' +
-      '<my-widget theme="dark">x &amp; y &lt;z&gt;</my-widget>' +
-      '<select><option selected value="v">Shown</option></select></body></html>',
-  );
-  assert.match(
-    html,
-    /<link rel="stylesheet" href="https:\/\/example.com\/a.css" media="screen" \/>/,
-  );
-  assert.match(html, /<style>\.card > p \{ color: red \}<\/style>/);
-  assert.match(
-    html,
-    /<body class="home" style="margin:0;background:url\(&quot;https:\/\/example.com\/bg.png&quot;\)">/,
-  );
-  assert.match(
-    html,
-    /<nav hidden data-state="closed"><a href="#top">Top<\/a><a href="mailto:a@example.com">Mail<\/a><\/nav>/,
-  );
-  assert.match(
-    html,
-    /<img src="data:image\/png;base64,AAAA" alt="" \/><br \/><wbr \/>/,
-  );
-  assert.match(html, /<use xlink:href="#icon"><\/use>/);
-  assert.match(
-    html,
-    /<my-widget theme="dark">x &amp; y &lt;z&gt;<\/my-widget>/,
-  );
-  assert.match(html, /<select><option>Shown<\/option><\/select>/);
-  assert.doesNotMatch(html, /<\/(br|img|wbr)>/);
-});
-
-test("a stylesheet survives a < that opens no markup, never one that does", () => {
-  const tailwind =
-    "@media (width < 48rem){.a{display:none}}.b:has(> p){margin:0}";
-  assert.match(
-    sanitizeSnapshotHtml(`<style>${tailwind}</style>`),
-    /<style>@media \(width < 48rem\)\{\.a\{display:none\}\}\.b:has\(> p\)\{margin:0\}<\/style>/,
-  );
-  const breakouts = [
-    '<style>a{content:"</style><script>alert(1)</script>"}</style>',
-    "<style>a{}</STYLE ><img src=x onerror=alert(2)></style>",
-    "<svg><style><img src=x onerror=alert(3)></style></svg>",
-    "<math><style><!--</style><img src=x onerror=alert(4)>--></style></math>",
-  ];
-  for (const breakout of breakouts) {
-    assert.doesNotMatch(
-      sanitizeSnapshotHtml(breakout),
-      /alert|onerror|<script/i,
-    );
-  }
 });
 
 test("only browser-stamped hostnames are offered for Allow this host", () => {

@@ -8,7 +8,7 @@ tags: [analytics, tracking, funnels, ab-testing, heatmaps, dms-module]
 
 # dms-marketing
 
-Traffic dashboards, funnels with optional A/B splits and click heatmaps, all stored in the project's MongoDB.
+Traffic dashboards, funnels with optional A/B splits and click heatmaps, stored in the project's database (raw events: in its event store).
 Pages under `/modules/marketing` (owner-only): overview, acquisition, pages (heatmaps), funnels, funnel,
 funnel-builder, websites, install, settings. User docs: `docs/` of this package, published at
 https://dms.antelopejs.com/docs/modules/marketing (`architecture` holds the full HTTP and event contracts).
@@ -25,7 +25,10 @@ https://dms.antelopejs.com/docs/modules/marketing (`architecture` holds the full
   `realtimeTopic`, tables add `liveHold`, the Overview's KPI cards (no topic) are read by the bar on arrivals.
   No module clock: Pause freezes every block. DMS page topics are not tenant-scoped yet: other tenants'
   arrivals wake the pages and count in the paused "N new".
-- `ajs project modules add @antelopejs/dms-marketing`. Options: `trackerEnabled`, `rawEventsRetention`,
+- `ajs project modules add @antelopejs/dms-marketing @antelopejs/event-store-database`. The raw events need a provider of
+  `@antelopejs/interface-event-store`: without one the backend refuses to start (`Unresolved interface dependencies`).
+  `@antelopejs/clickhouse` with `exportPriority: { "@antelopejs/interface-event-store": 1 }` keeps them in ClickHouse.
+- Options: `trackerEnabled`, `rawEventsRetention`,
   `statisticsRetention`, `snapshotRetention`, `sessionIdleTimeout` (all ms), `heatmapSampleRate` (0-1), `snapshotMaxBytes`,
   `visitorHashSecret` (set it when running several instances), `geoipDatabasePath` (.mmdb, opt-in),
   `dashboardTracking` (see below).
@@ -148,5 +151,6 @@ Tenant users cannot open module pages. To show analytics to them, build a projec
 - Collect `403` = host not declared on the website; `404` = unknown website or its Collect data is off;
   all events `dropped` = collection paused in Settings.
 - The tracker script is cached 1 h: settings reach returning visitors within that window.
+- The event store deletes expired raw events once a day; an event it was just sent can take a few seconds to show.
 - Funnels and A/B results read raw events (default 90 days); dashboards read daily rollups only.
 - Funnel steps are page paths or custom event names, matched in order within one session and window.

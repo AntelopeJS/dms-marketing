@@ -1,14 +1,11 @@
 const { EnsureWebsite } = require("@antelopejs/interface-dms-marketing");
 const { GetModel } = require("@antelopejs/interface-database-decorators");
-const {
-  FunnelTrailBackfillsModel,
-  MarketingEventsModel,
-  WebsitesModel,
-} = require("../../dist/db");
+const { FunnelTrailBackfillsModel, WebsitesModel } = require("../../dist/db");
 const {
   ingestPreparedBatch,
   prepareEvents,
 } = require("../../dist/services/collect");
+const { eventStream } = require("./marketing-events");
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
@@ -365,7 +362,7 @@ async function ingestBatch(website, visitor, batch) {
       trustTimestamps: true,
     },
   );
-  await outcome?.rollup;
+  await outcome?.written;
 }
 
 /**
@@ -421,7 +418,7 @@ async function insertFiller(website) {
       });
     }
   }
-  await GetModel(MarketingEventsModel, website.tenantId).insertMany(rows);
+  await eventStream(website.tenantId).append(rows);
 }
 
 /**
@@ -432,7 +429,7 @@ async function insertFiller(website) {
 async function insertHistory(website, session, shift) {
   const sessionId = `${website._id}-${session.name}-history`;
   for (const batch of session.batches) {
-    await GetModel(MarketingEventsModel, website.tenantId).insertMany(
+    await eventStream(website.tenantId).append(
       batch.events.map((event) => {
         const timestamp = new Date((event.at ?? batch.at) + shift);
         return {

@@ -121,8 +121,8 @@ function servedMs(runs: EventWindow[]): number {
  * rather than the requested period, and the plain funnel figure follows it
  * (the pane shows the arms, not the merged funnel, as soon as a split runs).
  *
- * The hourly prune cuts the trails at the instant it cuts the raw events, so
- * the read counts what the events table holds. Memory holds one session and
+ * The hourly prune applies the raw events' retention to the trails, so the read
+ * counts the events their retention keeps. Memory holds one session and
  * the counters, whatever the period holds.
  */
 export async function funnelResultsIn(

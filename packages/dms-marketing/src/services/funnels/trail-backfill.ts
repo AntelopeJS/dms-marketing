@@ -1,11 +1,14 @@
+import type { ValueProxy } from "@antelopejs/interface-database";
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import {
   FunnelTrailBackfillsModel,
   FunnelTrailsModel,
   MarketingEventsModel,
+  MarketingSessionsModel,
   WebsitesModel,
 } from "@/db";
 import type { TrailedEvent } from "@/db/models/funnel_trails.model";
+import type { FunnelTrail } from "@/db/tables/funnel_trails.table";
 import type { MarketingEvent } from "@/db/tables/marketing_events.table";
 import { isModulesStopping } from "@/services/modules-stopping";
 import { MS_PER_HOUR } from "@/types/constants";
@@ -13,6 +16,8 @@ import { MS_PER_HOUR } from "@/types/constants";
 const TRAIL_BACKFILL_FLUSH_EVENTS = 5000;
 
 const TRAIL_RECONCILE_MS = 2 * MS_PER_HOUR;
+
+const TRAIL_RESTORE_BATCH = 1000;
 
 type WalkedEvent = TrailedEvent & Pick<MarketingEvent, "sessionId">;
 
@@ -64,6 +69,11 @@ export function backfillAllTenants(
 async function backfillPass(onError: (failure: Error) => void): Promise<void> {
   const websites = GetModel(WebsitesModel);
   for (const tenantId of await websites.listTenantIds()) {
+    await restoreTrailWebsites(tenantId).catch((cause: unknown) => {
+      onError(
+        new Error("restoring the website of funnel trails failed", { cause }),
+      );
+    });
     for (const websiteId of await websites.listIdsByTenant(tenantId)) {
       if (isModulesStopping()) {
         return;
@@ -76,6 +86,33 @@ async function backfillPass(onError: (failure: Error) => void): Promise<void> {
         );
       });
     }
+  }
+}
+
+async function restoreTrailWebsites(tenantId: string): Promise<void> {
+  const trails = GetModel(FunnelTrailsModel, tenantId).table;
+  const sessions = GetModel(MarketingSessionsModel, tenantId).table;
+  const namesNone = (doc: ValueProxy<FunnelTrail>) =>
+    doc.key("websiteId").cast<string | null>().eq(null);
+  while (!isModulesStopping()) {
+    const lost = await trails
+      .filter(namesNone)
+      .slice(0, TRAIL_RESTORE_BATCH)
+      .pluck("_id")
+      .run();
+    if (lost.length === 0) {
+      return;
+    }
+    const ids = lost.map((row) => row._id);
+    const found = await sessions.getAll(ids).pluck("_id", "websiteId").run();
+    for (const [websiteId, rows] of Map.groupBy(
+      found,
+      (row) => row.websiteId,
+    )) {
+      const named = rows.map((row) => row._id);
+      await trails.getAll(named).update({ websiteId }).run();
+    }
+    await trails.getAll(ids).filter(namesNone).delete().run();
   }
 }
 
@@ -127,9 +164,11 @@ async function backfillWebsite(
 }
 
 async function walkEvents(walk: Walk, span: WalkSpan): Promise<boolean> {
-  const events = GetModel(MarketingEventsModel, walk.tenantId).walkFunnelEvents(
-    { websiteId: walk.websiteId, below: span.below, floor: span.floor },
-  );
+  const events = new MarketingEventsModel(walk.tenantId).walkFunnelEvents({
+    websiteId: walk.websiteId,
+    below: span.below,
+    floor: span.floor,
+  });
   let pending: WalkedEvent[] = [];
   for await (const event of events) {
     const last = pending.at(-1);

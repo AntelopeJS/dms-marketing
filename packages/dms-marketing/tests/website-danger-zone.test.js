@@ -27,6 +27,11 @@ const {
   purgeWebsiteCollectedData,
 } = require("../dist/services/tenant-website");
 const { websiteDeletionImpact } = require("../dist/services/website-report");
+const {
+  eventStream,
+  ofWebsite,
+  storedEvents,
+} = require("./helpers/marketing-events");
 
 /** Read while the files load, before any test has mocked it. */
 const realGetModel = models.GetModel;
@@ -89,7 +94,6 @@ function fakeStore() {
   );
   /** @type {Map<ModelClass, FakeTable | FakeWebsitesTable>} */
   const byModel = new Map([
-    [MarketingEventsModel, table("events")],
     [FunnelTrailsModel, table("trails")],
     [
       FunnelTrailBackfillsModel,
@@ -113,6 +117,9 @@ function fakeStore() {
   /** @param {ModelClass} model */
   const fakeGetModel = (model) => byModel.get(model);
   mock.method(models, "GetModel", fakeGetModel);
+  mock.method(MarketingEventsModel.prototype, "deleteByWebsite", () =>
+    table("events").deleteByWebsite(),
+  );
   return { rows, websites };
 }
 
@@ -243,7 +250,7 @@ async function seededSite(id) {
   });
   const now = Date.now() - 60_000;
   const day = Math.floor(now / DAY_MS) * DAY_MS;
-  await realGetModel(MarketingEventsModel, TENANT).insertMany([
+  await eventStream(TENANT).append([
     event(id, "pageview", "/", now),
     event(id, "pageview", "/pricing", now),
     event(id, "click", "/", now),
@@ -299,10 +306,11 @@ const clicksOf = async (id) =>
 
 /** @param {string} id */
 async function eventKinds(id) {
-  const rows = await realGetModel(MarketingEventsModel, TENANT)
-    .table.getAll([id], "websiteId")
-    .run();
-  return rows.map((row) => row.kind).sort((a, b) => a.localeCompare(b));
+  const events = await storedEvents(TENANT, {
+    filter: [ofWebsite(id)],
+    fields: ["kind"],
+  });
+  return events.map((stored) => stored.kind).sort((a, b) => a.localeCompare(b));
 }
 
 describe("purging a website's data", () => {

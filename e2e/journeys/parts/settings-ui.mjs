@@ -37,7 +37,7 @@ export const journeys = [
       await tab.fill({ role: "spinbutton", name: "Page snapshots (days)" }, "20");
       await tab.press("Tab");
       await tab.click({ role: "button", name: "Save changes" });
-      await ctx.verify("a cut that deletes the 40-day-old events asks for a second save", [reads(tab, /Save again to confirm\. On the hour, the cleanup deletes the raw events older than this/), same("the retention is unchanged", num(await settings(ctx), "rawEventsRetentionDays"), 90)]);
+      await ctx.verify("a cut that deletes the 40-day-old events asks for a second save", [reads(tab, /Save again to confirm\. Within a day, the cleanup deletes the raw events older than this/), same("the retention is unchanged", num(await settings(ctx), "rawEventsRetentionDays"), 90)]);
       await tab.click({ role: "button", name: "Save changes" });
       const cut = await settings(ctx, (body) => num(body, "rawEventsRetentionDays") === 20);
       await ctx.verify("the second save applies the cut", [same("raw events and snapshots", [num(cut, "rawEventsRetentionDays"), num(cut, "snapshotRetentionDays")], [20, 20])]);

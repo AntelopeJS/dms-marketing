@@ -29,6 +29,7 @@ const {
   trailSizes,
   useRealModels,
 } = require("./helpers/funnel-trail-checks");
+const { eventStream } = require("./helpers/marketing-events");
 const { referenceFunnelResults } = require("./helpers/raw-funnel-reference");
 
 const HOUR = 3_600_000;
@@ -41,7 +42,7 @@ const DAY = 24 * HOUR;
  */
 async function insertRecentPageviews(tenant, websiteId, count) {
   const timestamp = new Date(Date.now() - 60_000);
-  await GetModel(MarketingEventsModel, tenant).insertMany(
+  await eventStream(tenant).append(
     Array.from({ length: count }, (_, index) => ({
       websiteId,
       timestamp,
@@ -66,7 +67,7 @@ describe("the raw events' retention", () => {
     const cutoff = new Date(at(99.5));
     setConfig({ rawEventsRetention: Date.now() - cutoff.getTime() });
     await assertSameAsReference(tenant, site);
-    await GetModel(MarketingEventsModel, tenant).deleteOlderThan(cutoff);
+    await eventStream(tenant).purge({ to: cutoff });
     await GetModel(FunnelTrailsModel, tenant).deleteOlderThan(cutoff);
     await assertSameAsReference(tenant, site);
     const trails = GetModel(FunnelTrailsModel, tenant).sessionsIn({
@@ -182,17 +183,17 @@ describe("a website purge racing a backfill walk", () => {
     const walk = pauseTheNextFlush(tenant);
     /** @type {Promise<void> | undefined} */
     let walking;
+    const deleteByWebsite = MarketingEventsModel.prototype.deleteByWebsite.bind(
+      new MarketingEventsModel(tenant),
+    );
     const deleting = mock.method(
-      GetModel(MarketingEventsModel, tenant),
+      MarketingEventsModel.prototype,
       "deleteByWebsite",
-      /**
-       * @this {InstanceType<typeof MarketingEventsModel>}
-       * @param {string} site
-       */
-      async function (site) {
+      /** @param {string} site */
+      async (site) => {
         walking = backfill();
         await walk.reached;
-        return MarketingEventsModel.prototype.deleteByWebsite.call(this, site);
+        return deleteByWebsite(site);
       },
     );
     const cleaning = mock.method(
@@ -252,7 +253,7 @@ describe("the backfill's reconcile walk", () => {
       .update({ reconcileStartedAt: lastStart })
       .run();
     const timestamp = new Date(Date.now() - 3 * HOUR);
-    await GetModel(MarketingEventsModel, tenant).insertMany([
+    await eventStream(tenant).append([
       {
         websiteId,
         timestamp,
@@ -341,11 +342,7 @@ async function assertTrailsHoldTheEvents(tenant, websiteId, since) {
   assert.equal(incomplete, false);
   assert.deepEqual(
     results,
-    await referenceFunnelResults(
-      GetModel(MarketingEventsModel, tenant),
-      funnel,
-      window,
-    ),
+    await referenceFunnelResults(eventStream(tenant), funnel, window),
   );
 }
 
@@ -373,6 +370,7 @@ describe("an analytics import resumed after a stop", () => {
     );
     /** @type {string[]} */
     const resumed = [];
+    let flushing = false;
     const racing = mock.method(
       GetModel(FunnelTrailsModel, tenant),
       "recordMany",
@@ -382,7 +380,8 @@ describe("an analytics import resumed after a stop", () => {
        * @param {Map<string, import("../dist/db").TrailedEvent[]>} sessions
        */
       async function (site, sessions) {
-        if (resumed.length === 0) {
+        if (!flushing) {
+          flushing = true;
           resumed.push((await importAnalytics(batch)).status);
         }
         return FunnelTrailsModel.prototype.recordMany.call(
@@ -410,26 +409,24 @@ describe("an analytics import resumed after a stop", () => {
     const walk = pauseTheNextFlush(tenant);
     /** @type {Promise<void> | undefined} */
     let walking;
+    const deleteImportedOnDay =
+      MarketingEventsModel.prototype.deleteImportedOnDay.bind(
+        new MarketingEventsModel(tenant),
+      );
     const deleting = mock.method(
-      GetModel(MarketingEventsModel, tenant),
+      MarketingEventsModel.prototype,
       "deleteImportedOnDay",
       /**
-       * @this {InstanceType<typeof MarketingEventsModel>}
        * @param {string} site
        * @param {string} importId
        * @param {number} day
        */
-      async function (site, importId, day) {
+      async (site, importId, day) => {
         if (!walking) {
           walking = backfill();
           await walk.reached;
         }
-        return MarketingEventsModel.prototype.deleteImportedOnDay.call(
-          this,
-          site,
-          importId,
-          day,
-        );
+        return deleteImportedOnDay(site, importId, day);
       },
     );
     const cleaning = mock.method(
@@ -474,24 +471,22 @@ describe("an analytics import whose discard fails mid-delete", () => {
     const walk = pauseTheNextFlush(tenant);
     /** @type {Promise<void> | undefined} */
     let walking;
+    const deleteImportedOnDay =
+      MarketingEventsModel.prototype.deleteImportedOnDay.bind(
+        new MarketingEventsModel(tenant),
+      );
     const deleting = mock.method(
-      GetModel(MarketingEventsModel, tenant),
+      MarketingEventsModel.prototype,
       "deleteImportedOnDay",
       /**
-       * @this {InstanceType<typeof MarketingEventsModel>}
        * @param {string} site
        * @param {string} importId
        * @param {number} day
        */
-      async function (site, importId, day) {
+      async (site, importId, day) => {
         walking = backfill();
         await walk.reached;
-        await MarketingEventsModel.prototype.deleteImportedOnDay.call(
-          this,
-          site,
-          importId,
-          day,
-        );
+        await deleteImportedOnDay(site, importId, day);
         walk.release();
         await walking;
         throw new Error("the delete failed");

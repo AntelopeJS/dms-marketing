@@ -5,7 +5,6 @@
  * @packageDocumentation
  */
 
-import { GetModel } from "@antelopejs/interface-database-decorators";
 import { getConfig } from "@/config";
 import { MarketingEventsModel } from "@/db";
 import type { Website } from "@/db/tables/websites.table";
@@ -25,7 +24,7 @@ const HOURLY_READS: Partial<
 export const HOURS_PER_DAY = MS_PER_DAY / MS_PER_HOUR;
 
 /**
- * `hours` hourly counts from `since`, counted in the database; null when the
+ * `hours` hourly counts from `since`, counted in the event store; null when the
  * metric has no hourly count or the events are past their retention. A
  * session counts in the hour of its first pageview.
  */
@@ -41,10 +40,7 @@ export async function hourlyValues(
   if (!reading || since < Date.now() - getConfig().rawEventsRetention) {
     return null;
   }
-  const buckets = await GetModel(
-    MarketingEventsModel,
-    website.tenantId,
-  ).countHourly({
+  const buckets = await new MarketingEventsModel(website.tenantId).countHourly({
     websiteIds: [website._id],
     since: new Date(since),
     until: new Date(since + hours * MS_PER_HOUR - 1),

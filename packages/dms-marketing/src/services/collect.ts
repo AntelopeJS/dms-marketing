@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from "node:timers/promises";
 import { Logging } from "@antelopejs/interface-core/logging";
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import { getConfig } from "@/config";
@@ -7,7 +8,6 @@ import {
   MarketingSessionsModel,
   WebsiteStatisticsModel,
 } from "@/db";
-import type { TrailedEvent } from "@/db/models/funnel_trails.model";
 import type { NewMarketingEvent } from "@/db/tables/marketing_events.table";
 import type { MarketingSession } from "@/db/tables/marketing_sessions.table";
 import type { Website } from "@/db/tables/websites.table";
@@ -22,6 +22,7 @@ import {
 import {
   MAX_TRUSTED_CLIENT_CLOCK_SKEW_MS,
   MS_PER_MINUTE,
+  MS_PER_SECOND,
 } from "@/types/constants";
 import { campaignKey, resolveChannel } from "./acquisition";
 import { BoundedCache } from "./bounded-cache";
@@ -53,8 +54,11 @@ export interface CollectOutcome {
 
 const EXPOSURE_KIND = "exposure";
 const PAGEVIEW_KIND = "pageview";
+const DRAIN_LIMIT_MS = 5 * MS_PER_SECOND;
 
 export interface PreparedEvent {
+  /** Set by an import, so a batch it sends again is stored once. */
+  _id?: string;
   input: TrackedEventInput;
   url: ParsedTrackedUrl;
 }
@@ -82,14 +86,22 @@ export interface IngestIdentity {
   imported?: {
     importId: string;
     holdRollup: (delta: MarketingStatsDelta) => void;
+    /** Takes the events over, or answers false: the batch then stores them. */
+    holdEvents: (
+      session: MarketingSession,
+      docs: NewMarketingEvent[],
+    ) => boolean;
   };
 }
 
-/** What one ingested batch did; `rollup` settles once the day row is written. */
+/**
+ * What one ingested batch did; `written` settles once its raw events, their
+ * funnel trail and the day row are written.
+ */
 export interface IngestOutcome {
   accepted: number;
   isNewSession: boolean;
-  rollup: Promise<void>;
+  written: Promise<unknown>;
 }
 
 interface BatchContext {
@@ -99,11 +111,35 @@ interface BatchContext {
   ownHostnames: ReadonlySet<string>;
 }
 
+const writesInFlight = new Set<Promise<unknown>>();
+
+function trackWrite(write: Promise<unknown>): void {
+  const settled = Promise.allSettled([write]);
+  writesInFlight.add(settled);
+  void settled.then(() => writesInFlight.delete(settled));
+}
+
+/**
+ * Waits until the events, trails and day rows of the batches already answered
+ * are written. Gives up after {@link DRAIN_LIMIT_MS} and logs an error.
+ */
+export async function drainCollectedWrites(): Promise<void> {
+  await Promise.race([
+    Promise.all(writesInFlight),
+    sleep(DRAIN_LIMIT_MS, undefined, { ref: false }),
+  ]);
+  if (writesInFlight.size > 0) {
+    Logging.Error(
+      `[dms-marketing] collect writes still unconfirmed ${DRAIN_LIMIT_MS} ms into the stop: the last events may be lost.`,
+    );
+  }
+}
+
 /**
  * Ingestion pipeline for one collect batch: derive the anonymous visitor id,
- * resolve/extend the session, persist thin events, then push the daily
- * rollup increment fire-and-forget — a rollup failure must not lose raw
- * events.
+ * resolve/extend the session, then append the thin events and push the daily
+ * rollup increment, both fire-and-forget: an event store may take its time to
+ * confirm an append, and the visitor's request does not wait for it.
  */
 export async function processCollectBatch(
   website: Website,
@@ -136,7 +172,8 @@ export async function processCollectBatch(
   if (!outcome) {
     return refused;
   }
-  void outcome.rollup.catch((err: unknown) => {
+  trackWrite(outcome.written);
+  void outcome.written.catch((err: unknown) => {
     Logging.Error("[dms-marketing] daily rollup write failed:", err);
   });
   return {
@@ -148,8 +185,9 @@ export async function processCollectBatch(
 /**
  * The part of collection after the request: session, raw events, session
  * counters, daily rollup — shared by live beacons and imported history, so
- * both produce the same rows. Undefined when the batch may not open a
- * session and finds none to join.
+ * both produce the same rows. An import waits for its raw events and fails
+ * with them; a live batch logs their failure. Undefined when the batch may
+ * not open a session and finds none to join.
  */
 export async function ingestPreparedBatch(
   website: Website,
@@ -171,45 +209,46 @@ export async function ingestPreparedBatch(
     buildEventDoc(context, resolution.session, event),
   );
 
-  const ids = await GetModel(MarketingEventsModel, website.tenantId).insertMany(
-    docs,
-  );
+  const held = identity.imported?.holdEvents(resolution.session, docs) ?? false;
+  const storing = held
+    ? Promise.resolve()
+    : storeEvents(website, resolution.session._id, docs);
+  trackWrite(storing);
+  const stored = identity.imported
+    ? await storing
+    : storing.catch((err: unknown) => {
+        Logging.Error(
+          "[dms-marketing] raw events or funnel trail write failed:",
+          err,
+        );
+      });
   const previous = snapshotSession(resolution.session);
-  await Promise.all([
-    touchSession(context, resolution, docs),
-    recordTrailLoggingLiveFailures(
-      context,
-      resolution.session._id,
-      docs.map((doc, index) => ({ ...doc, _id: ids[index] })),
-    ),
-  ]);
+  await touchSession(context, resolution, docs);
 
-  const rollup = recordRollup(context, resolution, docs, previous);
-  const notify = () => noteCollected(website.tenantId, docs.length);
-  void rollup.then(notify, notify);
+  const written = Promise.all([
+    stored,
+    recordRollup(context, resolution, docs, previous),
+  ]);
+  const notify = () => noteCollected(website.tenantId, held ? 0 : docs.length);
+  void written.then(notify, notify);
   return {
     accepted: docs.length,
     isNewSession: resolution.isNewSession,
-    rollup,
+    written,
   };
 }
 
-async function recordTrailLoggingLiveFailures(
-  context: BatchContext,
+async function storeEvents(
+  { _id: websiteId, tenantId }: Website,
   sessionId: string,
-  events: TrailedEvent[],
+  docs: NewMarketingEvent[],
 ): Promise<void> {
-  const write = GetModel(FunnelTrailsModel, context.website.tenantId).record(
-    context.website._id,
+  const ids = await new MarketingEventsModel(tenantId).append(docs);
+  await GetModel(FunnelTrailsModel, tenantId).record(
+    websiteId,
     sessionId,
-    events,
+    docs.map((doc, index) => ({ ...doc, _id: ids[index] })),
   );
-  if (context.identity.imported) {
-    return write;
-  }
-  return write.catch((err: unknown) => {
-    Logging.Error("[dms-marketing] funnel trail write failed:", err);
-  });
 }
 
 /** One warning per website per minute: enough to notice a page sending a
@@ -345,6 +384,7 @@ function buildEventDoc(
 ): NewMarketingEvent {
   const timestamp = eventTimestamp(context, event.input);
   return {
+    _id: event._id,
     timestamp,
     day: getUtcMidnight(timestamp),
     websiteId: context.website._id,

@@ -10,7 +10,7 @@ const {
 } = require("../dist/services/collect");
 const { funnelResultsIn } = require("../dist/services/funnels");
 const { MAX_TRAIL_EVENTS, MAX_URL_LENGTH } = require("../dist/types/constants");
-const { useRealModels } = require("./helpers/funnel-trail-checks");
+const { backfill, useRealModels } = require("./helpers/funnel-trail-checks");
 
 const TENANT = "funnel-trail-writes";
 const DAY = 86_400_000;
@@ -298,6 +298,51 @@ describe("a session's funnel trail at its cap, on a tie", () => {
   });
 });
 
+describe("a funnel trail that lost its website", () => {
+  useRealModels();
+
+  /** @param {string[]} sessionIds */
+  const loseWebsite = (sessionIds) =>
+    trails().table.getAll(sessionIds).update({ websiteId: null }).run();
+
+  test("gets it back from the next write to it", async () => {
+    await trails().record("rewritten-site", "rewritten", [pageview(1, "/a")]);
+    await loseWebsite(["rewritten"]);
+    await trails().record("rewritten-site", "rewritten", [pageview(2, "/b")]);
+    const [session] = await read("rewritten-site");
+    assert.deepEqual(labels(session.events), ["/a", "/b"]);
+  });
+
+  test("gets it back from its session on a backfill pass, or goes with it", async () => {
+    await EnsureWebsite({
+      id: "lost-site",
+      tenantId: TENANT,
+      name: "lost-site",
+      domain: "lost.example",
+    });
+    const website = await GetModel(WebsitesModel).get("lost-site");
+    assert.ok(website);
+    const url = "https://lost.example/pricing";
+    const outcome = await ingestPreparedBatch(
+      website,
+      prepareEvents(website._id, [{ kind: "pageview", url, at: T0 }]),
+      {
+        visitorId: "lost-visitor",
+        now: new Date(T0),
+        device: {},
+        trustTimestamps: true,
+      },
+    );
+    await outcome?.written;
+    const [held] = await read("lost-site");
+    await trails().record("deleted-site", "deleted", [pageview(1, "/a")]);
+    await loseWebsite([held.sessionId, "deleted"]);
+    await backfill();
+    assert.deepEqual(await read("lost-site"), [held]);
+    assert.equal(await trails().get("deleted"), undefined);
+  });
+});
+
 describe("a collect batch", () => {
   useRealModels();
   test("lands in its session's funnel trail", async () => {
@@ -333,7 +378,7 @@ describe("a collect batch", () => {
         trustTimestamps: true,
       },
     );
-    await outcome?.rollup;
+    await outcome?.written;
     const sessions = await read("live-site");
     assert.deepEqual(
       sessions.map((session) => labels(session.events)),

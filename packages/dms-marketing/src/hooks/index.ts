@@ -25,7 +25,6 @@ type TenantModel = Parameters<typeof GetModel>[0];
  * it by.
  */
 const TENANT_MODELS = {
-  events: MarketingEventsModel,
   funnelTrails: FunnelTrailsModel,
   funnelTrailBackfills: FunnelTrailBackfillsModel,
   sessions: MarketingSessionsModel,
@@ -39,7 +38,8 @@ const TENANT_MODELS = {
 /**
  * Deletes every per-tenant marketing table of the tenant, then its websites
  * rows. The websites go last: while they exist, a re-run of the hook still
- * finds the tenant (the prune iterates tenants through that table).
+ * finds the tenant (the prune iterates tenants through that table). The DMS
+ * purges the event streams of a deleted workspace, the raw events included.
  */
 async function purgeTenantMarketingData(tenantId: string): Promise<void> {
   for (const modelClass of Object.values<TenantModel>(TENANT_MODELS)) {
@@ -48,12 +48,13 @@ async function purgeTenantMarketingData(tenantId: string): Promise<void> {
   await GetModel(WebsitesModel).deleteByTenant(tenantId);
 }
 
-/** The tenant's websites and every row of its per-tenant marketing tables. */
+/** The tenant's websites, raw events and every row of its per-tenant marketing tables. */
 async function exportTenantMarketingData(
   tenantId: string,
 ): Promise<TenantDataExportContribution> {
-  const [websites, ...tables] = await Promise.all([
+  const [websites, events, ...tables] = await Promise.all([
     GetModel(WebsitesModel).getByTenant(tenantId),
+    new MarketingEventsModel(tenantId).listAll(),
     ...Object.entries<TenantModel>(TENANT_MODELS).map(
       async ([key, modelClass]) => [
         key,
@@ -63,7 +64,7 @@ async function exportTenantMarketingData(
   ]);
   return {
     moduleId: MARKETING_MODULE_ID,
-    data: { websites, ...Object.fromEntries(tables) },
+    data: { websites, events, ...Object.fromEntries(tables) },
   };
 }
 

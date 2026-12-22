@@ -90,7 +90,7 @@ export async function purgeWebsiteCollectedData(
   }
   const backfills = GetModel(FunnelTrailBackfillsModel, tenantId);
   await backfills.purged(websiteId);
-  const events = await GetModel(MarketingEventsModel, tenantId).deleteByWebsite(
+  const events = await new MarketingEventsModel(tenantId).deleteByWebsite(
     websiteId,
   );
   await backfills.fence(websiteId);

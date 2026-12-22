@@ -123,21 +123,27 @@ function fakeSessions() {
 }
 
 /**
+ * Stores an event sent again under its id once, as an event store does.
  * @param {NewMarketingEvent[]} docs
  */
 function storeEvents(docs) {
-  store.events.push(...docs);
-  return docs.map(() => {
-    eventCount += 1;
-    return `event-${eventCount}`;
+  return docs.map((doc) => {
+    const id = doc._id ?? `event-${(eventCount += 1)}`;
+    if (!store.events.some((event) => event._id === id)) {
+      store.events.push({ ...doc, _id: id });
+    }
+    return id;
   });
 }
+
+/** What the fake event store does with a batch, for a test to replace. */
+const eventWrites = { append: storeEvents };
 
 function fakeEvents() {
   return {
     /** @param {NewMarketingEvent[]} docs */
-    async insertMany(docs) {
-      return storeEvents(docs);
+    async append(docs) {
+      return eventWrites.append(docs);
     },
     /**
      * @param {string} websiteId
@@ -275,10 +281,15 @@ function fakeModels() {
     stats: new Map(),
     imports: new Map(),
   };
+  for (const [name, fake] of Object.entries(fakeEvents())) {
+    mock.method(MarketingEventsModel.prototype, name, fake);
+  }
   const byModel = new Map([
     [MarketingSessionsModel, fakeSessions()],
-    [MarketingEventsModel, fakeEvents()],
-    [FunnelTrailsModel, { async record() {}, async forgetEvents() {} }],
+    [
+      FunnelTrailsModel,
+      { async record() {}, async recordMany() {}, async forgetEvents() {} },
+    ],
     [FunnelTrailBackfillsModel, { async fence() {} }],
     [WebsiteStatisticsModel, fakeStatistics()],
     [MarketingImportsModel, fakeImports()],
@@ -445,8 +456,8 @@ function eventsOf(site) {
 /** Replaces the events' write with `write`, or restores the fake's own. */
 function interceptWrites(write) {
   return mock.method(
-    models.GetModel(MarketingEventsModel),
-    "insertMany",
+    eventWrites,
+    "append",
     /** @param {NewMarketingEvent[]} docs */ async (docs) => {
       await write(docs);
       return storeEvents(docs);
@@ -464,6 +475,7 @@ module.exports = {
   batchFor,
   dayRows,
   drain,
+  eventWrites,
   eventsOf,
   fakeTimers,
   interceptWrites,

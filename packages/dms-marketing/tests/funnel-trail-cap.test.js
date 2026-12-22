@@ -3,11 +3,7 @@ const test = it;
 const { mock } = require("node:test");
 const { GetModel } = require("@antelopejs/interface-database-decorators");
 const models = require("@antelopejs/interface-database-decorators/model");
-const {
-  FunnelTrailBackfillsModel,
-  FunnelTrailsModel,
-  MarketingEventsModel,
-} = require("../dist/db");
+const { FunnelTrailBackfillsModel, FunnelTrailsModel } = require("../dist/db");
 const {
   ingestPreparedBatch,
   prepareEvents,
@@ -20,6 +16,7 @@ const {
 } = require("../dist/types/constants");
 const { WINDOWS, at, seedFixture } = require("./helpers/funnel-fixture");
 const { backfill, useRealModels } = require("./helpers/funnel-trail-checks");
+const { eventStream } = require("./helpers/marketing-events");
 const { referenceFunnelResults } = require("./helpers/raw-funnel-reference");
 
 const TENANT = "funnel-trail-cap";
@@ -80,7 +77,7 @@ async function collect(website, visitor, batch) {
       trustTimestamps: true,
     },
   );
-  await outcome?.rollup;
+  await outcome?.written;
 }
 
 /**
@@ -136,7 +133,7 @@ async function collectCrowd(website) {
  */
 async function storeHeavyForTheBackfill(website) {
   const sessionId = `${website._id}-heavy`;
-  await GetModel(MarketingEventsModel, TENANT).insertMany(
+  await eventStream(TENANT).append(
     heavySession().map((event) => ({
       websiteId: website._id,
       timestamp: new Date(event.at),
@@ -218,7 +215,7 @@ describe("a session past its funnel trail's cap", () => {
   for (const site of ["collected", "backfilled"]) {
     test(`leaves the A/B verdict as the raw read gives it, ${site}`, async () => {
       const fixture = site === "collected" ? collected : backfilled;
-      const events = GetModel(MarketingEventsModel, TENANT);
+      const events = eventStream(TENANT);
       for (const name of ["running split", "stopped split"]) {
         const funnel = fixture.funnels.find(
           (candidate) => candidate.name === name,

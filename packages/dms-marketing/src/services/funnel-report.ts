@@ -1,4 +1,3 @@
-import { GetModel } from "@antelopejs/interface-database-decorators";
 import { getConfig } from "@/config";
 import { MarketingEventsModel } from "@/db";
 import type { Funnel, FunnelStep } from "@/db/tables/funnels.table";
@@ -241,14 +240,11 @@ export async function rawCoverageStart(
     return hit.value;
   }
   const now = Date.now();
-  const [first] = await GetModel(MarketingEventsModel, tenantId).queryRange({
-    websiteIds: [websiteId],
-    since: new Date(now - getConfig().rawEventsRetention),
-    until: new Date(now),
-    limit: 1,
-    fields: [],
-  });
-  const start = first ? first.timestamp.getTime() : null;
+  const oldest = await new MarketingEventsModel(tenantId).getOldestTime(
+    websiteId,
+    new Date(now - getConfig().rawEventsRetention),
+  );
+  const start = oldest?.getTime() ?? null;
   coverageCache.set(key, start);
   return start;
 }

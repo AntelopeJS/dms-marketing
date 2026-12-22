@@ -20,7 +20,7 @@ OneWriter ==
 CountedOnce == \A d \in DaySet : ledger[d] <= 1
 
 (* Once no call runs, the raw rows of a counted day come from one replay: *)
-(* a resume never discards a counted day's rows (replay.ts:219-225).      *)
+(* a resume never discards a counted day's rows (replay.ts:251-257).      *)
 StoredOnce ==
   Quiet => \A d \in DaySet : ledger[d] >= 1 => Cardinality(raw[d]) <= 1
 
@@ -33,7 +33,7 @@ NothingLost ==
 DoneStaysDone == everDone => row = "done"
 
 (* A call whose import-row insert or fenced resume failed only answers   *)
-(* (import.ts:306-327, 274-298).                                          *)
+(* (import.ts:337-358, 305-329).                                          *)
 LoserWritesNothing ==
   \A c \in Calls :
     lost[c] => pc[c] \in {"readBack", "releaseSkip", "releaseFound", "releaseErr",

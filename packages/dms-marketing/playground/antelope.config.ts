@@ -48,6 +48,14 @@ export default defineConfig({
       importOverrides: [],
       disabledExports: [],
     },
+    "event-store-database": {
+      source: {
+        type: "local",
+        path: "../node_modules/@antelopejs/event-store-database",
+      },
+      importOverrides: [],
+      disabledExports: [],
+    },
     "auth-jwt": {
       source: {
         type: "package",
