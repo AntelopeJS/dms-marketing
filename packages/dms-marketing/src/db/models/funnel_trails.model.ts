@@ -258,7 +258,7 @@ export class FunnelTrailsModel extends BasicDataModel(
       return;
     }
     const sorted = byTime(stored);
-    while ((await this.union(sessionId, sorted)) === 0) {
+    while ((await this.union(websiteId, sessionId, sorted)) === 0) {
       const row = await this.get(sessionId);
       const settled = row
         ? await this.replaceEvents(row, sorted)
@@ -380,7 +380,12 @@ export class FunnelTrailsModel extends BasicDataModel(
     return new Map(rows.map((row) => [row.sessionId, new Set(row.ids)]));
   }
 
+  /**
+   * The mapper returns a computed document, which replaces every column on
+   * PostgreSQL and merges on MongoDB: it names all of them.
+   */
   private union(
+    websiteId: string,
     sessionId: string,
     sorted: readonly StoredTrailEvent[],
   ): Promise<number> {
@@ -406,6 +411,7 @@ export class FunnelTrailsModel extends BasicDataModel(
             ),
           )
           .map((missing) => ({
+            websiteId,
             events: held.add(missing).slice(0, MAX_TRAIL_EVENTS),
             firstAt: ValueProxy.constant([doc.key("firstAt"), first])
               .cast<number[]>()
