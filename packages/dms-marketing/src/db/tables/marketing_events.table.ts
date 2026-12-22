@@ -34,11 +34,12 @@ async function rawEventsRetention(): Promise<EventRetention> {
  * purges it once a day by `rawEventsRetention`, dashboards read the daily
  * rollup.
  *
- * `storedIn` names the table the events were in before they were a stream, so
- * its rows stay readable. Every column it has is declared here, with its type.
+ * `storedIn` names the schema of a table called like the stream, which can hold
+ * rows older than the stream: every column it has is declared here, with its
+ * type, or reads would leave it out.
  *
- * Only `websiteId` has an index, with the time. Reads start from a website, and
- * the other fields they filter on only sift its events: an index on each would
+ * `websiteId` is the one field with an index. Reads that filter start from a
+ * website, and the other fields only sift its events: an index on each would
  * tax the module's heaviest write path.
  */
 @RegisterEventStream("marketing_events", {

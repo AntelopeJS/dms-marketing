@@ -161,7 +161,7 @@ callVars == <<claim, row, ledger, raw, everDone, pc, holds, seen, moved,
               fence, fenceOf>>
 
 (* ingestPreparedBatch writes the day's events, then adds them to their  *)
-(* session's trail before it returns (collect.ts:179-187, 204-216). A    *)
+(* session's trail before it returns (collect.ts:179-187, 204-215). A    *)
 (* trail write that never lands, as when the call dies first, leaves the  *)
 (* entry to the backfill.                                                 *)
 TrailWrite(c) ==

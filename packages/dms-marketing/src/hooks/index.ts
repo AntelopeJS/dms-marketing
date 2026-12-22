@@ -22,7 +22,7 @@ type TenantModel = Parameters<typeof GetModel>[0];
 
 /**
  * Every per-tenant marketing table, under the key the workspace export names
- * it by. The raw events are not here: they are an event stream.
+ * it by.
  */
 const TENANT_MODELS = {
   funnelTrails: FunnelTrailsModel,

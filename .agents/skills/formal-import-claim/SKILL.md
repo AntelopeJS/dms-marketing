@@ -107,7 +107,7 @@ Replay a counterexample against the built module. Put a scratch test in `package
 | `ReadCurrent`, `WriteRow`, `ReadBack`, `ReleaseSkip`, `ReleaseFound`, `ReleaseErr` | the import row read, the fenced resume or the insert, the read-back, and the first catch (import.ts:435-456, 311-364, model.ts:72-101) |
 | `ReadLedger`, `Discard` | `readLedger`, the `isHeld()` check and `discardUncommitted` with its first generation fence and trail forget (replay.ts:287-293, 205-272) |
 | `Check`, `WriteRaw`, `Commit` | the per-visitor `isHeld()` check and replay (replay.ts:166-182, 192-197), the day commit (lines 297-307, rollup.ts:121-157, 183-193) |
-| `TrailWrite` | the trail write of `ingestPreparedBatch` after its events (collect.ts:179-187, 204-216) |
+| `TrailWrite` | the trail write of `ingestPreparedBatch` after its events (collect.ts:179-187, 204-215) |
 | `TailFence`, `TailForget` | the generation fence and trail forget after the deletes of `discardUncommitted`, run also when a delete throws (replay.ts:242-251) |
 | `WalkBegin`, `WalkRead`, `WalkCheck`, `WalkWrite`, `WalkRecheck`, `WalkForget` | a backfill walk of the website: its generation read, its events read, and a flush with its two generation checks (trail-backfill.ts:87, 129-163, 165-194, funnel_trails.model.ts `recordMany`, `forgetEvents`) |
 | `MarkDone`, `Release`, `MarkFailed`, `ReleaseFailed` | the fenced done write, release, and the second catch (import.ts:458-497), `release()` (claim.ts:60-64) |

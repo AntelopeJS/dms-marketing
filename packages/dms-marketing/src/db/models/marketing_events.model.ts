@@ -19,7 +19,6 @@ import {
 import type { TrailedEvent } from "./funnel_trails.model";
 
 const FUNNEL_EVENT_KINDS: EventKind[] = ["pageview", "custom", "exposure"];
-/** Events per page of a read that goes through every event it matches. */
 const EXPORT_PAGE_SIZE = 5000;
 const NEXT_MILLISECOND = 1;
 
@@ -99,7 +98,6 @@ function within(
   };
 }
 
-/** The events a heatmap reset covers: one match, so count and delete agree. */
 function heatmapEvents(
   websiteId: string,
   url?: string,
@@ -358,7 +356,7 @@ export class MarketingEventsModel {
     });
   }
 
-  /** When the oldest event of a website stored at or after `since` happened. */
+  /** When the first event of a website at or after `since` happened. */
   async getOldestTime(
     websiteId: string,
     since: Date,

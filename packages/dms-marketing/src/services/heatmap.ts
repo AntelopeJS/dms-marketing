@@ -64,7 +64,6 @@ function toGridIndex(normalized: number): number {
   );
 }
 
-/** Normalized coordinate → the one of its grid division. */
 function onGrid(normalized: number): number {
   return toGridIndex(normalized) / HEATMAP_DIVISIONS_PER_AXIS;
 }
@@ -159,9 +158,9 @@ export function mergeClickHeatmaps(
   return heatmapOf(cells, totalClicks, truncated);
 }
 
-/** The cell a click falls in, before anyone clicked there. Page coordinates
- * win over viewport ones; a click with an empty selector, or without an offset
- * in its element, falls to the document grid. */
+/** The cell a click falls in, still at weight 0. Page coordinates win over
+ * viewport ones; a click with an empty selector, or without an offset in its
+ * element, falls to the document grid. */
 function cellOf(click: StoredClickData): MarketingHeatmapPoint {
   const { selector, ox, oy } = click;
   const x = click.dx ?? click.x;
@@ -180,7 +179,7 @@ function cellOf(click: StoredClickData): MarketingHeatmapPoint {
 /**
  * Click heatmap of one path over an explicit, already-authorized website set.
  * The clicks are read oldest first and counted here, so memory holds the cells
- * and never the clicks. An anchored cell keeps the document point of its
+ * and one page of clicks. An anchored cell keeps the document point of its
  * earliest click, and the cells stay in the order of theirs, the order the
  * anchored cap breaks weight ties in.
  */

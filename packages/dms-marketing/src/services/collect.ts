@@ -201,7 +201,6 @@ export async function ingestPreparedBatch(
   };
 }
 
-/** The raw events of one session, then the funnel trail that points at them. */
 async function storeEvents(
   { _id: websiteId, tenantId }: Website,
   sessionId: string,

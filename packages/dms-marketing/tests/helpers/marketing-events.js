@@ -27,10 +27,7 @@ async function storedEvents(tenantId, query) {
   return pages.flat();
 }
 
-/**
- * The events of one website a purge or a read of the test covers.
- * @param {string} websiteId
- */
+/** @param {string} websiteId */
 function ofWebsite(websiteId) {
   return { field: "websiteId", op: "eq", value: websiteId };
 }
