@@ -5,6 +5,8 @@ settings:
   excludeLinksFromLockfile: false
 
 overrides:
+  '@antelopejs/event-store-database': file:vendor/antelopejs-event-store-database-0.1.0.tgz
+  '@antelopejs/interface-event-store': file:vendor/antelopejs-interface-event-store-0.1.0.tgz
   vite: '>=8.3.4 <8.5.0'
 
 importers:
@@ -35,6 +37,9 @@ importers:
       '@antelopejs/interface-dms-marketing':
         specifier: workspace:~
         version: link:../interface-dms-marketing
+      '@antelopejs/interface-event-store':
+        specifier: file:vendor/antelopejs-interface-event-store-0.1.0.tgz
+        version: file:vendor/antelopejs-interface-event-store-0.1.0.tgz(@antelopejs/interface-core@0.5.5)
       defu:
         specifier: ^6.1.4
         version: 6.1.7
@@ -63,6 +68,9 @@ importers:
       '@antelopejs/dms-frontend':
         specifier: ~0.13.0
         version: 0.13.3(@antelopejs/core@1.26.1(mocha@12.0.3))
+      '@antelopejs/event-store-database':
+        specifier: file:vendor/antelopejs-event-store-database-0.1.0.tgz
+        version: file:vendor/antelopejs-event-store-database-0.1.0.tgz
       '@antelopejs/interface-mongodb':
         specifier: ~0.0.8
         version: 0.0.9(socks@2.8.11)
@@ -197,6 +205,11 @@ packages:
       typescript:
         optional: true
 
+  '@antelopejs/event-store-database@file:vendor/antelopejs-event-store-database-0.1.0.tgz':
+    resolution: {integrity: sha512-iNWbptxzLpWCZfeex36LYqXdmIYJjtKGhhg4paIKizP2H8i9+ZMe5+3MriWcUx57SQG5UAWDnfDZ2No3dd+8Kw==, tarball: file:vendor/antelopejs-event-store-database-0.1.0.tgz}
+    version: 0.1.0
+    engines: {node: '>=22'}
+
   '@antelopejs/interface-api-util@0.4.0':
     resolution: {integrity: sha512-zeZKfyVrZ4O1//3Dj2Uz0HipnwfP7PAETgQAGGHHO9sxtr5q2Wqvrs/rw/cn4/ly4RbfO3JxOSEdJuYTebFIQg==}
     peerDependencies:
@@ -260,6 +273,12 @@ packages:
 
   '@antelopejs/interface-email@0.2.3':
     resolution: {integrity: sha512-zt7YR+pE8EOscdHAaVwp2nh6w0uKHJfeyKsufTrjUhladxcg03NCUdRtn7tJOaItvPIpXePfLhLIaCdDVoVw5g==}
+    peerDependencies:
+      '@antelopejs/interface-core': ~0.5.1
+
+  '@antelopejs/interface-event-store@file:vendor/antelopejs-interface-event-store-0.1.0.tgz':
+    resolution: {integrity: sha512-wF8bYDiLlyDXfXyWpoZaJQLwG7oZBzLvALk3bnts5KYReV+ZnFLp4aSwVD4Xb+Xv1zcpa2bi/uilstOgZhrviA==, tarball: file:vendor/antelopejs-interface-event-store-0.1.0.tgz}
+    version: 0.1.0
     peerDependencies:
       '@antelopejs/interface-core': ~0.5.1
 
@@ -3456,6 +3475,12 @@ snapshots:
       - react-native-b4a
       - supports-color
 
+  '@antelopejs/event-store-database@file:vendor/antelopejs-event-store-database-0.1.0.tgz':
+    dependencies:
+      '@antelopejs/interface-core': 0.5.5
+      '@antelopejs/interface-database': 0.4.6(@antelopejs/interface-core@0.5.5)
+      '@antelopejs/interface-event-store': file:vendor/antelopejs-interface-event-store-0.1.0.tgz(@antelopejs/interface-core@0.5.5)
+
   '@antelopejs/interface-api-util@0.4.0(@antelopejs/interface-api@0.4.0(@antelopejs/interface-core@0.5.5))(@antelopejs/interface-core@0.5.5)':
     dependencies:
       '@antelopejs/interface-api': 0.4.0(@antelopejs/interface-core@0.5.5)
@@ -3515,6 +3540,10 @@ snapshots:
       zod: 4.6.7
 
   '@antelopejs/interface-email@0.2.3(@antelopejs/interface-core@0.5.5)':
+    dependencies:
+      '@antelopejs/interface-core': 0.5.5
+
+  '@antelopejs/interface-event-store@file:vendor/antelopejs-interface-event-store-0.1.0.tgz(@antelopejs/interface-core@0.5.5)':
     dependencies:
       '@antelopejs/interface-core': 0.5.5
 

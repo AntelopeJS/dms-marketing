@@ -2,16 +2,13 @@ const assert = require("node:assert/strict");
 const { mock } = require("node:test");
 const test = it;
 const models = require("@antelopejs/interface-database-decorators/model");
-const {
-  MarketingEventsModel,
-  MarketingImportsModel,
-  WebsiteStatisticsModel,
-} = require("../dist/db");
+const { MarketingImportsModel, WebsiteStatisticsModel } = require("../dist/db");
 const { importAnalytics } = require("../dist/services/analytics-import");
 const {
   NOW,
   batchFor,
   drain,
+  eventWrites,
   eventsOf,
   fakeTimers,
   interceptWrites,
@@ -205,8 +202,8 @@ describe("an analytics import resumed by a holder whose renewal saw the takeover
     const takerResumes = Promise.withResolvers();
     let inserts = 0;
     mock.method(
-      models.GetModel(MarketingEventsModel),
-      "insertMany",
+      eventWrites,
+      "append",
       /** @param {import("../dist/db").NewMarketingEvent[]} docs */ async (
         docs,
       ) => {

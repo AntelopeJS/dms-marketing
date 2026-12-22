@@ -127,9 +127,11 @@ async function backfillWebsite(
 }
 
 async function walkEvents(walk: Walk, span: WalkSpan): Promise<boolean> {
-  const events = GetModel(MarketingEventsModel, walk.tenantId).walkFunnelEvents(
-    { websiteId: walk.websiteId, below: span.below, floor: span.floor },
-  );
+  const events = new MarketingEventsModel(walk.tenantId).walkFunnelEvents({
+    websiteId: walk.websiteId,
+    below: span.below,
+    floor: span.floor,
+  });
   let pending: WalkedEvent[] = [];
   for await (const event of events) {
     const last = pending.at(-1);

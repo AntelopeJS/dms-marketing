@@ -12,7 +12,7 @@ import { MS_PER_DAY, TOP_MAPS_RETENTION_DAYS } from "@/types/constants";
 import { forgetCaptureTimes } from "./snapshots";
 
 /** The oldest instant the raw events' retention keeps, as of now. */
-export function rawEventsCutoff(): Date {
+function rawEventsCutoff(): Date {
   return new Date(Date.now() - getConfig().rawEventsRetention);
 }
 
@@ -85,10 +85,7 @@ async function countAcrossTenants(
  */
 export function countRawEventsBefore(cutoff: Date): Promise<number> {
   return countAcrossTenants((id) =>
-    GetModel(MarketingEventsModel, id)
-      .table.between("timestamp", EPOCH_LOWER_BOUND, cutoff)
-      .count()
-      .run(),
+    new MarketingEventsModel(id).countOlderThan(cutoff),
   );
 }
 
@@ -123,8 +120,6 @@ export async function countStatisticsBefore(
 type TenantPrune = (tenantId: string, rawCutoff: Date) => Promise<number>;
 
 const TENANT_PRUNES: TenantPrune[] = [
-  (id, rawCutoff) =>
-    GetModel(MarketingEventsModel, id).deleteOlderThan(rawCutoff),
   (id, rawCutoff) => GetModel(FunnelTrailsModel, id).deleteOlderThan(rawCutoff),
   (id) => pruneSnapshots(GetModel(PageSnapshotsModel, id)),
   (id) => pruneSessions(GetModel(MarketingSessionsModel, id)),
@@ -133,7 +128,8 @@ const TENANT_PRUNES: TenantPrune[] = [
 ];
 
 /**
- * One retention pass over every tenant instance. The tenant set comes from
+ * One retention pass over every tenant instance. The raw events are not part
+ * of it: the event store applies their retention. The tenant set comes from
  * the global websites table — a tenant with no site never collected anything.
  * Failures are per prune AND per tenant: one broken instance must not shield
  * the others from their retention.

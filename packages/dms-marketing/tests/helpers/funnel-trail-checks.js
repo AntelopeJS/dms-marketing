@@ -15,6 +15,7 @@ const {
   funnelTemplates,
 } = require("../../dist/services/funnels");
 const { WINDOWS } = require("./funnel-fixture");
+const { eventStream, ofWebsite } = require("./marketing-events");
 
 const DAY = 86_400_000;
 const {
@@ -49,7 +50,7 @@ function useRealModels() {
  * @param {Fixture} site
  */
 async function assertSameAsReference(tenantId, site) {
-  const events = GetModel(MarketingEventsModel, tenantId);
+  const events = eventStream(tenantId);
   for (const funnel of site.funnels) {
     for (const window of WINDOWS) {
       const { incomplete, ...results } = await funnelResultsIn(
@@ -104,16 +105,13 @@ async function trailSizes(tenantId, websiteId) {
  * @param {string} tenantId
  * @param {string} websiteId
  */
-async function rawFunnelEventCount(tenantId, websiteId) {
-  const rows = await GetModel(MarketingEventsModel, tenantId).queryRange({
-    websiteIds: [websiteId],
-    since: new Date(0),
-    until: new Date(Date.now()),
-    kinds: ["pageview", "custom", "exposure"],
-    limit: Number.MAX_SAFE_INTEGER,
-    fields: [],
+function rawFunnelEventCount(tenantId, websiteId) {
+  return eventStream(tenantId).count({
+    filter: [
+      ofWebsite(websiteId),
+      { field: "kind", op: "in", value: ["pageview", "custom", "exposure"] },
+    ],
   });
-  return rows.length;
 }
 
 /** @param {Record<string, number>} sizes */
@@ -196,18 +194,15 @@ async function importStoppedOnSecondDay(tenant, websiteId) {
     })),
   };
   let stopped = false;
+  const append = MarketingEventsModel.prototype.append.bind(
+    new MarketingEventsModel(tenant),
+  );
   const stopping = mock.method(
-    GetModel(MarketingEventsModel, tenant),
-    "insertMany",
-    /**
-     * @this {InstanceType<typeof MarketingEventsModel>}
-     * @param {import("../../dist/db").NewMarketingEvent[]} docs
-     */
-    async function (docs) {
-      const ids = await MarketingEventsModel.prototype.insertMany.call(
-        this,
-        docs,
-      );
+    MarketingEventsModel.prototype,
+    "append",
+    /** @param {import("../../dist/db").NewMarketingEvent[]} docs */
+    async (docs) => {
+      const ids = await append(docs);
       if (
         !stopped &&
         docs.some((doc) => doc.timestamp.getTime() >= minute(1, 601))

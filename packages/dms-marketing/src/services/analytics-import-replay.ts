@@ -214,7 +214,7 @@ async function discardUncommitted(
   importId: string,
   committed: ReadonlySet<number>,
 ): Promise<void> {
-  const events = GetModel(MarketingEventsModel, website.tenantId);
+  const events = new MarketingEventsModel(website.tenantId);
   const sessions = GetModel(MarketingSessionsModel, website.tenantId);
   const discarded = (await events.listImported(website._id, importId)).filter(
     (event) => !committed.has(event.day),

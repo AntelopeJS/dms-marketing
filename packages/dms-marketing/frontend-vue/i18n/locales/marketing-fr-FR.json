@@ -455,7 +455,7 @@
         "no_website": "Cet espace ne suit encore aucun site.",
         "payload_too_large": "Le corps de la requête est trop volumineux.",
         "retention_cut": {
-          "raw_events": "Enregistrez à nouveau pour confirmer. À l'heure pile, le nettoyage supprime les événements bruts plus anciens ({deleted}).",
+          "raw_events": "Enregistrez à nouveau pour confirmer. Sous un jour, le nettoyage supprime les événements bruts plus anciens ({deleted}).",
           "rollups": "Enregistrez à nouveau pour confirmer. À l'heure pile, le nettoyage supprime les statistiques quotidiennes plus anciennes ({deleted}, jours × sites).",
           "sessions": "Enregistrez à nouveau pour confirmer. À l'heure pile, le nettoyage supprime les sessions plus anciennes et leurs statistiques quotidiennes ({deleted}).",
           "snapshots": "Enregistrez à nouveau pour confirmer. À l'heure pile, le nettoyage supprime les instantanés de page plus anciens ({deleted})."
@@ -1073,7 +1073,7 @@
         "heatmap_sample_description": "De 0 à 100. À 0, aucune heatmap n'enregistre plus rien, sauf sur les sites dont la balise fixe son propre taux.",
         "raw_retention": "Événements bruts (jours)",
         "raw_retention_description": "Funnels, heatmaps et résultats A/B lisent cette fenêtre. Les tableaux de bord utilisent les agrégats quotidiens. De 1 à 366.",
-        "retention_saved": "Conservation enregistrée. Le prochain nettoyage horaire l'applique, à l'heure pile.",
+        "retention_saved": "Conservation enregistrée. Le nettoyage l'applique à l'heure pile, et sous un jour aux événements bruts.",
         "sampling_saved": "Échantillonnage enregistré. Les visiteurs le reçoivent sous une heure.",
         "sections": {
           "collection": "Collecte",
@@ -1081,7 +1081,7 @@
           "glance": "En un coup d'œil",
           "glance_description": "Les trois durées de conservation sur une échelle de 760 jours, le plafond des statistiques.",
           "retention": "Conservation",
-          "retention_description": "Un nettoyage tourne toutes les heures, à l'heure pile, et supprime ce qui est plus ancien. Baisser une valeur qui supprime des données demande d'enregistrer deux fois. Videz un champ pour revenir à la valeur par défaut.",
+          "retention_description": "Un nettoyage tourne toutes les heures, à l'heure pile, et supprime ce qui est plus ancien. Les événements bruts partent sous un jour. Baisser une valeur qui supprime des données demande d'enregistrer deux fois. Videz un champ pour revenir à la valeur par défaut.",
           "sampling": "Échantillonnage",
           "sampling_description": "Part des pages vues qui enregistrent clics, défilements et, sur les sites qui les activent, instantanés de page. Baissez-la sur les sites très fréquentés. Le traceur est mis en cache : les visiteurs reçoivent un changement sous une heure."
         },

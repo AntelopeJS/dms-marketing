@@ -3,9 +3,9 @@
  * default tenant (a busy shop, a quieter docs site, one still waiting for its
  * first pageview), 120 days of daily rollups, 30 days of raw events behind
  * funnels, an A/B test and a heatmap, and a snapshot to draw it on. Written
- * once, when DMS provisions the default tenant, straight into the tables,
- * because collect stamps events with the server clock and could never
- * backfill history.
+ * once, when DMS provisions the default tenant, straight into the tables and
+ * the event store, because collect stamps events with the server clock and
+ * could never backfill history.
  *
  * Set DMS_MARKETING_DEMO=0 to start the playground without it.
  *
@@ -21,6 +21,10 @@ import {
   TENANT_SCHEMA_NAME,
 } from "@antelopejs/interface-dms/constants";
 import { Hook, RegisterHook } from "@antelopejs/interface-dms/hooks";
+import {
+  internal as eventStore,
+  type StoredEvent,
+} from "@antelopejs/interface-event-store";
 import { seedRollups } from "./demo-rollups";
 import { DAY_MS, random, type Row, table, utcMidnight } from "./demo-shared";
 import { SNAPSHOT_HTML } from "./demo-snapshot";
@@ -77,8 +81,8 @@ function eventRow(
   at: number,
   kind: string,
   url: string,
-  extra: Partial<Row> = {},
-): Row {
+  extra: Omit<StoredEvent, "_id"> = {},
+): StoredEvent {
   return {
     _id: randomUUID(),
     websiteId: SHOP_ID,
@@ -96,9 +100,9 @@ function journeyEvents(
   journey: Journey,
   start: number,
   rnd: () => number,
-): Row[] {
+): StoredEvent[] {
   const visit = anonymousVisit();
-  const rows: Row[] = [];
+  const rows: StoredEvent[] = [];
   let at = start;
   let url = journey.steps[0][1];
   if (journey.variation) {
@@ -131,8 +135,8 @@ const HOT_ELEMENTS: Array<[selector: string, weight: number]> = [
   [".quote button", 64],
 ];
 
-function clickEvents(now: number, rnd: () => number): Row[] {
-  const rows: Row[] = [];
+function clickEvents(now: number, rnd: () => number): StoredEvent[] {
+  const rows: StoredEvent[] = [];
   for (const [selector, weight] of HOT_ELEMENTS) {
     for (let index = 0; index < weight; index++) {
       const at = now - Math.round(rnd() * RAW_DAYS * DAY_MS);
@@ -167,20 +171,16 @@ function clickEvents(now: number, rnd: () => number): Row[] {
 async function seedRawEvents(): Promise<void> {
   const rnd = random(7);
   const now = Date.now();
-  const rows: Row[] = [];
+  const rows: StoredEvent[] = [];
   for (let index = 0; index < 9000; index++) {
     const start = now - Math.round(rnd() * RAW_DAYS * DAY_MS) - 5 * 60_000;
     rows.push(...journeyEvents(shopJourney(rnd), start, rnd));
   }
   rows.push(...clickEvents(now, rnd));
-  const events = table(
-    TENANT_SCHEMA_NAME,
-    "marketing_events",
-    DEFAULT_TENANT_ID,
-  );
+  const events = { stream: "marketing_events", tenantId: DEFAULT_TENANT_ID };
   const BATCH = 2000;
   for (let index = 0; index < rows.length; index += BATCH) {
-    await events.insert(rows.slice(index, index + BATCH)).run();
+    await eventStore.append(events, rows.slice(index, index + BATCH));
   }
 }
 

@@ -2,8 +2,6 @@ const assert = require("node:assert/strict");
 const { mock } = require("node:test");
 const test = it;
 const { Events } = require("@antelopejs/interface-core/modules");
-const models = require("@antelopejs/interface-database-decorators/model");
-const { MarketingEventsModel } = require("../dist/db");
 const { importAnalytics } = require("../dist/services/analytics-import");
 const { processCollectBatch } = require("../dist/services/collect");
 const MINUTE = 60_000;
@@ -15,6 +13,7 @@ const {
   at,
   dayRows,
   drain,
+  eventWrites,
   runCount,
   store,
   storeEvents,
@@ -115,8 +114,8 @@ describe("an analytics import while the modules stop", () => {
 
     const site = website("stopped");
     const stopping = mock.method(
-      models.GetModel(MarketingEventsModel),
-      "insertMany",
+      eventWrites,
+      "append",
       /** @param {import("../dist/db").NewMarketingEvent[]} docs */ async (
         docs,
       ) => {
@@ -154,8 +153,8 @@ describe("an analytics import while the modules stop", () => {
   test("stops between the batches of one visitor's day", async () => {
     const site = website("busy");
     const stopping = mock.method(
-      models.GetModel(MarketingEventsModel),
-      "insertMany",
+      eventWrites,
+      "append",
       /** @param {import("../dist/db").NewMarketingEvent[]} docs */ async (
         docs,
       ) => {

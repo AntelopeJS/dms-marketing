@@ -4,6 +4,9 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+overrides:
+  '@antelopejs/interface-event-store': file:../vendor/antelopejs-interface-event-store-0.1.0.tgz
+
 importers:
 
   .:
@@ -32,6 +35,9 @@ importers:
       '@antelopejs/interface-dms':
         specifier: ~0.21.0
         version: 0.21.5(244ec57070ff2ca60566f1e9ce88d879)
+      '@antelopejs/interface-event-store':
+        specifier: file:../vendor/antelopejs-interface-event-store-0.1.0.tgz
+        version: file:../vendor/antelopejs-interface-event-store-0.1.0.tgz(@antelopejs/interface-core@0.5.5)
     devDependencies:
       '@antelopejs/core':
         specifier: ~1.26.0
@@ -172,6 +178,12 @@ packages:
     resolution: {integrity: sha512-x+O6vZq1j72WWqsRltjGzYmwVA2zFIgOt/aP6Cz4el4jabRlEWm19g1/KXrYLEXv+4/WlXntPwUgkNdH+qzaLQ==}
     peerDependencies:
       '@antelopejs/interface-core': '>=0.5.1 <0.6.0'
+
+  '@antelopejs/interface-event-store@file:../vendor/antelopejs-interface-event-store-0.1.0.tgz':
+    resolution: {integrity: sha512-wF8bYDiLlyDXfXyWpoZaJQLwG7oZBzLvALk3bnts5KYReV+ZnFLp4aSwVD4Xb+Xv1zcpa2bi/uilstOgZhrviA==, tarball: file:../vendor/antelopejs-interface-event-store-0.1.0.tgz}
+    version: 0.1.0
+    peerDependencies:
+      '@antelopejs/interface-core': ~0.5.1
 
   '@antelopejs/interface-file-storage@0.1.11':
     resolution: {integrity: sha512-ejVGj46YaxGiLvH1x+dauIHx3abD90cD+V/u+RiZE4bPLsiYEEldOblsl4Fu7D8bvpJFyF7HyedwQAX31tceFQ==}
@@ -1496,6 +1508,10 @@ snapshots:
       zod: 4.6.7
 
   '@antelopejs/interface-email@0.2.2(@antelopejs/interface-core@0.5.5)':
+    dependencies:
+      '@antelopejs/interface-core': 0.5.5
+
+  '@antelopejs/interface-event-store@file:../vendor/antelopejs-interface-event-store-0.1.0.tgz(@antelopejs/interface-core@0.5.5)':
     dependencies:
       '@antelopejs/interface-core': 0.5.5
 

@@ -4,12 +4,11 @@ const test = it;
 const { Schema } = require("@antelopejs/interface-database/schema");
 const databaseQuery = require("@antelopejs/interface-database/query");
 const models = require("@antelopejs/interface-database-decorators/model");
+const { ApplyEventRetention } = require("@antelopejs/interface-event-store");
 const { internal } = require("@antelopejs/interface-mongodb");
 const { MongoClient } = require("mongodb");
 const { GetAtomicCollection } = require("@antelopejs/mongodb/dist/connection");
-const {
-  MarketingEventsModel,
-} = require("../dist/db/models/marketing_events.model");
+const { FunnelTrailsModel, MarketingSettingsModel } = require("../dist/db");
 const {
   MarketingSessionsModel,
 } = require("../dist/db/models/marketing_sessions.model");
@@ -26,9 +25,10 @@ const {
   pruneStatistics,
   pruneStatisticsTops,
   pruneAllTenants,
-  rawEventsCutoff,
 } = require("../dist/services/prune");
+const { applySettingsForm } = require("../dist/services/settings");
 const { TOP_MAPS_RETENTION_DAYS } = require("../dist/types/constants");
+const { eventStream, storedEvents } = require("./helpers/marketing-events");
 
 const SCHEMA = "retention_test";
 const TENANT = "tenant-a";
@@ -40,7 +40,7 @@ const CUTOFF = new Date(NOW - 5 * DAY);
 /**
  * @typedef {import("mongodb").Document} Document
  * @typedef {Parameters<typeof databaseQuery.RunQuery>[0]} QueryStages
- * @typedef {typeof MarketingEventsModel | typeof MarketingSessionsModel | typeof PageSnapshotsModel} RetainedModel
+ * @typedef {typeof MarketingSessionsModel | typeof PageSnapshotsModel} RetainedModel
  * @typedef {abstract new (...args: never[]) => unknown} ModelClass
  */
 
@@ -55,7 +55,7 @@ const commands = [];
 
 /**
  * @template Instance
- * @param {new (instance: ConstructorParameters<typeof MarketingEventsModel>[0]) => Instance} Model
+ * @param {new (instance: ConstructorParameters<typeof MarketingSessionsModel>[0]) => Instance} Model
  * @returns {Instance}
  */
 function modelFor(Model) {
@@ -125,7 +125,6 @@ after(async () => {
 
 /** @type {[RetainedModel, string, string][]} */
 const DELETIONS = [
-  [MarketingEventsModel, "marketing_events", "timestamp"],
   [MarketingSessionsModel, "marketing_sessions", "lastSeenAt"],
   [PageSnapshotsModel, "marketing_page_snapshots", "capturedAt"],
 ];
@@ -158,7 +157,7 @@ for (const [Model, table, field] of DELETIONS) {
   });
 }
 
-for (const [Model, table, field] of DELETIONS.slice(1)) {
+for (const [Model, table, field] of DELETIONS) {
   test(`${table}: a refresh after candidate selection survives atomic deletion`, async () => {
     const collection = collectionFor(table);
     await collection.insertOne({
@@ -338,7 +337,6 @@ test("retention services keep their separate windows and snapshot minimum", asyn
       return 0;
     },
   };
-  cutoffs.push(+rawEventsCutoff());
   await pruneSnapshots(model);
   await pruneSessions(model);
   await pruneStatistics(model);
@@ -346,7 +344,6 @@ test("retention services keep their separate windows and snapshot minimum", asyn
   setConfig({ rawEventsRetention: 5 * DAY, snapshotRetention: 2 * DAY });
   await pruneSnapshots(model);
   assert.deepEqual(cutoffs, [
-    NOW - 5 * DAY,
     NOW - 5 * DAY,
     NOW - 180 * DAY,
     NOW - 180 * DAY,
@@ -356,7 +353,53 @@ test("retention services keep their separate windows and snapshot minimum", asyn
   setConfig();
 });
 
-test("one pass cuts the raw events and their funnel trails at one instant", async () => {
+test("the raw events stay as long as the saved setting says, read at each purge", async () => {
+  const settings = models.GetModel(MarketingSettingsModel);
+  const tenant = "retention-stream";
+  /** @param {number} days */
+  const aged = (days) => {
+    const timestamp = new Date(Date.now() - days * DAY);
+    return {
+      websiteId: "retention-stream-site",
+      timestamp,
+      day: Math.floor(+timestamp / DAY) * DAY,
+      kind: "pageview",
+      sessionId: "retention-stream-session",
+      visitorId: "retention-stream-visitor",
+      url: `/${days}-days-old`,
+    };
+  };
+  /** @param {import("../dist/types/settings").SettingsFormValues} values */
+  const keptUnder = async (values) => {
+    await applySettingsForm(settings, values);
+    await ApplyEventRetention();
+    const events = await storedEvents(tenant, { fields: ["url"] });
+    return events.map((event) => event.url);
+  };
+  await eventStream(tenant).append([91, 89, 6, 4, 2].map(aged));
+  try {
+    assert.deepEqual(await keptUnder({ rawEventsRetentionDays: null }), [
+      "/89-days-old",
+      "/6-days-old",
+      "/4-days-old",
+      "/2-days-old",
+    ]);
+    assert.deepEqual(
+      await keptUnder({ rawEventsRetentionDays: 5, snapshotRetentionDays: 1 }),
+      ["/4-days-old", "/2-days-old"],
+    );
+    assert.deepEqual(await keptUnder({ rawEventsRetentionDays: 3 }), [
+      "/2-days-old",
+    ]);
+  } finally {
+    await applySettingsForm(settings, {
+      rawEventsRetentionDays: null,
+      snapshotRetentionDays: null,
+    });
+  }
+});
+
+test("one pass cuts the funnel trails of every tenant at one instant", async () => {
   let clock = NOW;
   mock.method(Date, "now", () => (clock += 1));
   /** @type {Map<string, number>} */
@@ -382,18 +425,15 @@ test("one pass cuts the raw events and their funnel trails at one instant", asyn
   };
   mock.method(models, "GetModel", fakeGetModel);
   await pruneAllTenants((error) => assert.fail(error));
-  const events = cutoffs.get(`${TENANT} MarketingEventsModel`);
-  assert.ok(events !== undefined);
-  for (const tenantId of [TENANT, OTHER_TENANT]) {
-    assert.equal(cutoffs.get(`${tenantId} MarketingEventsModel`), events);
-    assert.equal(cutoffs.get(`${tenantId} FunnelTrailsModel`), events);
-  }
+  const trails = cutoffs.get(`${TENANT} FunnelTrailsModel`);
+  assert.ok(trails !== undefined);
+  assert.equal(cutoffs.get(`${OTHER_TENANT} FunnelTrailsModel`), trails);
 });
 
 test("a failed cleanup does not skip other retention effects or tenants", async () => {
   /** @type {[string, string][]} */
   const calls = [];
-  const failure = new Error("event retention failed");
+  const failure = new Error("trail retention failed");
   /**
    * @param {ModelClass} Model
    * @param {string} [tenantId]
@@ -404,7 +444,7 @@ test("a failed cleanup does not skip other retention effects or tenants", async 
     }
     const prune = async () => {
       calls.push([tenantId, Model.name]);
-      if (tenantId === TENANT && Model === MarketingEventsModel) {
+      if (tenantId === TENANT && Model === FunnelTrailsModel) {
         throw failure;
       }
       return 0;
@@ -424,7 +464,6 @@ test("a failed cleanup does not skip other retention effects or tenants", async 
     calls,
     [TENANT, OTHER_TENANT].flatMap((tenantId) =>
       [
-        "MarketingEventsModel",
         "FunnelTrailsModel",
         "PageSnapshotsModel",
         "MarketingSessionsModel",

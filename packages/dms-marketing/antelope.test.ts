@@ -83,6 +83,12 @@ export default defineConfig({
     mongodb: {
       source: { type: "local", path: "node_modules/@antelopejs/mongodb" },
     },
+    "event-store-database": {
+      source: {
+        type: "local",
+        path: "node_modules/@antelopejs/event-store-database",
+      },
+    },
     api: {
       source: {
         type: "package",

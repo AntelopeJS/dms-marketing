@@ -333,7 +333,7 @@ describe("a collect batch", () => {
         trustTimestamps: true,
       },
     );
-    await outcome?.rollup;
+    await outcome?.written;
     const sessions = await read("live-site");
     assert.deepEqual(
       sessions.map((session) => labels(session.events)),

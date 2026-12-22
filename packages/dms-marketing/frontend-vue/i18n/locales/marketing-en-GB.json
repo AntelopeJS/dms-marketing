@@ -455,7 +455,7 @@
         "no_website": "This workspace tracks no website yet.",
         "payload_too_large": "The request body is too large.",
         "retention_cut": {
-          "raw_events": "Save again to confirm. On the hour, the cleanup deletes the raw events older than this ({deleted}).",
+          "raw_events": "Save again to confirm. Within a day, the cleanup deletes the raw events older than this ({deleted}).",
           "rollups": "Save again to confirm. On the hour, the cleanup deletes the daily statistics older than this ({deleted}, days × websites).",
           "sessions": "Save again to confirm. On the hour, the cleanup deletes the sessions older than this, and their daily statistics ({deleted}).",
           "snapshots": "Save again to confirm. On the hour, the cleanup deletes the page snapshots older than this ({deleted})."
@@ -1073,7 +1073,7 @@
         "heatmap_sample_description": "0 to 100. At 0, no heatmap records anything, except on sites whose snippet sets its own rate.",
         "raw_retention": "Raw events (days)",
         "raw_retention_description": "Funnels, heatmaps and A/B results read this window. Dashboards use daily rollups. 1 to 366.",
-        "retention_saved": "Retention saved. The next hourly cleanup applies it, on the hour.",
+        "retention_saved": "Retention saved. The cleanup applies it on the hour, and within a day to raw events.",
         "sampling_saved": "Sampling saved. Visitors get it within an hour.",
         "sections": {
           "collection": "Collection",
@@ -1081,7 +1081,7 @@
           "glance": "At a glance",
           "glance_description": "The three retention periods on one 760-day scale, the statistics ceiling.",
           "retention": "Retention",
-          "retention_description": "A cleanup runs every hour, on the hour, and deletes what is older. Lowering a value that deletes data asks you to save twice. Empty a field to use the default.",
+          "retention_description": "A cleanup runs every hour, on the hour, and deletes what is older. Raw events go within a day. Lowering a value that deletes data asks you to save twice. Empty a field to use the default.",
           "sampling": "Sampling",
           "sampling_description": "Share of page loads that record clicks, scrolls and, on sites that enable them, page snapshots. Lower it on busy sites. The tracker script is cached: visitors get a change within an hour."
         },

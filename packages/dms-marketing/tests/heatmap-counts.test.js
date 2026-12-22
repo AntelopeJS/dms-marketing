@@ -12,9 +12,6 @@ const {
 const models = require("@antelopejs/interface-database-decorators/model");
 const { MongoClient } = require("mongodb");
 const {
-  MarketingEventsModel,
-} = require("../dist/db/models/marketing_events.model");
-const {
   PageSnapshotsModel,
 } = require("../dist/db/models/page_snapshots.model");
 const {
@@ -23,10 +20,6 @@ const {
   countHeatmapData,
   resetHeatmap,
 } = require("../dist/services/heatmap");
-const {
-  MarketingEvent,
-  marketingEventsTableName,
-} = require("../dist/db/tables/marketing_events.table");
 const {
   PageSnapshot,
   pageSnapshotsTableName,
@@ -37,9 +30,12 @@ const {
   HEATMAP_DIVISIONS_PER_AXIS,
   MAX_ANCHORED_HEATMAP_CELLS,
 } = require("../dist/types/constants");
+const { EVENTS_COLLECTION } = require("./helpers/marketing-events");
+
+/** @typedef {import("../dist/db").MarketingEvent} MarketingEvent */
 
 const SCHEMA = "heatmap_counts_test";
-const TENANT = "tenant-a";
+const TENANT = "heatmap-counts-tenant";
 const SITE = "site-a";
 const OTHER_SITE = "site-b";
 /** @type {MongoClient | undefined} */
@@ -51,7 +47,7 @@ let instance;
 
 /**
  * A table as the module declares it: a grouped read needs its schema.
- * @param {typeof MarketingEvent | typeof PageSnapshot} Table
+ * @param {typeof PageSnapshot} Table
  */
 function declared(Table) {
   const indexes = Object.fromEntries(
@@ -62,10 +58,9 @@ function declared(Table) {
   return { fields: {}, indexes };
 }
 
-/** @param {string} table */
-function collection(table) {
-  return db.collection(`${SCHEMA}__${table}`);
-}
+const events = () => db.collection(EVENTS_COLLECTION);
+const snapshots = () => db.collection(`${SCHEMA}__${pageSnapshotsTableName}`);
+const deleteEvents = () => events().deleteMany({ _instance: TENANT });
 
 /**
  * @param {string} id
@@ -100,7 +95,6 @@ before(async () => {
   await client.connect();
   db = client.db("marketing_retention");
   const schema = new Schema(SCHEMA, {
-    [marketingEventsTableName]: declared(MarketingEvent),
     [pageSnapshotsTableName]: declared(PageSnapshot),
   });
   await DrainSchemaInitializations();
@@ -109,27 +103,22 @@ before(async () => {
 
 /** Scoped to the tests that read through it: a root hook would mock GetModel for every file. */
 async function useHeatmapModels() {
-  await collection("marketing_events").deleteMany({});
-  await collection("marketing_page_snapshots").deleteMany({});
-  const events = new MarketingEventsModel(instance);
-  const snapshots = new PageSnapshotsModel(instance);
-  mock.method(
-    models,
-    "GetModel",
-    /** @param {Parameters<typeof models.GetModel>[0]} Model */ (Model) =>
-      Model === MarketingEventsModel ? events : snapshots,
-  );
+  await deleteEvents();
+  await snapshots().deleteMany({});
+  const model = new PageSnapshotsModel(instance);
+  mock.method(models, "GetModel", () => model);
 }
 
 afterEach(() => mock.restoreAll());
 
 after(async () => {
+  await deleteEvents();
   await client?.close();
 });
 
 test("a page reset deletes exactly what its dialog counted", async () => {
   await useHeatmapModels();
-  await collection("marketing_events").insertMany([
+  await events().insertMany([
     event("c1", "click", "/a"),
     event("c2", "click", "/a"),
     event("s1", "scroll", "/a"),
@@ -138,7 +127,7 @@ test("a page reset deletes exactly what its dialog counted", async () => {
     event("c4", "click", "/a", { websiteId: OTHER_SITE }),
     event("old", "scroll", "/a", { timestamp: new Date(0) }),
   ]);
-  await collection("marketing_page_snapshots").insertMany([
+  await snapshots().insertMany([
     snapshot("n1", "/a"),
     snapshot("n2", "/b"),
     snapshot("n3", "/a", OTHER_SITE),
@@ -148,9 +137,9 @@ test("a page reset deletes exactly what its dialog counted", async () => {
   assert.deepEqual(counted, { events: 4, snapshots: 1 });
   assert.deepEqual(await resetHeatmap(TENANT, SITE, "/a"), counted);
   assert.deepEqual(
-    (
-      await collection("marketing_events").find().sort({ _id: 1 }).toArray()
-    ).map((row) => row._id),
+    (await events().find({ _instance: TENANT }).sort({ _id: 1 }).toArray()).map(
+      (row) => row._id,
+    ),
     ["c3", "c4", "p1"],
   );
 
@@ -171,7 +160,7 @@ test("page activity counts clicks and sampled views per path, and reads the decl
   for (let index = 0; index < 8; index++) {
     rows.push(event(`p${index}`, "pageview", index % 2 ? "/a" : "/b"));
   }
-  await collection("marketing_events").insertMany(rows);
+  await events().insertMany(rows);
   const window = trailingWindow(7);
 
   const quiet = await computePageActivity(TENANT, SITE, window);
@@ -185,14 +174,14 @@ test("page activity counts clicks and sampled views per path, and reads the decl
     const sample = index < 38 ? 1 : 0.5;
     more.push(event(`p${index}`, "pageview", "/b", { data: { sample } }));
   }
-  await collection("marketing_events").insertMany(more);
+  await events().insertMany(more);
   const busy = await computePageActivity(TENANT, SITE, trailingWindow(7));
   assert.equal(busy.sampleRate, (30 + 10 * 0.5) / 40);
 });
 
 test("the click heatmap skips stored rows that are not click-shaped", async () => {
   await useHeatmapModels();
-  await collection("marketing_events").insertMany([
+  await events().insertMany([
     event("valid", "click", "/a", { data: { x: 0.5, y: 0.5 } }),
     event("legacy", "click", "/a", {
       data: { x: 0.2, y: 0.3, ox: 0.1, oy: 0.1, selector: 42, nth: "two" },
@@ -213,8 +202,8 @@ test("the click heatmap skips stored rows that are not click-shaped", async () =
 });
 
 /**
- * The heatmap as it was bucketed in JS before the query counted it: each row
- * parsed by the click schema, then folded in timestamp order.
+ * The heatmap bucketed in JS from the stored rows: each one parsed by the
+ * click schema, then folded in timestamp order.
  * @param {Array<{ data: unknown }>} rows
  */
 function bucketedInJs(rows) {
@@ -281,7 +270,7 @@ function bucketedInJs(rows) {
   };
 }
 
-test("the click heatmap counted in the query equals the one bucketed in JS, cell order and cap ties included", async () => {
+test("the click heatmap equals the one bucketed in JS, cell order and cap ties included", async () => {
   await useHeatmapModels();
   const start = Date.now() - 3 * 24 * 60 * 60 * 1000;
   /** @type {unknown[]} */
@@ -338,7 +327,7 @@ test("the click heatmap counted in the query equals the one bucketed in JS, cell
     .map((row, index) => ({ row, order: (index * 7919) % rows.length }))
     .sort((a, b) => a.order - b.order)
     .map(({ row }) => row);
-  await collection("marketing_events").insertMany([
+  await events().insertMany([
     ...shuffled,
     event("other-path", "click", "/b", { data: { x: 0.5, y: 0.5 } }),
     event("other-kind", "scroll", "/a", { data: { x: 0.5, y: 0.5 } }),
@@ -355,8 +344,13 @@ test("the click heatmap counted in the query equals the one bucketed in JS, cell
     trailingWindow(7),
   );
   const expected = bucketedInJs(
-    await collection("marketing_events")
-      .find({ kind: "click", url: "/a", timestamp: { $gt: new Date(0) } })
+    await events()
+      .find({
+        _instance: TENANT,
+        kind: "click",
+        url: "/a",
+        timestamp: { $gt: new Date(0) },
+      })
       .sort({ timestamp: 1 })
       .toArray(),
   );
@@ -372,7 +366,7 @@ test("the click heatmap counts every click of the window, past the 50,000 rows a
   await useHeatmapModels();
   const clicks = 50_001;
   const start = Date.now() - 24 * 60 * 60 * 1000;
-  await collection("marketing_events").insertMany(
+  await events().insertMany(
     Array.from({ length: clicks }, (_, index) =>
       event(`c${index}`, "click", "/a", {
         timestamp: new Date(start + index),
@@ -394,5 +388,4 @@ test("the click heatmap counts every click of the window, past the 50,000 rows a
     heatmap.points.map((point) => point.weight).sort((a, b) => a - b),
     [25_000, 25_001],
   );
-  await collection("marketing_events").drop();
 });

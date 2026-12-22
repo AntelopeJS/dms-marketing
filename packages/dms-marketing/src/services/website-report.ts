@@ -115,9 +115,7 @@ export async function websiteDeletionImpact(
     GetModel(WebsiteStatisticsModel, website.tenantId).getCounters(website._id),
     GetModel(FunnelsModel, website.tenantId).listByWebsite(website._id),
     GetModel(PageSnapshotsModel, website.tenantId).countByWebsite(website._id),
-    GetModel(MarketingEventsModel, website.tenantId).countHeatmapEvents(
-      website._id,
-    ),
+    new MarketingEventsModel(website.tenantId).countHeatmapEvents(website._id),
   ]);
   return {
     sessions: days.reduce((sum, day) => sum + (day.sessions ?? 0), 0),
@@ -172,7 +170,7 @@ export async function connectionStatus(
     periodStart(RECENT_VISIT_DAYS).getTime(),
   );
   const [pageview, latest, importedThrough] = await Promise.all([
-    GetModel(MarketingEventsModel, website.tenantId).getLatestPageview(
+    new MarketingEventsModel(website.tenantId).getLatestPageview(
       website._id,
       new Date(from),
     ),

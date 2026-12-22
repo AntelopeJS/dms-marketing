@@ -47,11 +47,11 @@ export interface TrailWindowQuery {
   withExposures: boolean;
 }
 
-/** What a trail keeps of an event, from a row of `marketing_events`. */
+/** What a trail keeps of a raw event. */
 export type TrailedEvent = Pick<
   MarketingEvent,
-  "_id" | "kind" | "timestamp" | "url" | "name" | "data"
->;
+  "_id" | "kind" | "timestamp" | "url" | "name"
+> & { data?: unknown };
 
 /** An event of a trail, named by its id and its session. */
 export type TrailEventRef = Pick<MarketingEvent, "_id" | "sessionId">;
@@ -59,7 +59,7 @@ export type TrailEventRef = Pick<MarketingEvent, "_id" | "sessionId">;
 const FUNNEL_KINDS: StoredTrailEvent["k"][] = ["p", "c"];
 const SPLIT_KINDS: StoredTrailEvent["k"][] = [...FUNNEL_KINDS, "x"];
 
-function variationOf(data: MarketingEvent["data"]): string | null {
+function variationOf({ data }: TrailedEvent): string | null {
   return isObject(data) && "variation" in data && isString(data.variation)
     ? data.variation
     : null;
@@ -79,7 +79,7 @@ function toStored(event: TrailedEvent): StoredTrailEvent | undefined {
         t,
         k: "x",
         v: event.name ?? null,
-        a: variationOf(event.data),
+        a: variationOf(event),
       };
     default:
       return undefined;
@@ -343,10 +343,10 @@ export class FunnelTrailsModel extends BasicDataModel(
   }
 
   /**
-   * The raw events' retention, applied to the trails at the instant it cut
-   * the events at: a trail whose newest event is older than `cutoff` goes,
-   * and a trail that straddles it loses its older events in one update, its
-   * `firstAt` moved up to the cutoff, a lower bound of the events left.
+   * The raw events' retention, applied to the trails: a trail whose newest
+   * event is older than `cutoff` goes, and a trail that straddles it loses its
+   * older events in one update, its `firstAt` moved up to the cutoff, a lower
+   * bound of the events left.
    * Resolves to the number of trails deleted.
    */
   async deleteOlderThan(cutoff: Date): Promise<number> {

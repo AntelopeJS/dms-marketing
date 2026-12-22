@@ -83,7 +83,7 @@ export const MIN_DECISION_DAYS = 7;
 export const MIN_DECISION_CONVERSIONS = 50;
 /** Funnel summaries of the list, shared by its tab counters and banner. */
 export const FUNNEL_SUMMARY_CACHE_TTL_MS = 30_000;
-/** Where a website's raw events start: moves at most once an hour (prune). */
+/** Where a website's raw events start: the retention cutoff moves it slowly. */
 export const RAW_COVERAGE_CACHE_TTL_MS = 10 * 60_000;
 
 export const MAX_ENTRIES_PER_TOP_MAP = 50;

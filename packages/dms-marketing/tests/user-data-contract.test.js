@@ -4,14 +4,17 @@ const {
   GetModel,
   Table,
 } = require("@antelopejs/interface-database-decorators");
+const { GetRegisteredHooks, Hook } = require("@antelopejs/interface-dms/hooks");
 const {
   assertUserDataContract,
 } = require("@antelopejs/interface-dms/user-data-contract");
 const { MarketingPreferencesModel } = require("../dist/db");
 const tables = require("../dist/db/tables");
+const { eventStream, storedEvents } = require("./helpers/marketing-events");
 
 /** The contract scans every row the earlier test files left, in every tenant. */
 const CONTRACT_TIMEOUT_MS = 120_000;
+const DAY_MS = 86_400_000;
 
 /**
  * What each marketing table keeps about DMS users. A member's website pick
@@ -23,7 +26,6 @@ const NONE = [
   tables.Funnel,
   tables.FunnelTrail,
   tables.FunnelTrailBackfill,
-  tables.MarketingEvent,
   tables.MarketingImport,
   tables.MarketingSession,
   tables.MarketingSettings,
@@ -61,5 +63,31 @@ describe("the user data contract", () => {
   test("keeps nothing about users in the other tables", async function () {
     this.timeout(CONTRACT_TIMEOUT_MS);
     await assertUserDataContract({ userData: "none", tables: NONE });
+  });
+
+  test("exports every raw event of the workspace, which no table holds", async () => {
+    const tenantId = "user-data-contract-events";
+    const timestamp = new Date();
+    await eventStream(tenantId).append(
+      ["/a", "/b"].map((url) => ({
+        websiteId: "user-data-contract-website",
+        timestamp,
+        day: Math.floor(+timestamp / DAY_MS) * DAY_MS,
+        kind: "pageview",
+        sessionId: "user-data-contract-session",
+        visitorId: "user-data-contract-visitor",
+        url,
+      })),
+    );
+    const [marketing] = GetRegisteredHooks(Hook.TENANT_DATA_EXPORT).filter(
+      ({ handler }) => handler.name === "exportTenantMarketingData",
+    );
+    const { data } = await marketing.handler(tenantId);
+    const stored = await storedEvents(tenantId);
+    assert.deepEqual(data.events, stored);
+    assert.deepEqual(
+      stored.map((event) => event.url),
+      ["/a", "/b"],
+    );
   });
 });

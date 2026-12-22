@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { IsDuplicateKeyError } from "@antelopejs/interface-database";
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import type {
@@ -40,6 +40,12 @@ const MAX_IMPORT_EVENTS_PER_SESSION = 1000;
 const MAX_VISITOR_KEY_LENGTH = 200;
 const MAX_USER_AGENT_LENGTH = 1000;
 const EXPOSURE_KIND = "exposure";
+/** Characters of a base64url SHA-256 that hold more than 128 bits. */
+const EVENT_KEY_LENGTH = 22;
+/** Digits of the greatest rank: every event of a call, on one instant. */
+const EVENT_RANK_DIGITS = String(
+  MAX_IMPORT_SESSIONS * MAX_IMPORT_EVENTS_PER_SESSION,
+).length;
 
 const sessionSchema = z.object({
   visitor: z.string().min(1).max(MAX_VISITOR_KEY_LENGTH),
@@ -124,6 +130,29 @@ async function startedExperimentKeys(
 }
 
 /**
+ * Gives each event of a visitor, in time order, the `_id` every call of the
+ * import gives it, so the event store keeps an event sent again once. The
+ * instant is part of the id, which therefore never comes back with another
+ * date, and the rank keeps the order of the events that share one.
+ */
+function identifyEvents(
+  source: { websiteId: string; importId: string; visitor: string },
+  events: VisitorEvent[],
+): void {
+  let rank = 0;
+  events.forEach(({ event, at }, index) => {
+    rank = at === events[index - 1]?.at ? rank + 1 : 0;
+    const key = createHash("sha256")
+      .update(
+        JSON.stringify([source.websiteId, source.importId, source.visitor, at]),
+      )
+      .digest("base64url")
+      .slice(0, EVENT_KEY_LENGTH);
+    event._id = `${key}-${String(rank).padStart(EVENT_RANK_DIGITS, "0")}`;
+  });
+}
+
+/**
  * Every event that can be replayed, grouped by visitor and in time order;
  * the rest is counted as dropped: invalid as the collect endpoint judges it,
  * in the future, past the statistics retention, from a bot user agent, or
@@ -131,6 +160,7 @@ async function startedExperimentKeys(
  */
 function acceptedEventsByVisitor(
   websiteId: string,
+  importId: string,
   sessions: ImportSession[],
   experimentKeys: ReadonlySet<string>,
 ) {
@@ -173,8 +203,9 @@ function acceptedEventsByVisitor(
     }
     visitors.set(session.visitor, own);
   }
-  for (const events of visitors.values()) {
+  for (const [visitor, events] of visitors) {
     events.sort((a, b) => a.at - b.at);
+    identifyEvents({ websiteId, importId, visitor }, events);
   }
   return { visitors, dropped };
 }
@@ -365,6 +396,7 @@ export async function importAnalytics(
   }
   const { visitors, dropped } = acceptedEventsByVisitor(
     websiteId,
+    importId,
     sessions,
     await startedExperimentKeys(tenantId, websiteId),
   );
