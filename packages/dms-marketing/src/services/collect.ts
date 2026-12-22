@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from "node:timers/promises";
 import { Logging } from "@antelopejs/interface-core/logging";
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import { getConfig } from "@/config";
@@ -21,6 +22,7 @@ import {
 import {
   MAX_TRUSTED_CLIENT_CLOCK_SKEW_MS,
   MS_PER_MINUTE,
+  MS_PER_SECOND,
 } from "@/types/constants";
 import { campaignKey, resolveChannel } from "./acquisition";
 import { BoundedCache } from "./bounded-cache";
@@ -52,6 +54,7 @@ export interface CollectOutcome {
 
 const EXPOSURE_KIND = "exposure";
 const PAGEVIEW_KIND = "pageview";
+const DRAIN_LIMIT_MS = 5 * MS_PER_SECOND;
 
 export interface PreparedEvent {
   /** Set by an import, so a batch it sends again is stored once. */
@@ -103,6 +106,30 @@ interface BatchContext {
   ownHostnames: ReadonlySet<string>;
 }
 
+const writesInFlight = new Set<Promise<unknown>>();
+
+function trackWrite(write: Promise<unknown>): void {
+  const settled = Promise.allSettled([write]);
+  writesInFlight.add(settled);
+  void settled.then(() => writesInFlight.delete(settled));
+}
+
+/**
+ * Waits until the events, trails and day rows of the batches already answered
+ * are written. Gives up after {@link DRAIN_LIMIT_MS} and logs an error.
+ */
+export async function drainCollectedWrites(): Promise<void> {
+  await Promise.race([
+    Promise.all(writesInFlight),
+    sleep(DRAIN_LIMIT_MS, undefined, { ref: false }),
+  ]);
+  if (writesInFlight.size > 0) {
+    Logging.Error(
+      `[dms-marketing] collect writes still unconfirmed ${DRAIN_LIMIT_MS} ms into the stop: the last events may be lost.`,
+    );
+  }
+}
+
 /**
  * Ingestion pipeline for one collect batch: derive the anonymous visitor id,
  * resolve/extend the session, then append the thin events and push the daily
@@ -140,6 +167,7 @@ export async function processCollectBatch(
   if (!outcome) {
     return refused;
   }
+  trackWrite(outcome.written);
   void outcome.written.catch((err: unknown) => {
     Logging.Error("[dms-marketing] daily rollup write failed:", err);
   });
@@ -177,6 +205,7 @@ export async function ingestPreparedBatch(
   );
 
   const storing = storeEvents(website, resolution.session._id, docs);
+  trackWrite(storing);
   const stored = identity.imported
     ? await storing
     : storing.catch((err: unknown) => {
