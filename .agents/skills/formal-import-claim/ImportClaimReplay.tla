@@ -95,7 +95,7 @@ StorageFails(c) ==
                  resuming, counted, day, answer, crashes, lost, fence, fenceOf>>
   /\ UNCHANGED trailVars
 
-(* The import row is set done under the call's fence (import.ts:435-441).*)
+(* The import row is set done under the call's fence (import.ts:467-473).*)
 MarkDone(c) ==
   /\ pc[c] = "markDone"
   /\ IF Fenced(c)
@@ -108,7 +108,7 @@ MarkDone(c) ==
 
 (* release(), its error ignored, then "imported": another call's          *)
 (* ownerFinished may have deleted the claim of this done import           *)
-(* (import.ts:442-443, claim.ts:142-143).                                 *)
+(* (import.ts:474-475, claim.ts:142-143).                                 *)
 Release(c) ==
   /\ pc[c] = "release"
   /\ ReleaseApplies(c)
@@ -118,8 +118,8 @@ Release(c) ==
 
 (* The catch of a call whose renewal saw another token leaves the row to  *)
 (* the taker: release() has no token to delete, and the call answers      *)
-(* "in_progress" (import.ts:445-448). Otherwise it sets the import row    *)
-(* failed under its fence (import.ts:449-459).                            *)
+(* "in_progress" (import.ts:477-480). Otherwise it sets the import row    *)
+(* failed under its fence (import.ts:481-491).                            *)
 MarkFailed(c) ==
   /\ pc[c] = "markFailed"
   /\ IF ~holds[c]
@@ -132,7 +132,7 @@ MarkFailed(c) ==
                  counted, day, failed, failures, crashes, lost>>
   /\ UNCHANGED trailVars
 
-(* then releases, errors ignored, and rejects (import.ts:460-464).        *)
+(* then releases, errors ignored, and rejects (import.ts:492-496).        *)
 ReleaseFailed(c) ==
   /\ pc[c] = "releaseFailed"
   /\ ReleaseApplies(c)
@@ -161,7 +161,7 @@ callVars == <<claim, row, ledger, raw, everDone, pc, holds, seen, moved,
               fence, fenceOf>>
 
 (* ingestPreparedBatch writes the day's events, then adds them to their  *)
-(* session's trail before it returns (collect.ts:174-185, 197-211). A    *)
+(* session's trail before it returns (collect.ts:179-187, 204-216). A    *)
 (* trail write that never lands, as when the call dies first, leaves the  *)
 (* entry to the backfill.                                                 *)
 TrailWrite(c) ==
@@ -194,7 +194,7 @@ TailForget(c) ==
 (* A backfill walk of the website reads the generation, then its events, *)
 (* then flushes: it checks the generation, adds what the trails did not  *)
 (* hold, checks the generation again and takes its own additions back    *)
-(* when it moved (trail-backfill.ts:87, 129-161, 163-192).              *)
+(* when it moved (trail-backfill.ts:87, 129-163, 165-194).              *)
 WalkBegin ==
   /\ wpc = "idle" /\ walks < Walks
   /\ walks' = walks + 1 /\ wgen' = gen /\ wpc' = "read"

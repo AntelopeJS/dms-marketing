@@ -55,7 +55,7 @@ VARIABLES
   holds,     \* holdClaim's `token` is set (claim.ts:38, 59)
   seen,      \* the holder of the claim the call read as `owner` (claim.ts:135)
   moved,     \* the claim's token changed since the call read `owner`
-  resuming,  \* `current !== undefined` (import.ts:405)
+  resuming,  \* `current !== undefined` (import.ts:437)
   counted,   \* the days the ledger named when the call read it (replay.ts:287)
   day,       \* the day the call replays next
   answer,    \* what the call returned, or "error" when it rejected
@@ -184,8 +184,8 @@ NewFence(c) ==
 (* ------------------------------ acquiring ------------------------------ *)
 
 (* `applied = get(rowId)`: a done import answers "skipped" before it      *)
-(* touches the claim (import.ts:362-365, 202-221). A running or failed    *)
-(* one is resumable, since every row here is ledgered (import.ts:197-200).*)
+(* touches the claim (import.ts:393-396, 233-252). A running or failed    *)
+(* one is resumable, since every row here is ledgered (import.ts:228-231).*)
 Begin(c) ==
   /\ pc[c] = "idle"
   /\ IF row = "done"
@@ -209,7 +209,7 @@ InsertClaim(c) ==
 (* `owner = get(claimRow._id)`; no row means the holder whose row the     *)
 (* insert hit has released it since, so the call inserts again            *)
 (* (claim.ts:135-140). The third such loss answers `unseen`, refused by   *)
-(* importAnalytics (import.ts:396-397); each loss needs another call's    *)
+(* importAnalytics (import.ts:428-429); each loss needs another call's    *)
 (* claim to come and go, so a call with two others never gets there.      *)
 ReadOwner(c) ==
   /\ pc[c] = "readOwner"
@@ -243,7 +243,7 @@ ReleaseOwner(c) ==
 
 (* One poll of watchClaim: the row is gone, so insert again; its token    *)
 (* changed, so the owner is alive and the call answers "in_progress"      *)
-(* (claim.ts:79-81, 148, import.ts:393-395).                              *)
+(* (claim.ts:79-81, 148, import.ts:425-427).                              *)
 Poll(c) ==
   /\ pc[c] = "watch"
   /\ \/ /\ claim = None
@@ -291,7 +291,7 @@ Renew(c) ==
   /\ Frozen
 
 (* `current = get(rowId)`: done, release and answer "skipped"; otherwise  *)
-(* resume from its fence when the row exists (import.ts:404-409).         *)
+(* resume from its fence when the row exists (import.ts:436-441).         *)
 ReadCurrent(c) ==
   /\ pc[c] = "current"
   /\ IF row = "done"
@@ -304,7 +304,7 @@ ReadCurrent(c) ==
   /\ UNCHANGED trailVars
 
 (* The release's error is ignored: another call's ownerFinished may have *)
-(* deleted the claim of this done import (import.ts:407).                 *)
+(* deleted the claim of this done import (import.ts:439).                 *)
 ReleaseSkip(c) ==
   /\ pc[c] = "releaseSkip"
   /\ ReleaseApplies(c)
@@ -313,7 +313,7 @@ ReleaseSkip(c) ==
   /\ Frozen
 
 (* A resume sets the row running while it carries the fence read; a new *)
-(* one inserts it, failing on an existing row (import.ts:417, 312-333).   *)
+(* one inserts it, failing on an existing row (import.ts:449, 343-364).   *)
 WriteRow(c) ==
   /\ pc[c] = "writeRow"
   /\ LET wins == IF resuming[c] THEN Fenced(c) ELSE row = "none"
@@ -327,7 +327,7 @@ WriteRow(c) ==
 
 (* A call whose row insert or fenced write lost reads the row back: none *)
 (* throws; a found row answers "skipped" when done, else "in_progress"    *)
-(* since it is ledgered (import.ts:280-304, 202-221).                     *)
+(* since it is ledgered (import.ts:311-335, 233-252).                     *)
 ReadBack(c) ==
   /\ pc[c] = "readBack"
   /\ IF row = "none"
@@ -340,7 +340,7 @@ ReadBack(c) ==
 
 (* The release is tried twice and its error ignored, also when another    *)
 (* call took the claim over before this one renewed; the call returns     *)
-(* what it read back (import.ts:287-291).                                 *)
+(* what it read back (import.ts:318-322).                                 *)
 ReleaseFound(c) ==
   /\ pc[c] = "releaseFound"
   /\ ReleaseApplies(c)
@@ -348,7 +348,7 @@ ReleaseFound(c) ==
   /\ UNCHANGED <<holds, seen, answer>>
   /\ Frozen
 
-(* The catch releases, then throws (import.ts:419-424).                  *)
+(* The catch releases, then throws (import.ts:451-456).                  *)
 ReleaseErr(c) ==
   /\ pc[c] = "releaseErr"
   /\ ReleaseApplies(c)

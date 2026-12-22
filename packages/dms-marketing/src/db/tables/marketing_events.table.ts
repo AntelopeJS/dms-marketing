@@ -37,8 +37,9 @@ async function rawEventsRetention(): Promise<EventRetention> {
  * `storedIn` names the table the events were in before they were a stream, so
  * its rows stay readable. Every column it has is declared here, with its type.
  *
- * Only what a read filters on is `@Filterable`: a provider may index each of
- * these fields, and this is the module's heaviest write path.
+ * Only `websiteId` has an index, with the time. Reads start from a website, and
+ * the other fields they filter on only sift its events: an index on each would
+ * tax the module's heaviest write path.
  */
 @RegisterEventStream("marketing_events", {
   retention: rawEventsRetention,
@@ -56,11 +57,11 @@ export class MarketingEvent extends WorkspaceEvent {
   @EventField("number")
   declare day: number;
 
-  @Filterable()
+  @Filterable({ index: false })
   @EventField("string")
   declare kind: EventKind;
 
-  @Filterable()
+  @Filterable({ index: false })
   @EventField("string")
   declare sessionId: string;
 
@@ -69,7 +70,7 @@ export class MarketingEvent extends WorkspaceEvent {
 
   /** Path only: query strings are dropped at ingestion so stray PII in URLs
    * never reaches storage (UTM fields are extracted onto the session). */
-  @Filterable()
+  @Filterable({ index: false })
   @EventField("string")
   declare url: string;
 
@@ -81,7 +82,7 @@ export class MarketingEvent extends WorkspaceEvent {
   declare name?: string;
 
   /** The import that wrote this event; absent on live traffic. */
-  @Filterable()
+  @Filterable({ index: false })
   @EventField("string")
   declare importId?: string;
 

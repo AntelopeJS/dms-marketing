@@ -70,9 +70,8 @@ export default defineConfig({
     },
     mongodb: {
       source: {
-        type: "package",
-        package: "@antelopejs/mongodb",
-        version: "1.9.1",
+        type: "local",
+        path: "../../packages/dms-marketing/node_modules/@antelopejs/mongodb",
       },
       config: {
         url: process.env.MONGO_URL ?? "mongodb://localhost:27017",
