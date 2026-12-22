@@ -1,14 +1,23 @@
-import type { TrailEvent } from "@/db/models/funnel_trails.model";
+import type { FunnelEvent } from "@/db";
 import type { Funnel, FunnelStep } from "@/db/tables/funnels.table";
 import { stepPathMatcher } from "./step-path";
 
 /** What the counting core needs of a funnel. */
 export type FunnelDefinition = Pick<Funnel, "steps" | "conversionWindowMs">;
 
-interface FunnelStepResult {
+interface FunnelStepSessions {
   step: FunnelStep;
   sessions: number;
   conversionRate: number;
+}
+
+/** How far a group of sessions went, step by step. */
+export interface FunnelProgress {
+  totalSessions: number;
+  steps: FunnelStepSessions[];
+}
+
+interface FunnelStepResult extends FunnelStepSessions {
   /** Events of the window matching the step, in order or not: 0 means the
    * site never sent it, and no rate past it is worth reading. */
   matches: number;
@@ -16,12 +25,18 @@ interface FunnelStepResult {
 
 export interface FunnelComputation {
   totalSessions: number;
-  /** Events walked: 0 means the site sent nothing over the window at all. */
+  /** Events of the window: 0 means the site sent nothing over it at all. */
   events: number;
   steps: FunnelStepResult[];
 }
 
-type StepMatcher = (event: TrailEvent) => boolean;
+type StepMatcher = (event: FunnelEvent) => boolean;
+
+/** One session past the first step: how many it reached, and since when. */
+interface SessionProgress {
+  reached: number;
+  readonly enteredAt: number;
+}
 
 /**
  * A page step matches its path whatever was pasted around it (see
@@ -37,78 +52,68 @@ function stepMatcher(step: FunnelStep): StepMatcher {
 }
 
 /**
- * The counting core as a fold over sessions: a read streams sessions in and
- * holds only counters, per step the sessions that reached it and the events
- * that matched it, and the events walked. Every count is a sum over
- * sessions, so sessions may arrive in any order.
+ * The counting core as a fold over events, oldest first: per step, the events
+ * that matched it, and per session that entered, how far it went. Memory holds
+ * one entry per session that matched the first step.
  */
 export class FunnelTally {
   readonly #funnel: FunnelDefinition;
   readonly #matchers: StepMatcher[];
-  readonly #reached: number[];
   readonly #matches: number[];
-  #events = 0;
+  readonly #sessions = new Map<string, SessionProgress>();
 
   constructor(funnel: FunnelDefinition) {
     this.#funnel = funnel;
     this.#matchers = funnel.steps.map(stepMatcher);
-    this.#reached = funnel.steps.map(() => 0);
     this.#matches = funnel.steps.map(() => 0);
   }
 
-  /** Counts one session, its events in time order. */
-  add(events: readonly TrailEvent[]): void {
-    const reached = this.#progress(events);
-    for (let i = 0; i < reached; i++) {
-      this.#reached[i]++;
+  /** Counts one event, no older than the ones before it in its session. */
+  add(event: FunnelEvent): void {
+    this.#matchers.forEach((matches, i) => {
+      if (matches(event)) this.#matches[i]++;
+    });
+    const session = this.#sessions.get(event.sessionId);
+    if (!session) {
+      if (this.#matchers[0]?.(event)) {
+        this.#sessions.set(event.sessionId, {
+          reached: 1,
+          enteredAt: event.at,
+        });
+      }
+      return;
     }
-    this.#events += events.length;
-    for (const event of events) {
-      this.#matchers.forEach((matches, i) => {
-        if (matches(event)) {
-          this.#matches[i]++;
-        }
-      });
-    }
+    const inTime =
+      event.at - session.enteredAt <= this.#funnel.conversionWindowMs;
+    if (inTime && this.#matchers[session.reached]?.(event)) session.reached++;
   }
 
-  #progress(events: readonly TrailEvent[]): number {
-    const { steps, conversionWindowMs } = this.#funnel;
-    let reached = 0;
-    let enteredAt: number | undefined;
-    for (const event of events) {
-      if (reached >= steps.length) {
-        break;
-      }
-      if (
-        enteredAt !== undefined &&
-        event.at - enteredAt > conversionWindowMs
-      ) {
-        break;
-      }
-      if (this.#matchers[reached](event)) {
-        enteredAt ??= event.at;
-        reached++;
-      }
+  /** The progress of the sessions of `ids`, each once. */
+  progressOf(ids: Iterable<string>): FunnelProgress {
+    const { steps } = this.#funnel;
+    const reached = steps.map(() => 0);
+    for (const id of ids) {
+      const steps = this.#sessions.get(id)?.reached ?? 0;
+      for (let i = 0; i < steps; i++) reached[i]++;
     }
-    return reached;
-  }
-
-  result(): FunnelComputation {
-    const steps = this.#funnel.steps;
-    if (steps.length === 0) {
-      return { totalSessions: 0, events: 0, steps: [] };
-    }
-    const entered = this.#reached[0];
+    const entered = reached[0] ?? 0;
     return {
       totalSessions: entered,
-      events: this.#events,
       steps: steps.map((step, i) => ({
         step,
-        sessions: this.#reached[i],
-        conversionRate: entered > 0 ? this.#reached[i] / entered : 0,
-        matches: this.#matches[i],
+        sessions: reached[i],
+        conversionRate: entered > 0 ? reached[i] / entered : 0,
       })),
+    };
+  }
+
+  /** @param events Every event of the window, those no step matches included */
+  result(events: number): FunnelComputation {
+    const { totalSessions, steps } = this.progressOf(this.#sessions.keys());
+    return {
+      totalSessions,
+      events: steps.length > 0 ? events : 0,
+      steps: steps.map((step, i) => ({ ...step, matches: this.#matches[i] })),
     };
   }
 }

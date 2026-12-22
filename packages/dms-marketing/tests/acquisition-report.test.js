@@ -16,12 +16,17 @@ const {
   parseTrackedUrl,
 } = require("../dist/services/url");
 const { kpiPayload, qualityItems } = require("../dist/services/dashboard");
+const { byDimension } = require("../dist/types");
 
 const SEPARATOR = "\u001f";
 const DAY = 86_400_000;
 const FIRST = Date.UTC(2026, 8, 1);
 
-function row(dayIndex, overrides = {}) {
+/**
+ * @param {number} dayIndex
+ * @param {Partial<import("../dist/db").WebsiteDay>} [overrides]
+ */
+function row(dayIndex, { tops, ...overrides } = {}) {
   return {
     day: FIRST + dayIndex * DAY,
     pageviews: 30,
@@ -30,7 +35,7 @@ function row(dayIndex, overrides = {}) {
     customEvents: 2,
     bouncedSessions: 4,
     sessionDurationMs: 10 * 120_000,
-    tops: {},
+    tops: { ...byDimension(() => ({})), ...tops },
     ...overrides,
   };
 }

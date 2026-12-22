@@ -54,8 +54,8 @@ export const journeys = [
     },
   },
   {
-    id: "the-page-list-keeps-50-paths-a-day-and-the-heatmap-read-is-not-lossy",
-    title: "a day keeps at most 50 paths in the list, limit narrows it and says it is truncated, and a path the list lost still has its heatmap",
+    id: "the-page-list-keeps-every-path-of-a-day-and-its-limit-says-it-is-truncated",
+    title: "a day keeps its 125 paths in the list, limit narrows it and says it is truncated, and a path past the limit still has its heatmap",
     entryPoint: "GET /api/marketing/stats/pages, GET /api/marketing/stats/heatmap",
     async run(/** @type {Ctx} */ ctx) {
       const shop = await site(ctx);
@@ -63,13 +63,13 @@ export const journeys = [
         await collected(ctx, `paths ${batch * 25}-${batch * 25 + 24}`, shop, Array.from({ length: 25 }, (_, index) => pageview(shop, `/p${String(batch * 25 + index).padStart(3, "0")}`)), { ua: `Mozilla/5.0 Chrome/130 batch-${batch}` });
       }
       await collected(ctx, "a click on the last path", shop, [click(shop, "/p124", BUY)], { ua: "Mozilla/5.0 Chrome/130 batch-4" });
-      const full = await eventually(() => mkt(ctx, "pages with the default limit", "GET", `/stats/pages?website=${shop.id}`), (answer) => list(answer.body, "pages").length >= 50);
+      const full = await eventually(() => mkt(ctx, "pages with the largest limit", "GET", `/stats/pages?website=${shop.id}&limit=200`), (answer) => list(answer.body, "pages").length >= 125);
       const few = await mkt(ctx, "pages with limit=10", "GET", `/stats/pages?website=${shop.id}&limit=10`);
-      const lost = await mkt(ctx, "the heatmap of a path the list lost", "GET", `/stats/heatmap?website=${shop.id}&path=/p124`);
-      await ctx.verify("the list is lossy, the heatmap is not", [
-        same("the rollup keeps 50 paths a day", list(full.body, "pages").length, 50),
+      const last = await mkt(ctx, "the heatmap of the last path", "GET", `/stats/heatmap?website=${shop.id}&path=/p124`);
+      await ctx.verify("the list holds every path, and its limit cuts it", [
+        same("every path of the day", [list(full.body, "pages").length, pick(full.body, "truncated")], [125, false]),
         same("limit=10", [list(few.body, "pages").length, pick(few.body, "truncated")], [10, true]),
-        same("the lost path still has its click", pick(lost.body, "totalClicks"), 1),
+        same("the last path has its click", pick(last.body, "totalClicks"), 1),
       ]);
     },
   },

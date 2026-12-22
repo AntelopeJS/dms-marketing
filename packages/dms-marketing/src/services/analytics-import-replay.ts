@@ -1,27 +1,35 @@
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import {
-  FunnelTrailBackfillsModel,
-  FunnelTrailsModel,
+  MarketingCountsModel,
   MarketingEventsModel,
   MarketingSessionsModel,
+  type WebsiteDay,
   WebsiteStatisticsModel,
 } from "@/db";
+import type { CountOrigin } from "@/db/tables/marketing_counts.table";
 import type { NewMarketingEvent } from "@/db/tables/marketing_events.table";
+import type {
+  ImportedDay,
+  MarketingImport,
+} from "@/db/tables/marketing_imports.table";
 import type { MarketingSession } from "@/db/tables/marketing_sessions.table";
 import type { Website } from "@/db/tables/websites.table";
-import type { AppliedImport } from "@/db/tables/website_statistics.table";
 import type { DeviceInfo, MarketingStatsDelta } from "@/types";
-import { MAX_COLLECT_BATCH_SIZE } from "@/types/constants";
-import type { ImportClaim } from "./analytics-import-claim";
+import { MAX_COLLECT_BATCH_SIZE, MS_PER_DAY } from "@/types/constants";
+import {
+  type ImportClaim,
+  type ImportRow,
+  overtaken,
+} from "./analytics-import-claim";
 import {
   ingestPreparedBatch,
   type IngestIdentity,
   type IngestOutcome,
   type PreparedEvent,
 } from "./collect";
+import { countedDay, getUtcMidnight } from "./counts";
 import { isModulesStopping } from "./modules-stopping";
 import { noteCollected } from "./realtime";
-import { commitImportedDay, getUtcMidnight } from "./rollup-write";
 import { getVisitorHashSecret } from "./settings";
 import { computeVisitorId } from "./visitor-id";
 
@@ -45,10 +53,17 @@ export interface VisitorEvent {
   country?: string;
 }
 
-interface ReplayCounts {
-  sessions: number;
-  events: number;
-  dropped: number;
+type ReplayCounts = Omit<ImportedDay, "day">;
+
+/** An import as a replay needs it: its id, its claim and its row. */
+export interface HeldImport {
+  importId: string;
+  claim: ImportClaim;
+  row: ImportRow;
+}
+
+function originOf(importId: string): CountOrigin {
+  return `import:${importId}`;
 }
 
 /**
@@ -156,9 +171,8 @@ function batchesByDay(
  */
 async function replayDay(
   website: Website,
-  importId: string,
+  { importId, claim }: HeldImport,
   visitors: Map<string, VisitorEvent[][]>,
-  claim: ImportClaim,
 ): Promise<{ deltas: MarketingStatsDelta[]; counts: ReplayCounts }> {
   const deltas: MarketingStatsDelta[] = [];
   const held: NewMarketingEvent[] = [];
@@ -203,7 +217,7 @@ async function replayDay(
 }
 
 async function storeHeld(
-  { _id: websiteId, tenantId }: Website,
+  { tenantId }: Website,
   held: NewMarketingEvent[],
   claim: ImportClaim,
 ): Promise<void> {
@@ -211,12 +225,7 @@ async function storeHeld(
     requireHeld(claim);
     if (isModulesStopping()) throw new Error("the modules are stopping");
     const docs = held.slice(start, start + IMPORT_APPEND_SIZE);
-    const ids = await new MarketingEventsModel(tenantId).append(docs);
-    const stored = docs.map((doc, index) => ({ ...doc, _id: ids[index] }));
-    await GetModel(FunnelTrailsModel, tenantId).recordMany(
-      websiteId,
-      Map.groupBy(stored, (event) => event.sessionId),
-    );
+    await new MarketingEventsModel(tenantId).append(docs);
     noteCollected(tenantId, docs.length);
   }
 }
@@ -224,7 +233,7 @@ async function storeHeld(
 /** Throws once the claim's renewal found another instance's token. */
 function requireHeld(claim: ImportClaim): void {
   if (!claim.isHeld()) {
-    throw new Error("another instance took the website claim over");
+    throw overtaken();
   }
 }
 
@@ -235,15 +244,16 @@ function addCounts(total: ReplayCounts, counts: ReplayCounts): void {
 }
 
 /**
- * Takes back what a stopped attempt wrote on the days its ledger does not name.
- * Their rollups were only held in that attempt's memory, so the raw rows are all
- * there is to undo. A visit that crossed into such a day keeps its session,
+ * Takes back what a stopped attempt wrote on the days it does not name: their
+ * raw rows, and the statistics of the day it stopped at, the first after the
+ * days it names. A visit that crossed into such a day keeps its session,
  * recounted from the events that stay. Each write is derived from the rows that
- * exist, so repeating this after another stop converges.
+ * exist, so repeating this after another stop converges. The import row is read
+ * again before the statistics go: a taker may have counted those days since.
  */
 async function discardUncommitted(
   website: Website,
-  importId: string,
+  { importId, row }: HeldImport,
   committed: ReadonlySet<number>,
 ): Promise<void> {
   const events = new MarketingEventsModel(website.tenantId);
@@ -265,76 +275,84 @@ async function discardUncommitted(
     );
     await sessions.restoreActivity(sessionId, kept);
   }
-  const backfills = GetModel(FunnelTrailBackfillsModel, website.tenantId);
-  const trails = GetModel(FunnelTrailsModel, website.tenantId);
-  if (discarded.length > 0) {
-    await backfills.fence(website._id);
-    await trails.forgetEvents(discarded);
-  }
-  try {
-    for (const day of discardedDays) {
-      await events.deleteImportedOnDay(website._id, importId, day);
-    }
-  } finally {
-    if (discarded.length > 0) {
-      await backfills.fence(website._id);
-      await trails.forgetEvents(discarded);
-    }
+  for (const day of discardedDays) {
+    await events.deleteImportedOnDay(website._id, importId, day);
   }
   await sessions.deleteMany(opened);
+  const lastCounted = Math.max(...committed);
+  await row.requireHeld();
+  await new MarketingCountsModel(website.tenantId).deleteDaysFrom(
+    website._id,
+    originOf(importId),
+    committed.size > 0 ? lastCounted + MS_PER_DAY : 0,
+  );
 }
 
-/** What the rollup ledger says an import already counted, by day. */
-async function readLedger(
+/** The days an import already counted, those 0.16.0 counted included. */
+async function readCountedDays(
   website: Website,
   importId: string,
-): Promise<Map<number, AppliedImport>> {
-  const rows = await GetModel(
+  resumed: readonly ImportedDay[],
+): Promise<ImportedDay[]> {
+  const before = await GetModel(
     WebsiteStatisticsModel,
     website.tenantId,
-  ).getDaysSince(website._id, 0);
-  const ledger = new Map<number, AppliedImport>();
-  for (const row of rows) {
-    const applied = row.appliedImports?.find(
-      (entry) => entry.importId === importId,
-    );
-    if (applied) ledger.set(row.day, applied);
-  }
-  return ledger;
+  ).listImportedDays(website._id, importId);
+  return [...before, ...resumed];
 }
 
 /**
- * Replays the history day by day, skipping the days the ledger names. A day
- * commits as one write to its day row, so wherever a previous attempt stopped,
- * each day ends up counted exactly once.
+ * Stores the statistics of a day in the place of what an earlier attempt stored
+ * there, then names the day in the import row. Only a call whose row no other
+ * call took over stores them, so the ones a slow call stores late are the ones
+ * its taker computes: a day counts once wherever an attempt stopped.
+ */
+async function commitDay(
+  website: Website,
+  { importId, row }: HeldImport,
+  countedDays: ImportedDay[],
+  counted: WebsiteDay,
+): Promise<void> {
+  await row.requireHeld();
+  await new MarketingCountsModel(website.tenantId).storeDays(
+    website._id,
+    originOf(importId),
+    [counted],
+  );
+  if (!(await row.write({ countedDays }))) throw overtaken();
+}
+
+/**
+ * Replays the history day by day, skipping the days already counted.
+ *
+ * @param resumed The import row as the call found it, or undefined for a new
+ * import
  */
 export async function replayAll(
   website: Website,
-  importId: string,
+  held: HeldImport,
   visitors: Map<string, VisitorEvent[]>,
-  claim: ImportClaim,
-  resuming: boolean,
+  resumed: MarketingImport | undefined,
 ): Promise<ReplayCounts> {
-  const ledger = resuming
-    ? await readLedger(website, importId)
-    : new Map<number, AppliedImport>();
-  if (resuming) {
-    requireHeld(claim);
-    await discardUncommitted(website, importId, new Set(ledger.keys()));
+  const countedDays = [...(resumed?.countedDays ?? [])];
+  const before = resumed
+    ? await readCountedDays(website, held.importId, countedDays)
+    : [];
+  const committed = new Set(before.map(({ day }) => day));
+  if (resumed) {
+    requireHeld(held.claim);
+    await discardUncommitted(website, held, committed);
   }
   const total: ReplayCounts = { sessions: 0, events: 0, dropped: 0 };
-  for (const applied of ledger.values()) addCounts(total, applied);
+  for (const counts of before) addCounts(total, counts);
   const days = batchesByDay(visitors);
-  const statistics = GetModel(WebsiteStatisticsModel, website.tenantId);
   for (const [day, ofDay] of [...days].sort(([a], [b]) => a - b)) {
-    if (ledger.has(day)) continue;
-    const { deltas, counts } = await replayDay(website, importId, ofDay, claim);
+    if (committed.has(day)) continue;
+    const { deltas, counts } = await replayDay(website, held, ofDay);
     addCounts(total, counts);
     if (deltas.length > 0) {
-      await commitImportedDay(statistics, website._id, day, deltas, {
-        importId,
-        ...counts,
-      });
+      countedDays.push({ day, ...counts });
+      await commitDay(website, held, countedDays, countedDay(day, deltas));
     }
   }
   return total;

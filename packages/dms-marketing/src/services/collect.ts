@@ -2,12 +2,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { Logging } from "@antelopejs/interface-core/logging";
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import { getConfig } from "@/config";
-import {
-  FunnelTrailsModel,
-  MarketingEventsModel,
-  MarketingSessionsModel,
-  WebsiteStatisticsModel,
-} from "@/db";
+import { MarketingEventsModel, MarketingSessionsModel } from "@/db";
 import type { NewMarketingEvent } from "@/db/tables/marketing_events.table";
 import type { MarketingSession } from "@/db/tables/marketing_sessions.table";
 import type { Website } from "@/db/tables/websites.table";
@@ -26,11 +21,11 @@ import {
 } from "@/types/constants";
 import { campaignKey, resolveChannel } from "./acquisition";
 import { BoundedCache } from "./bounded-cache";
+import { getUtcMidnight, recordCounts } from "./counts";
 import { hidesDashboardPath } from "./dashboard-tracking";
 import { runningExperimentKeys } from "./experiment-definitions";
 import { lookupCountry } from "./geoip";
 import { noteCollected } from "./realtime";
-import { addDailyMarketingStats, getUtcMidnight } from "./rollup-write";
 import { resolveSession, type SessionResolution } from "./sessionize";
 import { getVisitorHashSecret } from "./settings";
 import {
@@ -80,8 +75,8 @@ export interface IngestIdentity {
    */
   trustTimestamps?: boolean;
   /**
-   * An imported batch: its rows name the import, and its rollup waits for the
-   * import to commit the day instead of landing on the day row.
+   * An imported batch: its rows name the import, and what it counts waits for
+   * the import to commit the day.
    */
   imported?: {
     importId: string;
@@ -95,8 +90,8 @@ export interface IngestIdentity {
 }
 
 /**
- * What one ingested batch did; `written` settles once its raw events, their
- * funnel trail and the day row are written.
+ * What one ingested batch did; `written` settles once its raw events and its
+ * statistics are written.
  */
 export interface IngestOutcome {
   accepted: number;
@@ -120,8 +115,8 @@ function trackWrite(write: Promise<unknown>): void {
 }
 
 /**
- * Waits until the events, trails and day rows of the batches already answered
- * are written. Gives up after {@link DRAIN_LIMIT_MS} and logs an error.
+ * Waits until the events and statistics of the batches already answered are
+ * written. Gives up after {@link DRAIN_LIMIT_MS} and logs an error.
  */
 export async function drainCollectedWrites(): Promise<void> {
   await Promise.race([
@@ -137,8 +132,8 @@ export async function drainCollectedWrites(): Promise<void> {
 
 /**
  * Ingestion pipeline for one collect batch: derive the anonymous visitor id,
- * resolve/extend the session, then append the thin events and push the daily
- * rollup increment, both fire-and-forget: an event store may take its time to
+ * resolve/extend the session, then append the thin events and what they add to
+ * the daily statistics, both fire-and-forget: an event store may take its time to
  * confirm an append, and the visitor's request does not wait for it.
  */
 export async function processCollectBatch(
@@ -174,7 +169,7 @@ export async function processCollectBatch(
   }
   trackWrite(outcome.written);
   void outcome.written.catch((err: unknown) => {
-    Logging.Error("[dms-marketing] daily rollup write failed:", err);
+    Logging.Error("[dms-marketing] statistics write failed:", err);
   });
   return {
     accepted: outcome.accepted,
@@ -212,15 +207,12 @@ export async function ingestPreparedBatch(
   const held = identity.imported?.holdEvents(resolution.session, docs) ?? false;
   const storing = held
     ? Promise.resolve()
-    : storeEvents(website, resolution.session._id, docs);
+    : new MarketingEventsModel(website.tenantId).append(docs);
   trackWrite(storing);
   const stored = identity.imported
     ? await storing
     : storing.catch((err: unknown) => {
-        Logging.Error(
-          "[dms-marketing] raw events or funnel trail write failed:",
-          err,
-        );
+        Logging.Error("[dms-marketing] raw events write failed:", err);
       });
   const previous = snapshotSession(resolution.session);
   await touchSession(context, resolution, docs);
@@ -236,19 +228,6 @@ export async function ingestPreparedBatch(
     isNewSession: resolution.isNewSession,
     written,
   };
-}
-
-async function storeEvents(
-  { _id: websiteId, tenantId }: Website,
-  sessionId: string,
-  docs: NewMarketingEvent[],
-): Promise<void> {
-  const ids = await new MarketingEventsModel(tenantId).append(docs);
-  await GetModel(FunnelTrailsModel, tenantId).record(
-    websiteId,
-    sessionId,
-    docs.map((doc, index) => ({ ...doc, _id: ids[index] })),
-  );
 }
 
 /** One warning per website per minute: enough to notice a page sending a
@@ -595,10 +574,9 @@ function recordRollup(
     context.identity.imported.holdRollup(delta);
     return Promise.resolve();
   }
-  return addDailyMarketingStats(
-    GetModel(WebsiteStatisticsModel, context.website.tenantId),
-    context.website._id,
-    getUtcMidnight(docs[0]?.timestamp ?? context.now),
+  return recordCounts(
+    context.website,
+    docs[0]?.timestamp ?? context.now,
     delta,
   );
 }

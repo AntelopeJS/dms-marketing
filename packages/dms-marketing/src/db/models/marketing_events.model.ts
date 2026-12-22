@@ -5,6 +5,7 @@ import {
   type EventStream,
   GetEventStream,
 } from "@antelopejs/interface-event-store";
+import { z } from "zod";
 import {
   clickDataSchema,
   type EventKind,
@@ -16,11 +17,11 @@ import {
   MarketingEvent,
   type NewMarketingEvent,
 } from "../tables/marketing_events.table";
-import type { TrailedEvent } from "./funnel_trails.model";
 
-const FUNNEL_EVENT_KINDS: EventKind[] = ["pageview", "custom", "exposure"];
 const EXPORT_PAGE_SIZE = 5000;
+const FUNNEL_PAGE_SIZE = 20_000;
 const NEXT_MILLISECOND = 1;
+const exposureSchema = z.object({ variation: z.string() });
 
 type EventFilter = EventCondition<EventPath<MarketingEvent>>;
 
@@ -39,11 +40,37 @@ export interface PageWindow extends WebsitesWindow {
   url: string;
 }
 
-/** The span of one website's events {@link MarketingEventsModel.walkFunnelEvents} reads. */
-interface FunnelEventWalk {
-  websiteId: string;
-  below: Date | null;
-  floor: Date | null;
+/**
+ * A raw event as funnels, splits and templates read it. Each kind carries the
+ * one value they read off it: the path of a pageview, the name of a custom
+ * event, the experiment and variation of an exposure.
+ */
+export type FunnelEvent = { sessionId: string; at: number } & (
+  | { kind: "pageview"; path: string }
+  | { kind: "custom"; name: string | null }
+  | {
+      kind: "exposure";
+      experiment: string | null;
+      variation: string | null;
+    }
+);
+
+/** Which events of one website over one window a funnel reads. */
+interface FunnelEventQuery extends WebsitesWindow {
+  /** The pageviews to read, by path. Every one when left out. */
+  paths?: readonly string[];
+  /** The custom events to read, by name. Every one when left out. */
+  names?: readonly string[];
+  /** Exposures are read for a split only. */
+  withExposures: boolean;
+}
+
+/** What a window holds for a funnel, before any of its events is read. */
+interface FunnelTraffic {
+  /** Pageviews and custom events. */
+  events: number;
+  /** The paths viewed. */
+  paths: string[];
 }
 
 export interface ScrollDepthBucket {
@@ -76,6 +103,16 @@ function ofWebsite(websiteId: string): EventFilter {
 
 function ofKind(kind: EventKind): EventFilter {
   return { field: "kind", op: "eq", value: kind };
+}
+
+function ofKindAnd(
+  kind: EventKind,
+  field: "url" | "name",
+  values: readonly string[] | undefined,
+): EventFilter {
+  return values
+    ? { all: [ofKind(kind), { field, op: "in", value: values }] }
+    : ofKind(kind);
 }
 
 function ofUrl(url: string): EventFilter {
@@ -262,41 +299,67 @@ export class MarketingEventsModel {
     return covered;
   }
 
+  /** What the window holds for a funnel, counted in one pass. */
+  async countFunnelTraffic(query: WebsitesWindow): Promise<FunnelTraffic> {
+    const rows = await this.events.aggregate({
+      ...within(query, {
+        field: "kind",
+        op: "in",
+        value: ["pageview", "custom"] satisfies EventKind[],
+      }),
+      groupBy: { kind: "kind", url: "url" },
+      measures: { events: "count" },
+    });
+    return {
+      events: rows.reduce((total, row) => total + row.events, 0),
+      paths: rows.flatMap(({ kind, url }) =>
+        kind === "pageview" ? [url ?? ""] : [],
+      ),
+    };
+  }
+
   /**
-   * One website's pageviews, custom events and exposures, newest first, from
-   * `below` down to `floor` (both included, each open when null), read page by
-   * page with no cap: the funnel trail backfill's read. Only what a trail
-   * keeps comes back, `data` narrowed to an exposure's variation.
-   *
-   * Events sharing a timestamp come back in the reverse of the order of their
-   * ids: for those of one batch, the reverse of the batch.
+   * The events a funnel reads, oldest first, page by page with no cap. Events
+   * that share a timestamp follow their ids: for those of one batch, the order
+   * of the batch.
    */
-  async *walkFunnelEvents({
-    websiteId,
-    below,
-    floor,
-  }: FunnelEventWalk): AsyncGenerator<
-    TrailedEvent & Pick<MarketingEvent, "sessionId">
-  > {
+  async *funnelEvents(query: FunnelEventQuery): AsyncGenerator<FunnelEvent> {
+    const { paths, names, withExposures } = query;
     const pages = this.events.export({
-      direction: "desc",
-      from: floor ?? undefined,
-      to: below ? justAfter(below) : undefined,
-      filter: [
-        ofWebsite(websiteId),
-        { field: "kind", op: "in", value: FUNNEL_EVENT_KINDS },
-      ],
+      ...within(query, {
+        any: [
+          ofKindAnd("pageview", "url", paths),
+          ofKindAnd("custom", "name", names),
+          ...(withExposures ? [ofKind("exposure")] : []),
+        ],
+      }),
       fields: [
         "sessionId",
         "timestamp",
         "kind",
         "url",
         "name",
-        "data.variation",
+        ...(withExposures ? ["data.variation" as const] : []),
       ],
-      pageSize: EXPORT_PAGE_SIZE,
+      pageSize: FUNNEL_PAGE_SIZE,
     });
-    for await (const page of pages) yield* page;
+    for await (const page of pages) {
+      for (const { sessionId, timestamp, kind, url, name, data } of page) {
+        const base = { sessionId, at: timestamp.getTime() };
+        if (kind === "pageview") {
+          yield { ...base, kind, path: url };
+        } else if (kind === "custom") {
+          yield { ...base, kind, name: name ?? null };
+        } else if (kind === "exposure") {
+          yield {
+            ...base,
+            kind,
+            experiment: name ?? null,
+            variation: exposureSchema.safeParse(data).data?.variation ?? null,
+          };
+        }
+      }
+    }
   }
 
   /** Where an import's events landed. Only read to resume a stopped import. */

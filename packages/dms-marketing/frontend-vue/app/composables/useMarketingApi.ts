@@ -308,18 +308,21 @@ export interface MarketingFunnelStepResult {
 
 interface MarketingFunnelComputation {
   totalSessions: number
-  /** Events read: 0 means the site sent nothing over the window. */
+  /** Events of the window: 0 means the site sent nothing over it. */
   events: number
   steps: MarketingFunnelStepResult[]
 }
 
-/** One arm's results. `computation` is the funnel shape, computed over the
- * arm's exposed sessions; `conversionRate` divides the last step by
- * `exposedSessions` — entering the funnel is itself an outcome. */
+/** One arm's results. `computation` is how far the arm's exposed sessions
+ * went; `conversionRate` divides the last step by `exposedSessions` —
+ * entering the funnel is itself an outcome. */
 export interface MarketingVariationResult {
   key: string
   exposedSessions: number
-  computation: MarketingFunnelComputation
+  computation: {
+    totalSessions: number
+    steps: Omit<MarketingFunnelStepResult, 'matches'>[]
+  }
   conversionRate: number
   /** Exposed sessions that reached the goal. */
   conversions: number
@@ -328,8 +331,8 @@ export interface MarketingVariationResult {
   /** Bounds of `uplift` at the test's level; null wherever pValue is. */
   upliftLow: number | null
   upliftHigh: number | null
-  /** Two-sided p-value vs the control; null on the control, when the sample
-   * is too small, or when the read is incomplete. */
+  /** Two-sided p-value vs the control; null on the control or when the sample
+   * is too small. */
   pValue: number | null
   significant: boolean | null
 }
@@ -378,7 +381,7 @@ export interface MarketingFunnelTemplate {
 
 /** What a started test says, read once by the server for the report, its
  * stop dialog and the list: `early` is significant but short of the decision
- * rule, `withheld` voided by a warning (incomplete read, SRM, nothing scored). */
+ * rule, `withheld` voided by a warning (SRM, nothing scored). */
 interface MarketingExperimentVerdict {
   kind: 'winner' | 'loser' | 'flat' | 'early' | 'withheld'
   /** Index of the arm the verdict names, the control being 0; null when no
@@ -392,11 +395,6 @@ export interface MarketingFunnelResults {
   computation: MarketingFunnelComputation
   /** Present when the funnel carries an experiment past draft. */
   experiment?: MarketingExperimentResults
-  /** Some events of the period are not counted yet: the site's history is
-   * still being indexed below the period's start. Verdicts are withheld. A
-   * long visit does not set it: its earliest events count and the read stays
-   * complete. */
-  incomplete: boolean
   /** Null on a funnel without a started experiment. */
   verdict?: MarketingExperimentVerdict | null
   /** Epoch ms bounds the numbers cover: the selected period on a plain
@@ -413,7 +411,6 @@ export interface MarketingFunnelResults {
 
 export interface MarketingFunnelPreview {
   computation: MarketingFunnelComputation
-  incomplete: boolean
 }
 
 /**

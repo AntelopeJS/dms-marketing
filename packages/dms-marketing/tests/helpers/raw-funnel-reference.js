@@ -248,7 +248,10 @@ function computeExperimentResults(events, goal, experiment, servedMs) {
       exposed: [...assignments.values()].filter((arm) => arm === variation.key)
         .length,
       conversions: lastStep?.sessions ?? 0,
-      computation,
+      computation: {
+        totalSessions: computation.totalSessions,
+        steps: computation.steps.map(({ matches: _matches, ...step }) => step),
+      },
     };
   });
   const control = counts[0];

@@ -44,15 +44,16 @@ test("saved page steps are stored as the path", () => {
 });
 
 /**
+ * @param {string} sessionId
  * @param {"pageview" | "custom"} kind
  * @param {string} value
  * @param {number} at
- * @returns {import("../dist/db").TrailEvent}
+ * @returns {import("../dist/db").FunnelEvent}
  */
-function event(kind, value, at) {
+function event(sessionId, kind, value, at) {
   return kind === "pageview"
-    ? { kind, at, path: value }
-    : { kind, at, name: value };
+    ? { sessionId, kind, at, path: value }
+    : { sessionId, kind, at, name: value };
 }
 
 test("each step counts the events it matches, so a step never sent shows", () => {
@@ -64,9 +65,10 @@ test("each step counts the events it matches, so a step never sent shows", () =>
     conversionWindowMs: DAY,
   };
   const tally = new FunnelTally(funnel);
-  tally.add([event("pageview", "/pricing/", 1), event("custom", "other", 2)]);
-  tally.add([event("pageview", "/pricing", 1)]);
-  const result = tally.result();
+  tally.add(event("first", "pageview", "/pricing/", 1));
+  tally.add(event("second", "pageview", "/pricing", 1));
+  tally.add(event("first", "custom", "other", 2));
+  const result = tally.result(3);
   assert.equal(result.events, 3);
   assert.deepEqual(
     result.steps.map((step) => [step.sessions, step.matches]),
@@ -105,21 +107,25 @@ test("a verdict is ready only past a week and the conversions floor", () => {
     steps: [{ kind: "custom", value: "buy" }],
     conversionWindowMs: DAY,
   };
-  const tally = new ExperimentTally(goal, experiment);
+  const sessions = new FunnelTally(goal);
+  const tally = new ExperimentTally(experiment);
   for (let i = 0; i < 400; i++) {
     const arm = i % 2 === 0 ? "control" : "bold";
-    /** @type {import("../dist/db").TrailEvent[]} */
-    const session = [
-      { kind: "exposure", at: i, experiment: "hero", variation: arm },
-    ];
+    const sessionId = `session-${i}`;
+    tally.add({
+      sessionId,
+      kind: "exposure",
+      at: i,
+      experiment: "hero",
+      variation: arm,
+    });
     if (arm === "control" ? i % 8 === 0 : i % 4 === 1) {
-      session.push(event("custom", "buy", i + 1));
+      sessions.add(event(sessionId, "custom", "buy", i + 1));
     }
-    tally.add(session);
   }
-  const early = tally.result(false, DAY);
+  const early = tally.result(sessions, DAY);
   assert.equal(early.decision.ready, false);
-  const late = tally.result(false, 8 * DAY);
+  const late = tally.result(sessions, 8 * DAY);
   assert.equal(late.decision.ready, true);
   assert.ok(late.variations[1].upliftLow > 0);
 });

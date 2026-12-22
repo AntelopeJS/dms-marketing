@@ -11,37 +11,10 @@ export const funnelTrailsTableName = "marketing_funnel_trails";
 const WEBSITE_LAST_AT_INDEX = "websiteId_lastAt";
 
 /**
- * One event of a trail as stored, under short keys.
- *
- * - `i`: the event's `_id`, the key every write unions on.
- * - `t`: the event's timestamp, epoch milliseconds.
- * - `k`: `p` pageview, `c` custom event, `x` exposure.
- * - `v`: the pageview's path, the custom event's name, the exposure's
- *   experiment key.
- * - `a`: the exposure's variation, when its `data.variation` is a string.
- */
-export type StoredTrailEvent =
-  | { i: string; t: number; k: "p"; v: string }
-  | { i: string; t: number; k: "c"; v: string | null }
-  | { i: string; t: number; k: "x"; v: string | null; a: string | null };
-
-/**
- * Per session, its funnel events (pageviews, custom events, exposures) of
- * `marketing_events`: an index of the raw events that funnels, splits and
- * templates read instead of the events themselves. It follows the raw events'
- * retention, and `services/funnels/trail-backfill` brings in the events
- * written before it existed. It holds no funnel definition, so an edited
- * funnel, an unsaved draft and the templates read it as they read the events.
- *
- * `_id` is the session id. `events` holds each event once, at most
- * `MAX_TRAIL_EVENTS` of them: past that, the session's earliest by
- * timestamp, those written first among events sharing the last timestamp
- * kept (the backfill writes ties in the order its walk reads them), on
- * every write path. `firstAt` and `lastAt` bound the
- * timestamps of the events written to it, in epoch milliseconds, the dropped
- * ones included: each write widens them to the events it adds, a write that
- * takes events out leaves them, and the retention trim moves `firstAt` up to
- * its cutoff.
+ * The funnel events of each session, as releases up to 0.16.0 indexed them.
+ * Funnels read `marketing_events` instead: nothing writes or reads a trail any
+ * more. A trail goes with its website or workspace, and once its newest event
+ * is past the raw events' retention.
  */
 @RegisterTable(funnelTrailsTableName, TENANT_SCHEMA_NAME)
 export class FunnelTrail extends Table {
@@ -59,5 +32,5 @@ export class FunnelTrail extends Table {
   declare firstAt: number;
 
   @Field("any")
-  declare events: StoredTrailEvent[];
+  declare events: unknown;
 }

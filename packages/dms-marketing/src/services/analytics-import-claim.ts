@@ -25,6 +25,45 @@ export interface ImportClaim {
   release(): Promise<void>;
 }
 
+/** Why a call stops once another one took its import over. */
+export function overtaken(): Error {
+  return new Error("another instance took the website claim over");
+}
+
+/**
+ * The import row as the call that replays it writes it: each write expects the
+ * fence the last one left, and no longer lands once another call resumed the
+ * import and replaced it.
+ */
+export class ImportRow {
+  constructor(
+    private readonly imports: MarketingImportsModel,
+    readonly id: string,
+    private fence: string,
+  ) {}
+
+  /** Resolves to false when another call replaced the fence. */
+  async write(
+    patch: Parameters<MarketingImportsModel["writeFenced"]>[3],
+  ): Promise<boolean> {
+    const next = randomUUID();
+    const held = await this.imports.writeFenced(
+      this.id,
+      this.fence,
+      next,
+      patch,
+    );
+    if (held) this.fence = next;
+    return held;
+  }
+
+  /** Throws once another call replaced the fence. */
+  async requireHeld(): Promise<void> {
+    const stored = await this.imports.get(this.id);
+    if (stored?.fence !== this.fence) throw overtaken();
+  }
+}
+
 export type ClaimAttempt =
   | { kind: "held"; claim: ImportClaim }
   | { kind: "owned"; owner: MarketingImport }

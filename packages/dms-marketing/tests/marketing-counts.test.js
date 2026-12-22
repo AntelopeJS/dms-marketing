@@ -1,0 +1,170 @@
+const assert = require("node:assert/strict");
+const test = it;
+const { MarketingCountsModel } = require("../dist/db");
+const { byDimension } = require("../dist/types");
+const { MAX_ENTRIES_PER_TOP_MAP } = require("../dist/types/constants");
+
+const DAY = 86_400_000;
+const TODAY = Math.floor(Date.now() / DAY) * DAY;
+const WEBSITE = "counts-site";
+const NOON = DAY / 2;
+
+const COUNTERS = {
+  pageviews: 0,
+  sessions: 0,
+  newVisitors: 0,
+  customEvents: 0,
+  bouncedSessions: 0,
+  sessionDurationMs: 0,
+};
+
+/** @param {number} day @param {object} [change] */
+function count(day, change) {
+  return {
+    websiteId: WEBSITE,
+    origin: "live",
+    at: new Date(day + NOON),
+    ...change,
+  };
+}
+
+/** @param {number} day @param {object} counters @param {object} [tops] */
+function storedDay(day, counters, tops) {
+  return {
+    day,
+    ...COUNTERS,
+    ...counters,
+    tops: { ...byDimension(() => ({})), ...tops },
+  };
+}
+
+/** @param {number} firstDay @param {number} [lastDay] */
+function daysOf(firstDay, lastDay = firstDay) {
+  return { websiteId: WEBSITE, firstDay, lastDay };
+}
+
+/** The counting service as an instance that has just started has it. */
+function startedInstance() {
+  delete require.cache[require.resolve("../dist/services/counts")];
+  return require("../dist/services/counts");
+}
+
+describe("the statistics kept as counts", () => {
+  test("a full list refuses new keys after a restart too, while the totals count every page view", async () => {
+    const website = { _id: WEBSITE, tenantId: "counts-full-list" };
+    const at = new Date();
+    /** @param {string[]} topPages */
+    const views = (topPages) => ({
+      ...COUNTERS,
+      pageviews: topPages.length,
+      tops: { ...byDimension(() => []), topPages },
+      drops: {},
+    });
+    const paths = Array.from(
+      { length: MAX_ENTRIES_PER_TOP_MAP + 5 },
+      (_, index) => `/${index}`,
+    );
+    await startedInstance().recordCounts(website, at, views(paths));
+    const restarted = startedInstance();
+    await restarted.recordCounts(website, at, views(["/0", "/invented"]));
+
+    const [day] = await new MarketingCountsModel(website.tenantId).getDays({
+      websiteId: WEBSITE,
+    });
+    assert.equal(day.pageviews, MAX_ENTRIES_PER_TOP_MAP + 7);
+    assert.equal(
+      Object.keys(day.tops.topPages).length,
+      MAX_ENTRIES_PER_TOP_MAP,
+    );
+    assert.deepEqual(
+      [day.tops.topPages["/0"], day.tops.topPages["/invented"]],
+      [2, undefined],
+    );
+  });
+
+  test("restoring an origin again replaces its own day and keeps what live traffic counted", async () => {
+    const counts = new MarketingCountsModel("counts-origins");
+    const day = TODAY - 2 * DAY;
+    await counts.append([
+      count(day, { pageviews: 2, sessions: 1 }),
+      count(day, { list: "topPages", key: "/a", count: 2 }),
+    ]);
+    const old = storedDay(
+      day,
+      { pageviews: 5, sessions: 3 },
+      { topPages: { "/a": 4, "/b": 1 } },
+    );
+    await counts.storeDays(WEBSITE, "statistics", [old]);
+    await counts.storeDays(WEBSITE, "statistics", [old]);
+
+    assert.deepEqual(await counts.getDays(daysOf(day)), [
+      storedDay(
+        day,
+        { pageviews: 7, sessions: 4 },
+        { topPages: { "/a": 6, "/b": 1 } },
+      ),
+    ]);
+  });
+
+  test("an exit page and a bounce taken back the next day add up to one exit and no bounce", async () => {
+    const counts = new MarketingCountsModel("counts-midnight");
+    const [first, second] = [TODAY - 2 * DAY, TODAY - DAY];
+    await counts.append([
+      count(first, { sessions: 1, bouncedSessions: 1 }),
+      count(first, { list: "topExitPages", key: "/a", count: 1 }),
+      count(second, { bouncedSessions: -1 }),
+      count(second, { list: "topExitPages", key: "/a", count: -1 }),
+      count(second, { list: "topExitPages", key: "/b", count: 1 }),
+    ]);
+
+    const days = await counts.getDays(daysOf(first, second));
+    assert.deepEqual(
+      days.map((day) => [day.day, day.bouncedSessions, day.tops.topExitPages]),
+      [
+        [first, 1, { "/a": 1 }],
+        [second, -1, { "/a": -1, "/b": 1 }],
+      ],
+    );
+  });
+
+  test("reads only the lists asked for, and both ends of the range", async () => {
+    const counts = new MarketingCountsModel("counts-lists");
+    const outside = TODAY - 4 * DAY;
+    const [first, last] = [TODAY - 3 * DAY, TODAY - DAY];
+    await counts.append(
+      [outside, first, last, TODAY].flatMap((day) => [
+        count(day, { list: "topPages", key: "/a", count: 1 }),
+        count(day, { list: "topCountries", key: "FR", count: 1 }),
+      ]),
+    );
+
+    const tops = await counts.getTops(daysOf(first, last), ["topPages"]);
+    assert.deepEqual(
+      [...tops.keys()].sort((a, b) => a - b),
+      [first, last],
+    );
+    assert.deepEqual(
+      [...tops.values()].map((day) => [day.topPages, day.topCountries]),
+      [
+        [{ "/a": 1 }, {}],
+        [{ "/a": 1 }, {}],
+      ],
+    );
+  });
+
+  test("deleting a website takes its restored days and leaves the other websites", async () => {
+    const counts = new MarketingCountsModel("counts-delete");
+    const day = TODAY - DAY;
+    const restored = storedDay(day, { pageviews: 1 }, { topPages: { "/": 1 } });
+    await counts.storeDays(WEBSITE, "statistics", [restored]);
+    await counts.storeDays("counts-other-site", "statistics", [restored]);
+
+    await counts.deleteByWebsite(WEBSITE);
+
+    assert.deepEqual(await counts.getDays(daysOf(day)), []);
+    assert.deepEqual(
+      await counts.getDays({ ...daysOf(day), websiteId: "counts-other-site" }),
+      [restored],
+    );
+  });
+});

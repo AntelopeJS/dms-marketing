@@ -1,4 +1,3 @@
-import { GetModel } from "@antelopejs/interface-database-decorators";
 import { TENANT_SCHEMA_NAME } from "@antelopejs/interface-dms/constants";
 import {
   EventField,
@@ -9,22 +8,12 @@ import {
   TimeField,
   WorkspaceEvent,
 } from "@antelopejs/interface-event-store";
-import { getBaseConfig } from "@/config";
 import type { EventKind } from "@/types";
-import { MS_PER_DAY } from "@/types/constants";
 import type { TrackedEventInput } from "@/types/events";
-import { MarketingSettingsModel } from "../models/marketing_settings.model";
+import { retentionInForce } from "./event-retention";
 
-/**
- * The retention in force, read from the settings row itself: the copy
- * `getConfig()` holds is the deployment default until the row was loaded, and
- * a purge that ran on it would delete what a longer retention keeps.
- */
-async function rawEventsRetention(): Promise<EventRetention> {
-  const settings = await GetModel(MarketingSettingsModel).getSingleton();
-  const kept =
-    settings?.rawEventsRetention ?? getBaseConfig().rawEventsRetention;
-  return { days: kept / MS_PER_DAY };
+function rawEventsRetention(): Promise<EventRetention> {
+  return retentionInForce("rawEventsRetention");
 }
 
 /**
@@ -79,6 +68,7 @@ export class MarketingEvent extends WorkspaceEvent {
   declare referrerDomain?: string;
 
   /** Custom event name, or experiment key for "exposure" events. */
+  @Filterable({ index: false })
   @EventField("string")
   declare name?: string;
 

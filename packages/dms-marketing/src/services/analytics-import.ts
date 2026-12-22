@@ -18,6 +18,7 @@ import {
 import {
   type ClaimAttempt,
   type ImportClaim,
+  ImportRow,
   acquireClaim,
 } from "./analytics-import-claim";
 import { replayAll, type VisitorEvent } from "./analytics-import-replay";
@@ -225,7 +226,7 @@ async function requireWebsite(
   return website;
 }
 
-/** An unfinished import that writes through the rollup ledger. */
+/** An unfinished import that names the days it counted. */
 function isResumable(row: MarketingImport): boolean {
   return row.status !== "done" && row.ledgered === true;
 }
@@ -369,8 +370,8 @@ async function writeImportRow(
  * same project, the next boot — is not counted twice: it answers
  * `in_progress` while the first is still replaying and `skipped` once it is
  * done. A call that finds the import stopped part-way, because it failed or its
- * process died, resumes it: raw rows on days the ledger does not name are taken
- * back, and those days are replayed.
+ * process died, resumes it: what it wrote on the days its row does not name is
+ * taken back, and those days are replayed.
  *
  * The events are prepared before the claim, so a validation failure has written
  * no analytics. The claim is a row under the empty import id, which no caller
@@ -431,13 +432,12 @@ export async function importAnalytics(
   const { claim } = attempt;
 
   let importedThrough: number;
-  let resuming: boolean;
+  let resumed: MarketingImport | undefined;
   try {
-    const current = await imports.get(rowId);
-    resuming = current !== undefined;
-    if (current && !isResumable(current)) {
+    resumed = await imports.get(rowId);
+    if (resumed && !isResumable(resumed)) {
       await claim.release().catch(() => {});
-      return claimed(current);
+      return claimed(resumed);
     }
     importedThrough = chronologyBoundary(
       importId,
@@ -446,7 +446,7 @@ export async function importAnalytics(
       ),
       earliest,
     );
-    const written = await writeImportRow(imports, row, current, fence, claim);
+    const written = await writeImportRow(imports, row, resumed, fence, claim);
     if (written) return written;
   } catch (err) {
     await claim.release();
@@ -455,16 +455,16 @@ export async function importAnalytics(
       : err;
   }
 
+  const held = new ImportRow(imports, rowId, fence);
   try {
     const counts = await replayAll(
       website,
-      importId,
+      { importId, claim, row: held },
       visitors,
-      claim,
-      resuming,
+      resumed,
     );
     counts.dropped += dropped;
-    const finished = await imports.writeFenced(rowId, fence, randomUUID(), {
+    const finished = await held.write({
       status: "done",
       ...counts,
       importedThrough: new Date(Math.max(importedThrough, latest)),
@@ -478,12 +478,8 @@ export async function importAnalytics(
       await claim.release();
       return claimed(row);
     }
-    const overwritten = await imports
-      .writeFenced(rowId, fence, randomUUID(), {
-        status: "failed",
-        dropped,
-        finishedAt: new Date(),
-      })
+    const overwritten = await held
+      .write({ status: "failed", dropped, finishedAt: new Date() })
       .then(
         (applied) => !applied,
         () => false,

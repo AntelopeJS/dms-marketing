@@ -1,7 +1,4 @@
-import { GetModel } from "@antelopejs/interface-database-decorators";
-import { FunnelTrailBackfillsModel, FunnelTrailsModel } from "@/db";
-import { coversSince } from "@/db/models/funnel_trail_backfills.model";
-import type { TrailEvent } from "@/db/models/funnel_trails.model";
+import { type FunnelEvent, MarketingEventsModel } from "@/db";
 import type { Funnel, FunnelExperiment } from "@/db/tables/funnels.table";
 import {
   type ExperimentResults,
@@ -9,19 +6,15 @@ import {
 } from "@/services/experiments/results";
 import type { QueryWindow } from "@/services/period";
 import { type FunnelComputation, FunnelTally } from "./compute";
+import { stepPathMatcher } from "./step-path";
+
+/** Past this many paths, a read takes every pageview and sifts them here. */
+const MAX_FILTERED_PATHS = 500;
 
 export interface FunnelResults {
   computation: FunnelComputation;
   /** Present when the funnel carries an experiment past draft. */
   experiment?: ExperimentResults;
-  /**
-   * The website's history is still being indexed below the period's start,
-   * so some events of the period are not in the numbers. Experiment verdicts
-   * are then withheld, and no step is called unseen. A session past
-   * `MAX_TRAIL_EVENTS` counts its earliest events and leaves the read
-   * complete.
-   */
-  incomplete: boolean;
   /** The window the numbers cover, epoch milliseconds: the requested period
    * on a plain funnel, else the experiment's first start to its last stop —
    * a pause inside it counts for nothing. The read itself reaches one
@@ -86,17 +79,8 @@ function readWindow(
   };
 }
 
-/** Exposures outside every run never count; funnel events are kept whole —
- * the conversion tail is exactly what they are read for. */
-function withinRuns(
-  events: readonly TrailEvent[],
-  runs: EventWindow[],
-): TrailEvent[] {
-  return events.filter(
-    (event) =>
-      event.kind !== "exposure" ||
-      runs.some((run) => event.at >= run.since && event.at <= run.until),
-  );
+function isWithinRuns({ at }: FunnelEvent, runs: EventWindow[]): boolean {
+  return runs.some((run) => at >= run.since && at <= run.until);
 }
 
 /** What the numbers cover, end to end: the pause inside is the price of one
@@ -113,17 +97,28 @@ function servedMs(runs: EventWindow[]): number {
   return runs.reduce((sum, run) => sum + Math.max(0, run.until - run.since), 0);
 }
 
+/** The paths of the window a page step matches, or undefined past the limit. */
+function pathsToRead(
+  steps: Funnel["steps"],
+  viewed: readonly string[],
+): string[] | undefined {
+  const matchers = steps
+    .filter((step) => step.kind === "url")
+    .map((step) => stepPathMatcher(step.value));
+  const paths = viewed.filter((path) =>
+    matchers.some((matches) => matches(path)),
+  );
+  return paths.length > MAX_FILTERED_PATHS ? undefined : paths;
+}
+
 /**
- * Read-time computation over the funnel trails of the period, so a
- * definition change re-reads history — precomputed counters could not. One
- * streamed pass feeds the funnel and, when the row carries a started
- * experiment, the per-arm read; the window is then the experiment's runs
- * rather than the requested period, and the plain funnel figure follows it
- * (the pane shows the arms, not the merged funnel, as soon as a split runs).
- *
- * The hourly prune applies the raw events' retention to the trails, so the read
- * counts the events their retention keeps. Memory holds one session and
- * the counters, whatever the period holds.
+ * Read-time computation over the raw events of the period, so a definition
+ * change re-reads history: precomputed counters could not. It counts what the
+ * window holds, then reads only the events a step matches. One pass feeds the
+ * funnel and, when the row carries a started experiment, the per-arm read; the
+ * window is then the experiment's runs rather than the requested period, and
+ * the plain funnel figure follows it (the pane shows the arms, not the merged
+ * funnel, as soon as a split runs).
  */
 export async function funnelResultsIn(
   funnel: ReadableFunnel,
@@ -136,32 +131,34 @@ export async function funnelResultsIn(
   const read = runs
     ? readWindow(runs, funnel, until)
     : { since: window.since.getTime(), until };
-  const since = read.since;
-  const indexed = coversSince(
-    await GetModel(FunnelTrailBackfillsModel, tenantId).coverage(
-      funnel.websiteId,
-    ),
-    since,
-  );
+  const events = new MarketingEventsModel(tenantId);
+  const query = {
+    websiteIds: [funnel.websiteId],
+    since: new Date(read.since),
+    until: new Date(read.until),
+  };
+  const traffic = await events.countFunnelTraffic(query);
   const plain = new FunnelTally(funnel);
-  const arms =
-    runs && experiment ? new ExperimentTally(funnel, experiment) : null;
-  for await (const session of GetModel(FunnelTrailsModel, tenantId).sessionsIn({
-    websiteId: funnel.websiteId,
-    since,
-    until: read.until,
+  const arms = runs && experiment ? new ExperimentTally(experiment) : null;
+  let exposures = 0;
+  for await (const event of events.funnelEvents({
+    ...query,
+    paths: pathsToRead(funnel.steps, traffic.paths),
+    names: funnel.steps.flatMap((step) =>
+      step.kind === "custom" ? [step.value] : [],
+    ),
     withExposures: runs !== null,
   })) {
-    const usable = runs ? withinRuns(session.events, runs) : session.events;
-    plain.add(usable);
-    arms?.add(usable);
+    if (event.kind !== "exposure") {
+      plain.add(event);
+    } else if (runs && isWithinRuns(event, runs)) {
+      arms?.add(event);
+      exposures++;
+    }
   }
-  const incomplete = !indexed;
   return {
-    computation: plain.result(),
-    experiment:
-      runs && arms ? arms.result(incomplete, servedMs(runs)) : undefined,
-    incomplete,
+    computation: plain.result(traffic.events + exposures),
+    experiment: runs && arms ? arms.result(plain, servedMs(runs)) : undefined,
     window: runs ? coveredWindow(runs) : read,
   };
 }

@@ -1,8 +1,9 @@
+import { DEFAULT_TENANT_ID } from "@antelopejs/interface-dms/constants";
 import {
-  DEFAULT_TENANT_ID,
-  TENANT_SCHEMA_NAME,
-} from "@antelopejs/interface-dms/constants";
-import { DAY_MS, random, type Row, table, utcMidnight } from "./demo-shared";
+  internal as eventStore,
+  type StoredEvent,
+} from "@antelopejs/interface-event-store";
+import { DAY_MS, random, utcMidnight } from "./demo-shared";
 
 const HISTORY_DAYS = 120;
 const SEPARATOR = "\u001f";
@@ -152,17 +153,15 @@ function utmTop(campaigns: Readonly<Record<string, number>>, field: number) {
 }
 
 /**
- * One day of rollups. The newsletter spike arrives tagged, and referrers only
+ * One day of statistics. The newsletter spike arrives tagged, and referrers only
  * reach the sessions left, so tagged plus referred never exceeds the day.
  * UTM terms come with the paid search clicks, contents with any tagged link.
  */
-function rollupRow(
-  websiteId: string,
-  day: number,
+function dayStatistics(
   { sessions, spike }: DayVolume,
   rnd: () => number,
   scale: number,
-): Row {
+) {
   const pageviews = Math.round(sessions * (3.1 + rnd() * 0.3));
   const campaigns = { ...SHOP_CAMPAIGNS };
   campaigns[["newsletter", "email", "autumn-sale"].join(SEPARATOR)] =
@@ -181,15 +180,14 @@ function rollupRow(
     .filter(([key]) => mediumChannel(key) === "paid")
     .reduce((sum, [, count]) => sum + count, 0);
   return {
-    _id: `${websiteId}:${day}`,
-    websiteId,
-    day,
-    pageviews,
-    sessions,
-    newVisitors: Math.round(sessions * 0.63),
-    customEvents: Math.round(sessions * 0.21 * scale),
-    bouncedSessions: Math.round(sessions * (0.39 + rnd() * 0.05)),
-    sessionDurationMs: Math.round(sessions * (160 + rnd() * 20) * 1000),
+    counters: {
+      pageviews,
+      sessions,
+      newVisitors: Math.round(sessions * 0.63),
+      customEvents: Math.round(sessions * 0.21 * scale),
+      bouncedSessions: Math.round(sessions * (0.39 + rnd() * 0.05)),
+      sessionDurationMs: Math.round(sessions * (160 + rnd() * 20) * 1000),
+    },
     tops: {
       topPages: spread(pageviews, SHOP_PAGES),
       topEntryPages: spread(sessions, {
@@ -260,6 +258,32 @@ function rollupRow(
   };
 }
 
+/** The counts the module's daily rollups add up into that day. */
+function dayCounts(
+  websiteId: string,
+  day: number,
+  { counters, tops }: ReturnType<typeof dayStatistics>,
+): StoredEvent[] {
+  const count = (
+    place: string,
+    counted: Readonly<Record<string, string | number>>,
+  ): StoredEvent => ({
+    ...counted,
+    _id: `${websiteId}:${day}:${place}`,
+    websiteId,
+    origin: "live",
+    at: new Date(day),
+  });
+  return [
+    count("counters", counters),
+    ...Object.entries(tops).flatMap(([list, entries]) =>
+      Object.entries(entries).map(([key, value]) =>
+        count(`${list}:${key}`, { list, key, count: value }),
+      ),
+    ),
+  ];
+}
+
 export async function seedRollups(
   websiteId: string,
   scale: number,
@@ -267,7 +291,7 @@ export async function seedRollups(
 ): Promise<void> {
   const rnd = random(seed);
   const today = utcMidnight(Date.now());
-  const rows: Row[] = [];
+  const counts = { stream: "marketing_counts", tenantId: DEFAULT_TENANT_ID };
   for (let index = 0; index < HISTORY_DAYS; index++) {
     const day = today - (HISTORY_DAYS - 1 - index) * DAY_MS;
     const volume = shopVolume(index, rnd);
@@ -275,13 +299,9 @@ export async function seedRollups(
       sessions: Math.round(volume.sessions * scale),
       spike: Math.round(volume.spike * scale),
     };
-    rows.push(rollupRow(websiteId, day, scaled, rnd, scale));
+    await eventStore.append(
+      counts,
+      dayCounts(websiteId, day, dayStatistics(scaled, rnd, scale)),
+    );
   }
-  await table(
-    TENANT_SCHEMA_NAME,
-    "marketing_website_statistics",
-    DEFAULT_TENANT_ID,
-  )
-    .insert(rows)
-    .run();
 }

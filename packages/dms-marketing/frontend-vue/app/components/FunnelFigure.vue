@@ -55,7 +55,7 @@ const endToEnd = computed(() =>
 const noTraffic = computed(() => props.results.computation.events === 0)
 
 const unseen = computed(() =>
-  noTraffic.value || props.results.incomplete
+  noTraffic.value
     ? []
     : steps.value
         .filter((row) => row.matches === 0)
@@ -272,14 +272,6 @@ const coverageDate = computed(() =>
       icon="i-ph-lock-simple-open"
       :title="t('page.marketing.funnel.draft_title')"
       :description="t('page.marketing.funnel.draft_description')"
-    />
-    <DmsNoticeBanner
-      v-if="results.incomplete"
-      tone="warning"
-      size="sm"
-      icon="i-ph-hourglass"
-      :title="t('page.marketing.funnel.incomplete_title')"
-      :description="t('page.marketing.funnel.incomplete_description')"
     />
     <DmsNoticeBanner
       v-if="

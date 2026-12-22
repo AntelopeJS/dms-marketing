@@ -13,7 +13,7 @@ import { type DmsMarketingConfigInput, setConfig } from "./config";
 import { registerMarketingHookListeners } from "./hooks";
 import { frontendModule } from "./frontend-module";
 import {
-  backfillAllTenants,
+  copyOldStatistics,
   drainCollectedWrites,
   loadGeoipDatabase,
   loadSettings,
@@ -29,7 +29,7 @@ const HOURLY_CRON = "0 * * * *";
 const SETTINGS_RELOAD_MS = 30 * MS_PER_SECOND;
 
 const PRUNE_FAILED_MESSAGE = "[dms-marketing] retention prune failed:";
-const BACKFILL_FAILED_MESSAGE = "[dms-marketing] funnel trail backfill failed:";
+const COPY_FAILED_MESSAGE = "[dms-marketing] statistics copy failed:";
 
 let pruneTask: ScheduledTask | null = null;
 let settingsReload: NodeJS.Timeout | null = null;
@@ -80,7 +80,7 @@ async function onDatabaseInitialized(): Promise<void> {
     });
   }, SETTINGS_RELOAD_MS);
   settingsReload.unref();
-  void backfillTrails();
+  void copyStatistics();
   pruneTask ??= cron.schedule(HOURLY_CRON, () => {
     void reloadSettings(settings)
       .then(() =>
@@ -91,15 +91,15 @@ async function onDatabaseInitialized(): Promise<void> {
       .catch((err: unknown) => {
         Logging.Error(PRUNE_FAILED_MESSAGE, err);
       })
-      .then(backfillTrails);
+      .then(copyStatistics);
   });
 }
 
-function backfillTrails(): Promise<void> {
-  return backfillAllTenants((failure) => {
-    Logging.Error(BACKFILL_FAILED_MESSAGE, failure);
+function copyStatistics(): Promise<void> {
+  return copyOldStatistics((failure) => {
+    Logging.Error(COPY_FAILED_MESSAGE, failure);
   }).catch((err: unknown) => {
-    Logging.Error(BACKFILL_FAILED_MESSAGE, err);
+    Logging.Error(COPY_FAILED_MESSAGE, err);
   });
 }
 
