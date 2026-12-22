@@ -5,6 +5,7 @@ import {
   FunnelTrailBackfillsModel,
   FunnelTrailsModel,
   FunnelsModel,
+  MarketingCountsModel,
   MarketingEventsModel,
   MarketingImportsModel,
   MarketingSessionsModel,
@@ -71,9 +72,9 @@ export interface WebsitePurge {
  * to zero; the traffic (pageviews, sessions, daily statistics) stays.
  *
  * The all scope deletes everything collected for the site — raw events
- * (pageviews, clicks and scrolls, A/B exposures and goals) and the funnel
- * trails that index them, sessions, daily statistics, page snapshots and
- * imported history.
+ * (pageviews, clicks and scrolls, A/B exposures and goals), sessions, daily
+ * statistics, page snapshots and imported history, with the rows releases up to
+ * 0.16.0 left in the tables nothing writes any more.
  *
  * Either way the site, its settings and its funnels stay: funnel and A/B
  * results are read off the events, so they start again from zero. Running
@@ -88,19 +89,20 @@ export async function purgeWebsiteCollectedData(
     const heatmaps = await resetHeatmap(tenantId, websiteId);
     return { ...heatmaps, sessions: 0, days: 0, imports: 0 };
   }
-  const backfills = GetModel(FunnelTrailBackfillsModel, tenantId);
-  await backfills.purged(websiteId);
   const events = await new MarketingEventsModel(tenantId).deleteByWebsite(
     websiteId,
   );
-  await backfills.fence(websiteId);
   await GetModel(FunnelTrailsModel, tenantId).deleteByWebsite(websiteId);
+  await GetModel(FunnelTrailBackfillsModel, tenantId).deleteByWebsite(
+    websiteId,
+  );
   const sessions = await GetModel(
     MarketingSessionsModel,
     tenantId,
   ).deleteByWebsite(websiteId);
   forgetWebsiteSessions(websiteId);
-  const days = await GetModel(WebsiteStatisticsModel, tenantId).deleteByWebsite(
+  await GetModel(WebsiteStatisticsModel, tenantId).deleteByWebsite(websiteId);
+  const days = await new MarketingCountsModel(tenantId).deleteByWebsite(
     websiteId,
   );
   const snapshots = await deleteSnapshots(tenantId, websiteId);
@@ -124,9 +126,6 @@ export async function purgeWebsiteTrackingData(
 ): Promise<void> {
   await purgeWebsiteCollectedData(tenantId, websiteId);
   await GetModel(FunnelsModel, tenantId).deleteByWebsite(websiteId);
-  await GetModel(FunnelTrailBackfillsModel, tenantId).deleteByWebsite(
-    websiteId,
-  );
 }
 
 /**

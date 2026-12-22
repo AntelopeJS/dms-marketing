@@ -88,12 +88,11 @@ function conversionOf(results: FunnelResults | null): number | null {
 /**
  * The first step no event of the window matched, while the site did send
  * something: an event nobody tracks yet, or a path that matches no page. A
- * site that sent nothing at all has no traffic, not a broken step, and an
- * incomplete read may be missing the step's first event.
+ * site that sent nothing at all has no traffic, not a broken step.
  */
 export function unseenStepOf(results: FunnelResults): string | null {
   const computation = results.computation;
-  if (computation.events === 0 || results.incomplete) {
+  if (computation.events === 0) {
     return null;
   }
   return (
@@ -122,7 +121,7 @@ function pickLeader(arms: ArmResult[]): number {
 
 /**
  * What a started test says: `withheld` when a warning voids the reading
- * (incomplete read, sample ratio mismatch, no challenger scored), `flat`
+ * (sample ratio mismatch, no challenger scored), `flat`
  * when the leader is not significant, `early` when it is but the decision
  * rule (a week, a conversions floor) is not met yet.
  */
@@ -152,7 +151,7 @@ export function experimentVerdict(
   const unscored = arms.slice(1).every((arm) => arm.significant === null);
   const best = leader === null ? undefined : arms[leader];
   let kind: ExperimentVerdictKind;
-  if (results.incomplete || read.srm.mismatch || unscored || !best) {
+  if (read.srm.mismatch || unscored || !best) {
     kind = "withheld";
   } else if (!best.significant) {
     kind = "flat";

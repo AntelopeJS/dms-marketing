@@ -6,11 +6,7 @@ const models = require("@antelopejs/interface-database-decorators/model");
 const { Logging } = require("@antelopejs/interface-core/logging");
 const { stop } = require("../dist/index");
 const { setConfig } = require("../dist/config");
-const {
-  FunnelTrailsModel,
-  MarketingEventsModel,
-  MarketingSessionsModel,
-} = require("../dist/db");
+const { MarketingEventsModel } = require("../dist/db");
 const {
   ingestPreparedBatch,
   prepareEvents,
@@ -30,6 +26,7 @@ const {
   MAX_EXPERIMENT_KEY_LENGTH,
   MAX_TITLE_LENGTH,
 } = require("../dist/types/constants");
+const { fakeCounts } = require("./helpers/counts-fake");
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -43,14 +40,12 @@ let visitorCount = 0;
 
 /** @typedef {import("../dist/db").NewMarketingEvent} NewMarketingEvent */
 /** @typedef {import("../dist/db").MarketingSession} MarketingSession */
-/** @typedef {import("../dist/db").WebsiteStatistics} WebsiteStatistics */
 
 /**
  * @typedef {object} Store
  * @property {NewMarketingEvent[]} events
- * @property {string[]} trailEventIds
  * @property {MarketingSession[]} sessions
- * @property {WebsiteStatistics[]} rows
+ * @property {ReturnType<typeof fakeCounts>} counts
  */
 
 /** @type {Store} */
@@ -58,14 +53,19 @@ let store;
 /** What the fake event store waits for before it confirms an append. */
 let pendingAppends = Promise.resolve();
 
+function refuseAppends() {
+  pendingAppends = Promise.reject(new Error("the append failed"));
+  pendingAppends.catch(() => {});
+}
+
 /**
- * In-memory stand-ins for the three models collect writes. The session the
+ * In-memory stand-ins for what collect writes. The session the
  * fake stores is the very object the session cache holds — as on one
  * instance, where `touchSession` keeps it current — so `recordActivity`
  * has nothing left to do.
  */
 function fakeModels() {
-  store = { events: [], trailEventIds: [], sessions: [], rows: [] };
+  store = { events: [], sessions: [], counts: fakeCounts() };
   pendingAppends = Promise.resolve();
   const sessions = {
     /**
@@ -92,32 +92,7 @@ function fakeModels() {
       return docs.map((_, index) => `event-${first + index}`);
     },
   );
-  const trails = {
-    /**
-     * @param {string} _websiteId
-     * @param {string} _sessionId
-     * @param {{ _id: string }[]} events
-     */
-    async record(_websiteId, _sessionId, events) {
-      store.trailEventIds.push(...events.map((event) => event._id));
-    },
-  };
-  const statistics = {
-    async get() {
-      return undefined;
-    },
-    /** @param {WebsiteStatistics} row */
-    async insert(row) {
-      store.rows.push(row);
-    },
-    async addDelta() {},
-  };
-  mock.method(models, "GetModel", (Model) => {
-    if (Model === FunnelTrailsModel) {
-      return trails;
-    }
-    return Model === MarketingSessionsModel ? sessions : statistics;
-  });
+  mock.method(models, "GetModel", () => sessions);
 }
 
 /** A fresh visitor per test: the session cache outlives each case. */
@@ -220,7 +195,10 @@ describe("a collect batch", () => {
       [pageview(PAGE, { at: midnight - 60_000 })],
       newVisitor(),
     );
-    const ownRows = () => store.rows.filter((row) => row.day < midnight + DAY);
+    const ownRows = () =>
+      store.counts
+        .daysOf(WEBSITE._id)
+        .filter((row) => row.day < midnight + DAY);
     for (let tick = 0; tick < 20 && ownRows().length === 0; tick += 1) {
       await new Promise((resolve) => setImmediate(resolve));
     }
@@ -232,13 +210,12 @@ describe("a collect batch", () => {
   });
 });
 
-describe("the raw events and funnel trail of a collect batch", () => {
+describe("the raw events and statistics of a collect batch", () => {
   useFakeModels();
 
-  test("stands when its funnel trail write fails", async () => {
-    mock.method(models.GetModel(FunnelTrailsModel), "record", async () => {
-      throw new Error("the trail write failed");
-    });
+  test("the visit stands and counts when its raw events are lost", async () => {
+    mock.method(Logging, "Error", () => {});
+    refuseAppends();
     const outcome = await processCollectBatch(
       WEBSITE,
       [pageview(), { kind: "custom", url: PAGE, name: "signup" }],
@@ -252,10 +229,11 @@ describe("the raw events and funnel trail of a collect batch", () => {
       ]),
       [[1, 2]],
     );
-    for (let tick = 0; tick < 20 && store.rows.length === 0; tick += 1) {
-      await new Promise((resolve) => setImmediate(resolve));
-    }
-    assert.equal(store.rows.length, 1);
+    await stop();
+    assert.deepEqual(
+      store.counts.daysOf(WEBSITE._id).map((day) => day.tops.topEvents),
+      [{ signup: 1 }],
+    );
   });
 
   test("are stored after the answer and before the module stops", async () => {
@@ -268,7 +246,10 @@ describe("the raw events and funnel trail of a collect batch", () => {
       store.events.map((event) => event.url),
       ["/landing"],
     );
-    assert.deepEqual(store.trailEventIds, ["event-0"]);
+    assert.deepEqual(
+      store.counts.daysOf(WEBSITE._id).map((day) => day.pageviews),
+      [1],
+    );
   });
 
   test("do not hold a stop past its limit, which logs what is left", async () => {
@@ -288,10 +269,8 @@ describe("the raw events and funnel trail of a collect batch", () => {
     confirm();
   });
 
-  test("fails an imported batch whose funnel trail write fails", async () => {
-    mock.method(models.GetModel(FunnelTrailsModel), "record", async () => {
-      throw new Error("the trail write failed");
-    });
+  test("fails an imported batch whose raw events are refused", async () => {
+    refuseAppends();
     visitorCount += 1;
     await assert.rejects(
       ingestPreparedBatch(WEBSITE, prepareEvents(WEBSITE._id, [pageview()]), {
@@ -300,12 +279,12 @@ describe("the raw events and funnel trail of a collect batch", () => {
         device: {},
         trustTimestamps: true,
         imported: {
-          importId: "import-trail-failure",
+          importId: "import-append-failure",
           holdRollup: () => {},
           holdEvents: () => false,
         },
       }),
-      /the trail write failed/,
+      /the append failed/,
     );
   });
 });

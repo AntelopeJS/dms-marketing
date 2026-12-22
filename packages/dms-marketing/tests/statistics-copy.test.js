@@ -1,0 +1,180 @@
+const assert = require("node:assert/strict");
+const { mock } = require("node:test");
+const test = it;
+const models = require("@antelopejs/interface-database-decorators/model");
+const { setConfig } = require("../dist/config");
+const {
+  MarketingCountsModel,
+  WebsiteStatisticsModel,
+  WebsitesModel,
+} = require("../dist/db");
+const { copyOldStatistics } = require("../dist/services/statistics-copy");
+const { byDimension } = require("../dist/types");
+
+/** Read while the files load, before any test has mocked it. */
+const realGetModel = models.GetModel;
+
+const DAY = 86_400_000;
+const TODAY = Math.floor(Date.now() / DAY) * DAY;
+
+/**
+ * @param {string} websiteId
+ * @param {number} day
+ * @param {object} [change]
+ */
+function oldRow(websiteId, day, change) {
+  return {
+    _id: `${websiteId}:${day}`,
+    websiteId,
+    day,
+    pageviews: 5,
+    sessions: 3,
+    newVisitors: 2,
+    customEvents: 1,
+    bouncedSessions: 1,
+    sessionDurationMs: 60_000,
+    tops: { ...byDimension(() => ({})), topPages: { "/a": 4, "/b": 1 } },
+    ...change,
+  };
+}
+
+/** @param {ReturnType<typeof oldRow>} row */
+function dayOf({ _id, websiteId, ...day }) {
+  return day;
+}
+
+/** @param {string} tenant @param {ReturnType<typeof oldRow>[]} rows */
+async function seed(tenant, rows) {
+  const old = realGetModel(WebsiteStatisticsModel, tenant);
+  for (const row of rows) await old.insert(row);
+  mock.method(WebsitesModel.prototype, "listTenantIds", async () => [tenant]);
+  mock.method(WebsitesModel.prototype, "listIdsByTenant", async () => [
+    ...new Set(rows.map((row) => row.websiteId)),
+  ]);
+  return { old, counts: new MarketingCountsModel(tenant) };
+}
+
+async function copy() {
+  await copyOldStatistics((failure) => assert.fail(failure));
+}
+
+describe("the copy of the statistics 0.16.0 stored", () => {
+  beforeEach(() => mock.method(models, "GetModel", realGetModel));
+  afterEach(() => {
+    mock.restoreAll();
+    mock.timers.reset();
+    setConfig();
+  });
+
+  test("reads the same day by day, and changes no figure when it runs again", async () => {
+    const websiteId = "copy-site";
+    const rows = [40, 2, 1, 0].map((age) =>
+      oldRow(websiteId, TODAY - age * DAY, { pageviews: 5 + age }),
+    );
+    const { old, counts } = await seed("copy-again", rows);
+
+    await copy();
+    assert.deepEqual(await counts.getDays({ websiteId }), rows.map(dayOf));
+
+    await counts.append([
+      { websiteId, origin: "live", at: new Date(), pageviews: 100 },
+    ]);
+    await copy();
+    await copy();
+    assert.deepEqual(
+      (await counts.getDays({ websiteId })).map((day) => day.pageviews),
+      [45, 7, 6, 105],
+    );
+    assert.deepEqual(
+      (await old.getDaysFrom(websiteId, 0)).map(({ _instance, ...row }) => row),
+      rows,
+    );
+  });
+
+  test("takes what an older instance still counted until the day after", async () => {
+    const websiteId = "copy-rolling";
+    const yesterday = TODAY - DAY;
+    const { old, counts } = await seed("copy-rolling", [
+      oldRow(websiteId, yesterday),
+      oldRow(websiteId, TODAY),
+    ]);
+    await copy();
+    const grown = {
+      pageviews: 9,
+      tops: { ...byDimension(() => ({})), topPages: { "/a": 9 } },
+    };
+    await old.update(`${websiteId}:${yesterday}`, grown);
+    await copy();
+    assert.deepEqual(await counts.getDays({ websiteId }), [
+      dayOf(oldRow(websiteId, yesterday, grown)),
+      dayOf(oldRow(websiteId, TODAY)),
+    ]);
+  });
+
+  test("replaces a day copied before it ended once it has", async () => {
+    const websiteId = "copy-midnight";
+    const { old, counts } = await seed("copy-midnight", [
+      oldRow(websiteId, TODAY),
+    ]);
+    await copy();
+    const whole = {
+      pageviews: 9,
+      tops: { ...byDimension(() => ({})), topPages: { "/a": 9 } },
+    };
+    await old.update(`${websiteId}:${TODAY}`, whole);
+    mock.timers.enable({ apis: ["Date"], now: Date.now() + DAY });
+    await copy();
+    assert.deepEqual(await counts.getDays({ websiteId }), [
+      dayOf(oldRow(websiteId, TODAY, whole)),
+    ]);
+  });
+
+  test("skips the days past the statistics retention, and fills what an old row lacks", async () => {
+    setConfig({ statisticsRetention: 100 * DAY });
+    const websiteId = "copy-kept";
+    const kept = TODAY - 100 * DAY;
+    const partial = oldRow(websiteId, kept);
+    delete partial.bouncedSessions;
+    delete partial.sessionDurationMs;
+    partial.tops = { topPages: { "/a": 4 } };
+    const { counts } = await seed("copy-kept", [
+      oldRow(websiteId, kept - DAY),
+      partial,
+    ]);
+    await copy();
+    setConfig();
+    assert.deepEqual(await counts.getDays({ websiteId }), [
+      dayOf(
+        oldRow(websiteId, kept, {
+          bouncedSessions: 0,
+          sessionDurationMs: 0,
+          tops: { ...byDimension(() => ({})), topPages: { "/a": 4 } },
+        }),
+      ),
+    ]);
+  });
+
+  test("a website that fails does not hold the others back", async () => {
+    const day = TODAY - 3 * DAY;
+    const { counts } = await seed("copy-failing", [
+      oldRow("copy-broken", day),
+      oldRow("copy-whole", day),
+    ]);
+    mock.method(
+      MarketingCountsModel.prototype,
+      "getNewestDay",
+      /** @param {string} websiteId */
+      async (websiteId) => {
+        if (websiteId === "copy-broken") throw new Error("the store is down");
+      },
+    );
+    /** @type {Error[]} */
+    const failures = [];
+    await copyOldStatistics((failure) => failures.push(failure));
+    assert.deepEqual(
+      failures.map((failure) => failure.message),
+      ["copying the statistics of website 'copy-broken' failed"],
+    );
+    assert.equal((await counts.getDays({ websiteId: "copy-whole" })).length, 1);
+  });
+});

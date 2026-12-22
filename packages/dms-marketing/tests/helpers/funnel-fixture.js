@@ -1,6 +1,6 @@
 const { EnsureWebsite } = require("@antelopejs/interface-dms-marketing");
 const { GetModel } = require("@antelopejs/interface-database-decorators");
-const { FunnelTrailBackfillsModel, WebsitesModel } = require("../../dist/db");
+const { WebsitesModel } = require("../../dist/db");
 const {
   ingestPreparedBatch,
   prepareEvents,
@@ -463,11 +463,6 @@ async function seedFixture(tenantId, websiteId, history = true) {
   const website = await GetModel(WebsitesModel).get(websiteId);
   if (!website) {
     throw new Error(`website ${websiteId} was not created`);
-  }
-  if (history) {
-    await GetModel(FunnelTrailBackfillsModel, tenantId).deleteByWebsite(
-      websiteId,
-    );
   }
   for (const session of SESSIONS) {
     await ingestLive(website, session);

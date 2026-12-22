@@ -8,7 +8,11 @@ const { GetRegisteredHooks, Hook } = require("@antelopejs/interface-dms/hooks");
 const {
   assertUserDataContract,
 } = require("@antelopejs/interface-dms/user-data-contract");
-const { MarketingPreferencesModel } = require("../dist/db");
+const {
+  MarketingCountsModel,
+  MarketingPreferencesModel,
+} = require("../dist/db");
+const { byDimension } = require("../dist/types");
 const tables = require("../dist/db/tables");
 const { eventStream, storedEvents } = require("./helpers/marketing-events");
 
@@ -89,5 +93,67 @@ describe("the user data contract", () => {
       stored.map((event) => event.url),
       ["/a", "/b"],
     );
+  });
+
+  test("deletes the raw events, counts and rollup rows of a deleted workspace, and none of another's", async () => {
+    const websiteId = "user-data-contract-website";
+    const today = Math.floor(Date.now() / DAY_MS) * DAY_MS;
+    const [restoredDay, countedDay] = [today - 30 * DAY_MS, today - DAY_MS];
+    const [deleted, kept] = ["contract-deleted", "contract-kept"];
+    for (const tenantId of [deleted, kept]) {
+      const timestamp = new Date(countedDay);
+      await eventStream(tenantId).append([
+        {
+          websiteId,
+          timestamp,
+          day: countedDay,
+          kind: "pageview",
+          sessionId: "user-data-contract-session",
+          visitorId: "user-data-contract-visitor",
+          url: "/a",
+        },
+      ]);
+      const counts = new MarketingCountsModel(tenantId);
+      await counts.append([
+        { websiteId, at: timestamp, origin: "live", pageviews: 1 },
+      ]);
+      await counts.storeDays(websiteId, "statistics", [
+        {
+          day: restoredDay,
+          pageviews: 2,
+          sessions: 1,
+          newVisitors: 1,
+          customEvents: 0,
+          bouncedSessions: 0,
+          sessionDurationMs: 0,
+          tops: { ...byDimension(() => ({})), topPages: { "/a": 2 } },
+        },
+      ]);
+    }
+    const [marketing] = GetRegisteredHooks(Hook.TENANT_DELETED).filter(
+      ({ handler }) => handler.name === "purgeTenantMarketingData",
+    );
+
+    await marketing.handler(deleted);
+    await marketing.handler(deleted);
+
+    const left = await Promise.all(
+      [deleted, kept].map(async (tenantId) => ({
+        events: (await storedEvents(tenantId)).length,
+        days: (
+          await new MarketingCountsModel(tenantId).getDays({ websiteId })
+        ).map(({ day, pageviews, tops }) => [day, pageviews, tops.topPages]),
+      })),
+    );
+    assert.deepEqual(left, [
+      { events: 0, days: [] },
+      {
+        events: 1,
+        days: [
+          [restoredDay, 2, { "/a": 2 }],
+          [countedDay, 1, {}],
+        ],
+      },
+    ]);
   });
 });

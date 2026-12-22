@@ -6,6 +6,8 @@ const path = require("node:path");
 const { MongoClient } = require("mongodb");
 const { z } = require("zod");
 const { GetModel } = require("@antelopejs/interface-database-decorators");
+const { DEFAULT_TENANT_ID } = require("@antelopejs/interface-dms/constants");
+const { PurgeWorkspace } = require("@antelopejs/interface-event-store");
 const { setConfig } = require("../../dist/config");
 const { MarketingSettingsModel } = require("../../dist/db");
 const { loadSettings } = require("../../dist/services/settings");
@@ -182,13 +184,14 @@ async function expireWarnedCuts() {
 }
 
 /**
- * Empties every marketing table, so each journey starts from the module's
- * first start as a fresh database gives it.
+ * Empties the event store and every marketing table, so each journey starts
+ * from the module's first start as a fresh database gives it.
  *
  * @returns {Promise<void>}
  */
 function emptyMarketingTables() {
   return withDatabase(async (database) => {
+    await PurgeWorkspace(DEFAULT_TENANT_ID);
     const collections = await database.listCollections().toArray();
     for (const { name } of collections.filter((entry) =>
       entry.name.includes("marketing_"),

@@ -1,35 +1,31 @@
 ------------------------------ MODULE ImportClaim ------------------------------
 (***************************************************************************)
-(* The website claim of ImportAnalytics in @antelopejs/dms-marketing, and *)
+(* The website claim of ImportAnalytics in @antelopejs/dms-marketing, and*)
 (* the replay it guards. File names are under packages/dms-marketing/src/:*)
-(* claim.ts is services/analytics-import-claim.ts, import.ts is           *)
-(* services/analytics-import.ts, replay.ts is                             *)
-(* services/analytics-import-replay.ts, rollup.ts is                      *)
-(* services/rollup-write.ts and model.ts is                               *)
-(* db/models/marketing_imports.model.ts.                                  *)
-(*                                                                         *)
+(* claim.ts is services/analytics-import-claim.ts, import.ts is          *)
+(* services/analytics-import.ts, replay.ts is                            *)
+(* services/analytics-import-replay.ts, counts.ts is                     *)
+(* db/models/marketing_counts.model.ts and model.ts is                   *)
+(* db/models/marketing_imports.model.ts.                                 *)
+(*                                                                       *)
 (* Every call carries the same import id for the same website. A call    *)
-(* inserts the claim row `websiteId:` to hold the website, or watches the *)
-(* holder's token and takes the claim over once the token stays           *)
-(* unchanged (claim.ts:106-155). The holder replaces its token every 5 s  *)
-(* (claim.ts:33-66) and replays the history one UTC day at a time         *)
-(* (replay.ts:306-341).                                                   *)
-(*                                                                         *)
+(* inserts the claim row `websiteId:` to hold the website, or watches the*)
+(* holder's token and takes the claim over once the token stays          *)
+(* unchanged (claim.ts:145-194). The holder replaces its token every 5 s *)
+(* (claim.ts:72-105) and replays the history one UTC day at a time       *)
+(* (replay.ts:331-359).                                                  *)
+(*                                                                       *)
 (* One database round trip is one step, and Node runs other calls at     *)
-(* every await, so steps of different calls interleave in any order. A    *)
-(* token is unique (randomUUID), so the model records whose token the     *)
-(* claim row holds and whether it changed since a watcher read it, not    *)
-(* the token itself. When Stalls is FALSE, a holder either renews within  *)
-(* the 30 s a watcher waits or has died; when it is TRUE, a holder may    *)
-(* stop for 30 s and then resume.                                         *)
-(*                                                                         *)
-(* The funnel trails index the funnel events of `marketing_events` per   *)
-(* session (db/models/funnel_trails.model.ts). A replay's raw write adds  *)
-(* its events to them, and a backfill walk adds the events it reads, under *)
-(* a generation that `discardUncommitted` moves before and after it deletes*)
-(* events (services/funnels/trail-backfill.ts). These steps change only   *)
-(* the trail variables, so the rules on the other variables keep their    *)
-(* paths.                                                                  *)
+(* every await, so steps of different calls interleave in any order. A   *)
+(* token is unique (randomUUID), so the model records whose token the    *)
+(* claim row holds and whether it changed since a watcher read it, not   *)
+(* the token itself. When Stalls is FALSE, a holder either renews within *)
+(* the 30 s a watcher waits or has died; when it is TRUE, a holder may   *)
+(* stop for 30 s and then resume.                                        *)
+(*                                                                       *)
+(* The statistics of an import's day are rows of its own origin in the   *)
+(* rollups of `marketing_counts`, and storing a day replaces them, so the*)
+(* model records whose version a day holds, not how many were added.     *)
 (***************************************************************************)
 EXTENDS Integers, FiniteSets, TLC
 
@@ -38,9 +34,7 @@ CONSTANTS
   Days,         \* UTC days of the history, 1..Days, each with events
   MaxFailures,  \* storage writes that fail in one behaviour
   MaxCrashes,   \* calls whose process dies in one behaviour
-  Stalls,       \* whether a holder can stop for 30 s and resume
-  Walks,        \* backfill walks of the website in one behaviour
-  TrailsTracked \* whether the trail steps run at all
+  Stalls        \* whether a holder can stop for 30 s and resume
 
 None == "none"
 DaySet == 1..Days
@@ -48,15 +42,17 @@ DaySet == 1..Days
 VARIABLES
   claim,     \* whose token the claim row `websiteId:` holds, or None: no row
   row,       \* status of the import row `websiteId:importId`, or "none"
-  ledger,    \* per day, the commits of the import's counters and ledger entry
+  named,     \* the days the import row names as counted (`countedDays`)
+  namings,   \* per day, how many writes named it
+  stats,     \* per day, the call whose statistics are stored, or None
   raw,       \* per day, the calls whose raw events and sessions are stored
   everDone,  \* the import row has said "done"
   pc,        \* where each call is
-  holds,     \* holdClaim's `token` is set (claim.ts:38, 59)
-  seen,      \* the holder of the claim the call read as `owner` (claim.ts:135)
+  holds,     \* holdClaim's `token` is set (claim.ts:77, 98)
+  seen,      \* the holder of the claim the call read as `owner` (claim.ts:174)
   moved,     \* the claim's token changed since the call read `owner`
-  resuming,  \* `current !== undefined` (import.ts:437)
-  counted,   \* the days the ledger named when the call read it (replay.ts:319)
+  resuming,  \* `resumed !== undefined` (import.ts:438)
+  counted,   \* the days the call knows the row names (import.ts:438)
   day,       \* the day the call replays next
   answer,    \* what the call returned, or "error" when it rejected
   failed,    \* the call met a storage failure
@@ -64,40 +60,36 @@ VARIABLES
   crashes,
   lost,      \* its import-row insert or fenced resume failed
   fence,     \* the import row's fence: the count of fenced writes
-  fenceOf,   \* the fence the call last read or wrote
-  trail,     \* per day, the calls whose raw rows the funnel trails hold
-  gen,       \* the website's backfill generation
-  listed,    \* per call, per day, the raw rows its discard listed
-  tail,      \* per call, the discard's steps left after its deletes
-  walks,     \* backfill walks begun
-  wpc,       \* where the backfill walk is
-  wgen,      \* the generation the walk began in
-  wread,     \* per day, the raw rows the walk read
-  wrote      \* per day, the trail entries the walk's flush added
+  fenceOf    \* the fence the call last read or wrote
 
-trailVars == <<trail, gen, listed, tail, walks, wpc, wgen, wread, wrote>>
+(* What the replay wrote: the import row's list of days, the statistics  *)
+(* and the raw rows.                                                     *)
+data == <<named, namings, stats, raw>>
 
-vars == <<claim, row, ledger, raw, everDone, pc, holds, seen, moved, resuming,
-          counted, day, answer, failed, failures, crashes, lost, fence,
-          fenceOf, trail, gen, listed, tail, walks, wpc, wgen, wread, wrote>>
+vars == <<claim, row, named, namings, stats, raw, everDone, pc, holds, seen,
+          moved, resuming, counted, day, answer, failed, failures, crashes,
+          lost, fence, fenceOf>>
 
 PCs == {"idle", "insert", "readOwner", "ownerFinished", "releaseOwner", "watch",
         "takeover", "current", "releaseSkip", "writeRow", "readBack",
-        "releaseFound", "releaseErr", "ledger", "discard", "check", "write",
-        "commit", "markDone", "release", "markFailed", "releaseFailed", "end",
+        "releaseFound", "releaseErr", "discard", "recheck", "clear", "check",
+        "write", "commit", "store", "name", "markDone", "release", "markFailed", "releaseFailed", "end",
         "crashed"}
 
-(* From acquiring the claim until release() clears the interval.          *)
+(* From acquiring the claim until release() clears the interval.         *)
 Holding == {"current", "releaseSkip", "writeRow", "readBack", "releaseFound",
-            "releaseErr", "ledger", "discard", "check", "write", "commit",
-            "markDone", "release", "markFailed", "releaseFailed"}
+            "releaseErr", "discard", "recheck", "clear", "check", "write",
+            "commit", "store",
+            "name", "markDone", "release", "markFailed", "releaseFailed"}
 
 Answers == {"none", "imported", "in_progress", "skipped", "error"}
 
 Init ==
   /\ claim = None
   /\ row = "none"
-  /\ ledger = [d \in DaySet |-> 0]
+  /\ named = {}
+  /\ namings = [d \in DaySet |-> 0]
+  /\ stats = [d \in DaySet |-> None]
   /\ raw = [d \in DaySet |-> {}]
   /\ everDone = FALSE
   /\ pc = [c \in Calls |-> "idle"]
@@ -114,21 +106,15 @@ Init ==
   /\ lost = [c \in Calls |-> FALSE]
   /\ fence = 0
   /\ fenceOf = [c \in Calls |-> 0]
-  /\ trail = [d \in DaySet |-> {}]
-  /\ gen = 0
-  /\ listed = [c \in Calls |-> [d \in DaySet |-> {}]]
-  /\ tail = [c \in Calls |-> "none"]
-  /\ walks = 0
-  /\ wpc = "idle"
-  /\ wgen = 0
-  /\ wread = [d \in DaySet |-> {}]
-  /\ wrote = [d \in DaySet |-> {}]
 
 TypeOK ==
   /\ claim \in Calls \cup {None}
   /\ row \in {"none", "running", "done", "failed"}
   /\ fence \in Nat
-  /\ \A d \in DaySet : ledger[d] \in Nat /\ raw[d] \subseteq Calls
+  /\ named \subseteq DaySet
+  /\ \A d \in DaySet : /\ namings[d] \in Nat
+                       /\ stats[d] \in Calls \cup {None}
+                       /\ raw[d] \subseteq Calls
   /\ \A c \in Calls :
        /\ pc[c] \in PCs
        /\ seen[c] \in Calls \cup {None}
@@ -137,21 +123,14 @@ TypeOK ==
        /\ answer[c] \in Answers
        /\ lost[c] \in BOOLEAN
        /\ fenceOf[c] \in Nat
-       /\ tail[c] \in {"none", "fence", "forget"}
-       /\ \A d \in DaySet : listed[c][d] \subseteq Calls
-  /\ gen \in Nat
-  /\ walks \in 0..Walks
-  /\ wpc \in {"idle", "read", "flush", "write", "check", "forget"}
-  /\ \A d \in DaySet :
-       trail[d] \cup wread[d] \cup wrote[d] \subseteq Calls
 
-(* The first day from `from` on that the ledger read did not name.       *)
-NextDay(from, named) ==
-  LET left == {d \in from..Days : d \notin named}
+(* The first day from `from` on that is not among the counted ones.      *)
+NextDay(from, done) ==
+  LET left == {d \in from..Days : d \notin done}
   IN IF left = {} THEN Days + 1 ELSE CHOOSE d \in left : \A e \in left : d <= e
 
-(* The claim row got a new token, or appeared or went: every earlier read *)
-(* of `owner` is now stale.                                               *)
+(* The claim row got a new token, or appeared or went: every earlier read*)
+(* of `owner` is now stale.                                              *)
 Touch == moved' = [w \in Calls |-> TRUE]
 
 Go(c, to) == pc' = [pc EXCEPT ![c] = to]
@@ -160,32 +139,32 @@ Finish(c, result) ==
   /\ pc' = [pc EXCEPT ![c] = "end"]
   /\ answer' = [answer EXCEPT ![c] = result]
 
-(* release(): stops renewing, then deletes the claim row only while it    *)
-(* still holds this call's token, and throws when the delete is not       *)
-(* confirmed (claim.ts:60-64, model.ts:103-115). Every caller ignores that *)
-(* error or rejects anyway, so the model leaves it out.                   *)
+(* release(): stops renewing, then deletes the claim row only while it   *)
+(* still holds this call's token, and throws when the delete is not      *)
+(* confirmed (claim.ts:99-103, model.ts:104-116). Every caller ignores that*)
+(* error or rejects anyway, so the model leaves it out.                  *)
 ReleaseApplies(c) ==
   IF holds[c] /\ claim = c
   THEN claim' = None /\ Touch
   ELSE UNCHANGED <<claim, moved>>
 
-Frozen == /\ UNCHANGED <<row, ledger, raw, everDone, resuming, counted, day,
+Frozen == /\ UNCHANGED <<row, everDone, resuming, counted, day,
                          failed, failures, crashes, lost, fence, fenceOf>>
-          /\ UNCHANGED trailVars
+          /\ UNCHANGED data
 
-(* A fenced write applies while the row still carries the fence    *)
-(* the call last read or wrote, and installs a fresh one (model.ts:72-101).*)
+(* A fenced write applies while the row still carries the fence          *)
+(* the call last read or wrote, and installs a fresh one (model.ts:73-102).*)
 Fenced(c) == fence = fenceOf[c]
 
 NewFence(c) ==
   /\ fence' = fence + 1
   /\ fenceOf' = [fenceOf EXCEPT ![c] = fence + 1]
 
-(* ------------------------------ acquiring ------------------------------ *)
+(* ------------------------------ acquiring ------------------------------*)
 
-(* `applied = get(rowId)`: a done import answers "skipped" before it      *)
-(* touches the claim (import.ts:393-396, 233-252). A running or failed    *)
-(* one is resumable, since every row here is ledgered (import.ts:228-231).*)
+(* `applied = get(rowId)`: a done import answers "skipped" before it     *)
+(* touches the claim (import.ts:394-397, 234-253). A running or failed   *)
+(* one is resumable, since every row here is ledgered (import.ts:229-232).*)
 Begin(c) ==
   /\ pc[c] = "idle"
   /\ IF row = "done"
@@ -194,7 +173,7 @@ Begin(c) ==
   /\ UNCHANGED <<claim, holds, seen, moved>>
   /\ Frozen
 
-(* The plain insert of the claim row elects the writer (claim.ts:130-131).*)
+(* The plain insert of the claim row elects the writer (claim.ts:169-170).*)
 InsertClaim(c) ==
   /\ pc[c] = "insert"
   /\ IF claim = None
@@ -206,11 +185,11 @@ InsertClaim(c) ==
   /\ UNCHANGED <<seen, answer>>
   /\ Frozen
 
-(* `owner = get(claimRow._id)`; no row means the holder whose row the     *)
-(* insert hit has released it since, so the call inserts again            *)
-(* (claim.ts:135-140). The third such loss answers `unseen`, refused by   *)
-(* importAnalytics (import.ts:428-429); each loss needs another call's    *)
-(* claim to come and go, so a call with two others never gets there.      *)
+(* `owner = get(claimRow._id)`; no row means the holder whose row the    *)
+(* insert hit has released it since, so the call inserts again           *)
+(* (claim.ts:174-179). The third such loss answers `unseen`, refused by  *)
+(* importAnalytics (import.ts:429-430); each loss needs another call's   *)
+(* claim to come and go, so a call with two others never gets there.     *)
 ReadOwner(c) ==
   /\ pc[c] = "readOwner"
   /\ IF claim = None
@@ -221,17 +200,17 @@ ReadOwner(c) ==
   /\ UNCHANGED <<claim, holds, answer>>
   /\ Frozen
 
-(* ownerFinished reads the import row: a done import's holder stopped     *)
-(* before releasing (claim.ts:142, 90-96). Otherwise the owner holds this *)
-(* same ledgered import, so the call watches it (claim.ts:144-147).      *)
+(* ownerFinished reads the import row: a done import's holder stopped    *)
+(* before releasing (claim.ts:181, 129-135). Otherwise the owner holds this*)
+(* same ledgered import, so the call watches it (claim.ts:183-186).      *)
 OwnerFinished(c) ==
   /\ pc[c] = "ownerFinished"
   /\ Go(c, IF row = "done" THEN "releaseOwner" ELSE "watch")
   /\ UNCHANGED <<claim, holds, seen, moved, answer>>
   /\ Frozen
 
-(* releaseClaim(owner token), errors ignored, then insert again           *)
-(* (claim.ts:143, model.ts:103-115).                                       *)
+(* releaseClaim(owner token), errors ignored, then insert again          *)
+(* (claim.ts:182, model.ts:104-116).                                     *)
 ReleaseOwner(c) ==
   /\ pc[c] = "releaseOwner"
   /\ IF claim # None /\ ~moved[c]
@@ -241,9 +220,9 @@ ReleaseOwner(c) ==
   /\ UNCHANGED <<holds, seen, answer>>
   /\ Frozen
 
-(* One poll of watchClaim: the row is gone, so insert again; its token    *)
-(* changed, so the owner is alive and the call answers "in_progress"      *)
-(* (claim.ts:79-81, 148, import.ts:425-427).                              *)
+(* One poll of watchClaim: the row is gone, so insert again; its token   *)
+(* changed, so the owner is alive and the call answers "in_progress"     *)
+(* (claim.ts:118-120, 187, import.ts:426-428).                           *)
 Poll(c) ==
   /\ pc[c] = "watch"
   /\ \/ /\ claim = None
@@ -253,9 +232,9 @@ Poll(c) ==
   /\ UNCHANGED <<claim, holds, seen, moved>>
   /\ Frozen
 
-(* After 30 polls with the token unchanged the watcher judges the holder  *)
-(* stopped (claim.ts:77-83). A live holder renews every 5 s, so without   *)
-(* stalls that happens only once the holder's process died.               *)
+(* After 30 polls with the token unchanged the watcher judges the holder *)
+(* stopped (claim.ts:116-122). A live holder renews every 5 s, so without*)
+(* stalls that happens only once the holder's process died.              *)
 GiveUp(c) ==
   /\ pc[c] = "watch"
   /\ claim # None /\ ~moved[c]
@@ -264,8 +243,8 @@ GiveUp(c) ==
   /\ UNCHANGED <<claim, holds, seen, moved, answer>>
   /\ Frozen
 
-(* swapClaim(owner token): taken, it holds; lost, the owner is alive      *)
-(* (claim.ts:150-151, model.ts:55-70).                                    *)
+(* swapClaim(owner token): taken, it holds; lost, the owner is alive     *)
+(* (claim.ts:189-190, model.ts:56-71).                                   *)
 TakeOver(c) ==
   /\ pc[c] = "takeover"
   /\ IF claim # None /\ ~moved[c]
@@ -277,11 +256,11 @@ TakeOver(c) ==
   /\ UNCHANGED seen
   /\ Frozen
 
-(* ------------------------------ holding -------------------------------- *)
+(* ------------------------------ holding --------------------------------*)
 
-(* The renewal: swapClaim(token) replaces the holder's own token; failed, *)
-(* a read finds another token and clears `token`, so isHeld() turns false *)
-(* (claim.ts:40-57).                                                      *)
+(* The renewal: swapClaim(token) replaces the holder's own token; failed,*)
+(* a read finds another token and clears `token`, so isHeld() turns false*)
+(* (claim.ts:79-96).                                                     *)
 Renew(c) ==
   /\ pc[c] \in Holding /\ holds[c]
   /\ IF claim = c
@@ -290,8 +269,10 @@ Renew(c) ==
   /\ UNCHANGED <<claim, pc, seen, answer>>
   /\ Frozen
 
-(* `current = get(rowId)`: done, release and answer "skipped"; otherwise  *)
-(* resume from its fence when the row exists (import.ts:436-441).         *)
+(* `current = get(rowId)`: done, release and answer "skipped"; otherwise *)
+(* resume from its fence and the days it names when the row exists       *)
+(* (import.ts:437-441). The fence covers both: a day named since makes   *)
+(* WriteRow lose.                                                        *)
 ReadCurrent(c) ==
   /\ pc[c] = "current"
   /\ IF row = "done"
@@ -299,12 +280,13 @@ ReadCurrent(c) ==
      ELSE /\ resuming' = [resuming EXCEPT ![c] = row # "none"]
           /\ Go(c, "writeRow")
   /\ fenceOf' = [fenceOf EXCEPT ![c] = fence]
-  /\ UNCHANGED <<claim, row, ledger, raw, everDone, holds, seen, moved,
-                 counted, day, answer, failed, failures, crashes, lost, fence>>
-  /\ UNCHANGED trailVars
+  /\ counted' = [counted EXCEPT ![c] = named]
+  /\ UNCHANGED <<claim, row, everDone, holds, seen, moved, day, answer,
+                 failed, failures, crashes, lost, fence>>
+  /\ UNCHANGED data
 
 (* The release's error is ignored: another call's ownerFinished may have *)
-(* deleted the claim of this done import (import.ts:439).                 *)
+(* deleted the claim of this done import (import.ts:439).                *)
 ReleaseSkip(c) ==
   /\ pc[c] = "releaseSkip"
   /\ ReleaseApplies(c)
@@ -312,22 +294,25 @@ ReleaseSkip(c) ==
   /\ UNCHANGED <<holds, seen>>
   /\ Frozen
 
-(* A resume sets the row running while it carries the fence read; a new *)
-(* one inserts it, failing on an existing row (import.ts:449, 343-364).   *)
+(* A resume sets the row running while it carries the fence read; a new  *)
+(* one inserts it, failing on an existing row (import.ts:449, 344-365).  *)
+(* A resume then discards, a new import starts from the first day        *)
+(* (replay.ts:337-345).                                                  *)
 WriteRow(c) ==
   /\ pc[c] = "writeRow"
   /\ LET wins == IF resuming[c] THEN Fenced(c) ELSE row = "none"
      IN /\ IF wins
-           THEN row' = "running" /\ NewFence(c) /\ Go(c, "ledger")
+           THEN /\ row' = "running" /\ NewFence(c)
+                /\ Go(c, IF resuming[c] THEN "discard" ELSE "check")
            ELSE UNCHANGED <<row, fence, fenceOf>> /\ Go(c, "readBack")
         /\ lost' = [lost EXCEPT ![c] = ~wins]
-  /\ UNCHANGED <<claim, ledger, raw, everDone, holds, seen, moved, resuming,
-                 counted, day, answer, failed, failures, crashes>>
-  /\ UNCHANGED trailVars
+  /\ UNCHANGED <<claim, everDone, holds, seen, moved, resuming, counted, day,
+                 answer, failed, failures, crashes>>
+  /\ UNCHANGED data
 
 (* A call whose row insert or fenced write lost reads the row back: none *)
-(* throws; a found row answers "skipped" when done, else "in_progress"    *)
-(* since it is ledgered (import.ts:311-335, 233-252).                     *)
+(* throws; a found row answers "skipped" when done, else "in_progress"   *)
+(* since it is ledgered (import.ts:312-336, 234-253).                    *)
 ReadBack(c) ==
   /\ pc[c] = "readBack"
   /\ IF row = "none"
@@ -338,9 +323,9 @@ ReadBack(c) ==
   /\ UNCHANGED <<claim, holds, seen, moved>>
   /\ Frozen
 
-(* The release is tried twice and its error ignored, also when another    *)
-(* call took the claim over before this one renewed; the call returns     *)
-(* what it read back (import.ts:318-322).                                 *)
+(* The release is tried twice and its error ignored, also when another   *)
+(* call took the claim over before this one renewed; the call returns    *)
+(* what it read back (import.ts:319-323).                                *)
 ReleaseFound(c) ==
   /\ pc[c] = "releaseFound"
   /\ ReleaseApplies(c)

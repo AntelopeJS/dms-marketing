@@ -47,8 +47,7 @@ export interface ChannelsPayload {
  */
 export function compareHasTops(read: RollupRead): boolean {
   return read.compareRows.every(
-    (row) =>
-      row.sessions <= 0 || Object.keys(row.tops?.topChannels ?? {}).length > 0,
+    (row) => row.sessions <= 0 || Object.keys(row.tops.topChannels).length > 0,
   );
 }
 
@@ -110,7 +109,7 @@ export function campaignsReport(
   const byKey = new Map<string, CampaignRow>();
   for (const day of read.rows) {
     const index = dayIndex.get(day.day);
-    for (const [key, count] of Object.entries(day.tops?.topCampaigns ?? {})) {
+    for (const [key, count] of Object.entries(day.tops.topCampaigns)) {
       const parts = splitCampaignKey(key);
       if (!parts) {
         continue;

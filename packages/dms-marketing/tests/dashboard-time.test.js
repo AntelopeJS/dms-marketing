@@ -6,6 +6,7 @@ const {
   topGroupPayload,
 } = require("../dist/services/dashboard");
 const { deltaText } = require("../dist/services/composed");
+const { byDimension } = require("../dist/types");
 
 const DAY = 86_400_000;
 const FIRST = Date.UTC(2026, 8, 1);
@@ -23,7 +24,7 @@ function row(dayIndex, sessions) {
     customEvents: 0,
     bouncedSessions: 0,
     sessionDurationMs: 0,
-    tops: {},
+    tops: byDimension(() => ({})),
   };
 }
 
@@ -116,7 +117,11 @@ test("countries are listed whenever the period has some, GeoIP or not", () => {
   const tabs = (rows) =>
     topGroupPayload(read(rows), "audience").map((tab) => tab.id);
   assert.deepEqual(tabs([row(0, 3), row(1, 2)]), ["languages", "browsers"]);
-  const imported = { ...row(1, 2), tops: { topCountries: { BE: 2 } } };
+  const day = row(1, 2);
+  const imported = {
+    ...day,
+    tops: { ...day.tops, topCountries: { BE: 2 } },
+  };
   assert.deepEqual(tabs([row(0, 3), imported]), [
     "countries",
     "languages",

@@ -186,7 +186,7 @@ async function writeStatus(target: MarketingExperimentStatus): Promise<void> {
 
 const unseenSteps = computed(() => {
   const computation = current.value?.computation
-  if (!computation || computation.events === 0 || current.value?.incomplete) {
+  if (!computation || computation.events === 0) {
     return []
   }
   return computation.steps

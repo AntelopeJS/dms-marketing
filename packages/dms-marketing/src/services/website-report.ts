@@ -1,10 +1,10 @@
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import {
   FunnelsModel,
+  MarketingCountsModel,
   MarketingEventsModel,
   MarketingSessionsModel,
   PageSnapshotsModel,
-  WebsiteStatisticsModel,
 } from "@/db";
 import type { Website } from "@/db/tables/websites.table";
 import { getConfig } from "@/config";
@@ -112,14 +112,16 @@ export async function websiteDeletionImpact(
   website: Website,
 ): Promise<WebsiteDeletionImpact> {
   const [days, funnels, snapshots, heatmapEvents] = await Promise.all([
-    GetModel(WebsiteStatisticsModel, website.tenantId).getCounters(website._id),
+    new MarketingCountsModel(website.tenantId).getCounters({
+      websiteId: website._id,
+    }),
     GetModel(FunnelsModel, website.tenantId).listByWebsite(website._id),
     GetModel(PageSnapshotsModel, website.tenantId).countByWebsite(website._id),
     new MarketingEventsModel(website.tenantId).countHeatmapEvents(website._id),
   ]);
   return {
-    sessions: days.reduce((sum, day) => sum + (day.sessions ?? 0), 0),
-    pageviews: days.reduce((sum, day) => sum + (day.pageviews ?? 0), 0),
+    sessions: days.reduce((sum, day) => sum + day.sessions, 0),
+    pageviews: days.reduce((sum, day) => sum + day.pageviews, 0),
     since: days.length > 0 ? Math.min(...days.map((day) => day.day)) : null,
     funnels: funnels.length,
     snapshots,

@@ -4,7 +4,7 @@ import {
   MS_PER_DAY,
 } from "@/types/constants";
 import { queryString, type QueryParameter } from "./query-param";
-import { getUtcMidnight } from "./rollup-write";
+import { getUtcMidnight } from "./counts";
 
 /** First UTC midnight of an N-day window ending today. */
 export function periodStart(days: number): Date {

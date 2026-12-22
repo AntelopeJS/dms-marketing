@@ -7,22 +7,11 @@ const dir = path.dirname(fileURLToPath(import.meta.url));
 
 /** The findings of each configuration, with the states in TLC's shortest counterexample, in run order. */
 const CONFIGS = {
-  Crash: { ci: { TrailsFollowRaw: 23 }, full: { TrailsFollowRaw: 23 } },
+  Crash: { ci: {}, full: {} },
   Stall: {
-    ci: {
-      OneWriter: 16,
-      CountedOnce: 22,
-      StoredOnce: 27,
-      TrailsFollowRaw: 26,
-    },
-    full: {
-      OneWriter: 16,
-      CountedOnce: 22,
-      StoredOnce: 27,
-      NothingLost: 38,
-    },
+    ci: { OneWriter: 14, StoredOnce: 29 },
+    full: { OneWriter: 14, StoredOnce: 30, NothingLost: 37 },
   },
-  Trails: { ci: {}, full: {} },
 };
 
 const args = process.argv.slice(2);

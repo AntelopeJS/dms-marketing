@@ -3,7 +3,7 @@ const { mock } = require("node:test");
 const test = it;
 const { Events } = require("@antelopejs/interface-core/modules");
 const models = require("@antelopejs/interface-database-decorators/model");
-const { MarketingSessionsModel } = require("../dist/db");
+const { MarketingCountsModel, MarketingSessionsModel } = require("../dist/db");
 const { importAnalytics } = require("../dist/services/analytics-import");
 const { processCollectBatch } = require("../dist/services/collect");
 const MINUTE = 60_000;
@@ -239,7 +239,7 @@ describe("an analytics import's chronology", () => {
     const before = structuredClone({
       events: store().events,
       sessions: store().sessions,
-      stats: [...store().stats],
+      days: dayRows(site._id),
     });
     await assert.rejects(
       importAnalytics(batch("earlier", 10)),
@@ -253,7 +253,7 @@ describe("an analytics import's chronology", () => {
       {
         events: store().events,
         sessions: store().sessions,
-        stats: [...store().stats],
+        days: dayRows(site._id),
       },
       before,
     );
@@ -284,12 +284,16 @@ describe("an analytics import's chronology", () => {
       pageviewsCount: 2,
       eventsCount: 2,
     });
-    const stats = [...store().stats.values()][0];
-    Object.assign(stats, {
-      pageviews: 2,
-      bouncedSessions: 0,
-      sessionDurationMs: 20 * MINUTE,
-    });
+    await new MarketingCountsModel("default").append([
+      {
+        websiteId: site._id,
+        origin: "live",
+        at: new Date(at(0, 10, 20)),
+        pageviews: 1,
+        bouncedSessions: -1,
+        sessionDurationMs: 20 * MINUTE,
+      },
+    ]);
     assert.equal((await importAnalytics(batch("next", 25))).sessions, 0);
     assert.equal(store().sessions[0].pageviewsCount, 3);
     assert.equal(dayRows(site._id)[0].sessionDurationMs, 25 * MINUTE);

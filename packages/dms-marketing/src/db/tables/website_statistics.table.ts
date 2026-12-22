@@ -6,24 +6,20 @@ import {
 } from "@antelopejs/interface-database-decorators";
 import { TENANT_SCHEMA_NAME } from "@antelopejs/interface-dms/constants";
 import type { TopDimension, TopEntries } from "@/types";
+import type { ImportedDay } from "./marketing_imports.table";
 
 export const websiteStatisticsTableName = "marketing_website_statistics";
 
 /** An import counted in a day row, and what it counted there. */
-export interface AppliedImport {
+export interface AppliedImport extends Omit<ImportedDay, "day"> {
   importId: string;
-  sessions: number;
-  events: number;
-  dropped: number;
 }
 
 /**
- * Daily rollup: one row per website and UTC day, addressed by primary key
- * (`_id` = `websiteId:day`) so the scalar counters can be native server-side
- * increments — concurrent collect batches, including on parallel instances,
- * each add their own delta instead of overwriting the row. The top-N maps
- * are the one part that stays a read-merge-write: they carry dynamic keys
- * with cap-based eviction, which no increment can express.
+ * The daily statistics releases up to 0.16.0 counted, one row per website and
+ * UTC day (`_id` = `websiteId:day`). Nothing writes a row here any more:
+ * `services/statistics-copy` copies them into the rollups of
+ * `marketing_counts`, and they go with their website or workspace.
  */
 @RegisterTable(websiteStatisticsTableName, TENANT_SCHEMA_NAME)
 export class WebsiteStatistics extends Table {
@@ -31,8 +27,7 @@ export class WebsiteStatistics extends Table {
   @Field("string")
   declare websiteId: string;
 
-  /** Timestamp at midnight UTC (ms). Indexed: both retention passes (row
-   * deletion, top-map emptying) bound on it alone. */
+  /** Timestamp at midnight UTC (ms). */
   @Index()
   @Field("number")
   declare day: number;
@@ -57,16 +52,11 @@ export class WebsiteStatistics extends Table {
   @Field("number")
   declare sessionDurationMs?: number;
 
-  /** One map per `TOP_DIMENSIONS` entry, in one field so the dimension list
-   * stays declared in a single place. Emptied past `TOP_MAPS_RETENTION_DAYS`
-   * by the retention prune; the scalars above keep the full retention. */
+  /** One map per list of top values. A row older than a list lacks its map. */
   @Field("any")
-  declare tops: Record<TopDimension, TopEntries>;
+  declare tops?: Partial<Record<TopDimension, TopEntries>>;
 
-  /**
-   * The imports already counted in this row. Written in the same write as their
-   * counters, so a day is counted once wherever an import stopped.
-   */
+  /** The imports counted in this row, which one of them reads to resume. */
   @Field("any")
   declare appliedImports?: AppliedImport[];
 }

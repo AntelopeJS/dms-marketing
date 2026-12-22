@@ -1,15 +1,14 @@
 /**
  * The top-N dimensions a rollup day carries, in wire order. Single source of
- * truth for the empty maps, the delta application, the retention trim and
- * the overview read: adding a dimension is this entry plus its extractor in
- * `services/collect`. `topPages` counts pageviews and `topEvents` counts
- * custom events by name; the others count sessions, once per visit —
- * `topExitPages` by moving that one count onto
+ * truth for what a batch counts and for the overview read: adding a dimension
+ * is this entry plus its extractor in `services/collect`. `topPages` counts
+ * pageviews and `topEvents` counts custom events by name; the others count
+ * sessions, once per visit — `topExitPages` by moving that one count onto
  * each batch's new exit page. `topCampaigns` keys are composite
  * source × medium × campaign triples (see `services/acquisition`) and
  * `topChannels` keys the MARKETING_CHANNELS classification.
  */
-const TOP_DIMENSIONS = [
+export const TOP_DIMENSIONS = [
   "topPages",
   "topEntryPages",
   "topExitPages",
@@ -108,8 +107,8 @@ export interface MarketingDayCounters {
 /**
  * One day of aggregated marketing activity for a website. `day` is the
  * timestamp at midnight UTC (ms), matching dms-api's DayStatistics so the
- * chart plumbing can be shared. Past TOP_MAPS_RETENTION_DAYS the maps are
- * emptied and the scalars kept, which keeps every rollup row bounded.
+ * chart plumbing can be shared. Past TOP_MAPS_RETENTION_DAYS the maps are empty
+ * and the scalars kept.
  */
 export type MarketingDayStatistics = MarketingDayCounters &
   Record<TopDimension, TopEntries>;

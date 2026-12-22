@@ -1,6 +1,4 @@
-import { GetModel } from "@antelopejs/interface-database-decorators";
-import { WebsiteStatisticsModel } from "@/db";
-import type { WebsiteStatistics } from "@/db/tables/website_statistics.table";
+import { MarketingCountsModel, type WebsiteDay } from "@/db";
 import type { Website } from "@/db/tables/websites.table";
 import {
   byDimension,
@@ -20,7 +18,7 @@ export type RollupTotals = Omit<MarketingDayCounters, "day">;
  */
 export interface RollupRead {
   window: QueryWindow;
-  rows: WebsiteStatistics[];
+  rows: WebsiteDay[];
   compare: QueryWindow | null;
   /**
    * The comparison rows every change is computed from: while the read
@@ -28,9 +26,9 @@ export interface RollupRead {
    * comparison counts for the same share of its day (see {@link elapsedShare}),
    * so a day half gone is not set against a whole one.
    */
-  compareRows: WebsiteStatistics[];
+  compareRows: WebsiteDay[];
   /** The comparison rows as stored, the whole days a chart draws. */
-  compareDays: WebsiteStatistics[];
+  compareDays: WebsiteDay[];
 }
 
 const EMPTY_TOTALS: RollupTotals = {
@@ -42,15 +40,25 @@ const EMPTY_TOTALS: RollupTotals = {
   sessionDurationMs: 0,
 };
 
-export async function readRollups(
-  website: Website,
-  window: QueryWindow,
-): Promise<WebsiteStatistics[]> {
-  return GetModel(WebsiteStatisticsModel, website.tenantId).getDaysBetween(
-    website._id,
-    window.firstDay,
-    window.lastDay,
-  );
+const readsUnderWay = new Map<string, Promise<WebsiteDay[]>>();
+
+/**
+ * The days of a window, oldest first. Every block of a page asks for the same
+ * window at once, and an event store counts new events again for each read that
+ * starts before the first one ends, so a call joins the read already under way.
+ */
+export function readRollups(
+  { _id: websiteId, tenantId }: Website,
+  { firstDay, lastDay }: QueryWindow,
+): Promise<WebsiteDay[]> {
+  const id = JSON.stringify([tenantId, websiteId, firstDay, lastDay]);
+  const underWay = readsUnderWay.get(id);
+  if (underWay) return underWay;
+  const read = new MarketingCountsModel(tenantId)
+    .getDays({ websiteId, firstDay, lastDay })
+    .finally(() => readsUnderWay.delete(id));
+  readsUnderWay.set(id, read);
+  return read;
 }
 
 export async function readRollupsWithComparison(
@@ -82,35 +90,28 @@ function scaleEntries(entries: TopEntries, share: number): TopEntries {
 }
 
 /** A day's counts cut to `share` of it, as if read that far into the day. */
-function scaleRow(row: WebsiteStatistics, share: number): WebsiteStatistics {
-  const stored = row.tops;
-  const tops = stored
-    ? byDimension((dimension) => {
-        const entries = stored[dimension];
-        return entries ? scaleEntries(entries, share) : entries;
-      })
-    : stored;
-  return Object.assign({}, row, {
+function scaleRow(row: WebsiteDay, share: number): WebsiteDay {
+  return {
+    day: row.day,
     pageviews: row.pageviews * share,
     sessions: row.sessions * share,
     newVisitors: row.newVisitors * share,
     customEvents: row.customEvents * share,
-    bouncedSessions: (row.bouncedSessions ?? 0) * share,
-    sessionDurationMs: (row.sessionDurationMs ?? 0) * share,
-    tops,
-  });
+    bouncedSessions: row.bouncedSessions * share,
+    sessionDurationMs: row.sessionDurationMs * share,
+    tops: byDimension((dimension) => scaleEntries(row.tops[dimension], share)),
+  };
 }
 
-export function sumRollups(rows: readonly WebsiteStatistics[]): RollupTotals {
+export function sumRollups(rows: readonly WebsiteDay[]): RollupTotals {
   return rows.reduce<RollupTotals>(
     (totals, row) => ({
       pageviews: totals.pageviews + row.pageviews,
       sessions: totals.sessions + row.sessions,
       newVisitors: totals.newVisitors + row.newVisitors,
       customEvents: totals.customEvents + row.customEvents,
-      bouncedSessions: totals.bouncedSessions + (row.bouncedSessions ?? 0),
-      sessionDurationMs:
-        totals.sessionDurationMs + (row.sessionDurationMs ?? 0),
+      bouncedSessions: totals.bouncedSessions + row.bouncedSessions,
+      sessionDurationMs: totals.sessionDurationMs + row.sessionDurationMs,
     }),
     { ...EMPTY_TOTALS },
   );
@@ -118,9 +119,9 @@ export function sumRollups(rows: readonly WebsiteStatistics[]): RollupTotals {
 
 /** One value per day of the window, days without a row at zero. */
 export function dailyValues(
-  rows: readonly WebsiteStatistics[],
+  rows: readonly WebsiteDay[],
   window: QueryWindow,
-  pick: (row: WebsiteStatistics) => number,
+  pick: (row: WebsiteDay) => number,
 ): number[] {
   const byDay = new Map(rows.map((row) => [row.day, row]));
   return windowDays(window).map((day) => {
@@ -131,12 +132,12 @@ export function dailyValues(
 
 /** Sum one dimension's per-day maps over the rows. */
 export function mergeDimension(
-  rows: ReadonlyArray<Pick<WebsiteStatistics, "tops">>,
+  rows: ReadonlyArray<Pick<WebsiteDay, "tops">>,
   dimension: TopDimension,
 ): TopEntries {
   const merged: TopEntries = {};
   for (const row of rows) {
-    for (const [key, count] of Object.entries(row.tops?.[dimension] ?? {})) {
+    for (const [key, count] of Object.entries(row.tops[dimension])) {
       merged[key] = (merged[key] ?? 0) + count;
     }
   }
@@ -148,6 +149,10 @@ export interface RankedEntry {
   value: number;
 }
 
+/**
+ * The entries that count something, highest first. A day can hold a count of
+ * zero or less: what it took back from an earlier day.
+ */
 export function rankEntries(
   entries: TopEntries,
   limit?: number,

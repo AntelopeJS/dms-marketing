@@ -1,8 +1,7 @@
 import type { StatGroupItem } from "@antelopejs/interface-dms/base/stat-group";
 import type { BlockText } from "@antelopejs/interface-dms/base/types/composed-text";
 import { GetModel } from "@antelopejs/interface-database-decorators";
-import { FunnelsModel } from "@/db";
-import type { WebsiteStatistics } from "@/db/tables/website_statistics.table";
+import { FunnelsModel, type WebsiteDay } from "@/db";
 import type { Website } from "@/db/tables/websites.table";
 import type { TopDimension } from "@/types";
 import {
@@ -42,7 +41,7 @@ const KPI_METRICS = {
 
 export type KpiMetric = keyof typeof KPI_METRICS;
 
-const ROW_METRICS: Record<KpiMetric, (row: WebsiteStatistics) => number> = {
+const ROW_METRICS: Record<KpiMetric, (row: WebsiteDay) => number> = {
   pageviews: (row) => row.pageviews,
   sessions: (row) => row.sessions,
   "new-visitors": (row) => row.newVisitors,
@@ -133,7 +132,7 @@ interface Curves {
  * current one: the dashed line reads "the same point of the last period".
  */
 function dayPoints(
-  rows: readonly WebsiteStatistics[],
+  rows: readonly WebsiteDay[],
   window: QueryWindow,
   axis: QueryWindow,
   metric: KpiMetric,

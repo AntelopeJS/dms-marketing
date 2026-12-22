@@ -10,12 +10,20 @@ export const marketingImportsTableName = "marketing_imports";
 
 export type ImportStatus = "running" | "done" | "failed";
 
+/** A UTC day an import counted, and what it counted there. */
+export interface ImportedDay {
+  day: number;
+  sessions: number;
+  events: number;
+  dropped: number;
+}
+
 /**
  * One analytics import (`ImportAnalytics`) applied to a website, keyed by
  * website and import id: the row is claimed before the first event is
  * written, and a completed import id is never replayed, even across instances.
  * An import that stopped part-way is resumed by the next call with its id, from
- * the days the rollup ledger does not name (`WebsiteStatistics.appliedImports`).
+ * the days `countedDays` does not name.
  */
 @RegisterTable(marketingImportsTableName, TENANT_SCHEMA_NAME)
 export class MarketingImport extends Table {
@@ -67,8 +75,16 @@ export class MarketingImport extends Table {
   declare fence?: string;
 
   /**
-   * The import writes through the rollup ledger, which is what lets it resume.
-   * Rows older than the ledger have partial writes nothing can tell apart.
+   * The days counted so far, each named once its statistics are stored. An
+   * import 0.16.0 started names its first days in the statistics rows instead
+   * (`WebsiteStatistics.appliedImports`).
+   */
+  @Field("any")
+  declare countedDays?: ImportedDay[];
+
+  /**
+   * The import names the days it counted, which is what lets it resume. Rows
+   * without this have partial writes nothing can tell apart.
    */
   @Field("boolean")
   declare ledgered?: boolean;

@@ -114,7 +114,6 @@ const noExposure = computed(
 const insufficient = computed(
   () =>
     !noExposure.value &&
-    !props.results.incomplete &&
     arms.value.length > 0 &&
     arms.value.slice(1).every((arm) => arm.significant === null),
 )
@@ -289,13 +288,6 @@ const withheldCounts = computed(() =>
       icon="i-ph-scales"
       :title="t('page.marketing.experiment.srm_title')"
       :description="srmLine"
-    />
-    <DmsNoticeBanner
-      v-if="results.incomplete"
-      tone="warning"
-      icon="i-ph-hourglass"
-      :title="t('page.marketing.experiment.incomplete_title')"
-      :description="t('page.marketing.experiment.incomplete_description')"
     />
 
     <section v-if="noExposure" class="dms-card flex flex-col gap-3 p-5">

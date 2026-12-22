@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const { mock } = require("node:test");
 const test = it;
 const models = require("@antelopejs/interface-database-decorators/model");
-const { MarketingImportsModel, WebsiteStatisticsModel } = require("../dist/db");
+const { MarketingImportsModel } = require("../dist/db");
 const { importAnalytics } = require("../dist/services/analytics-import");
 const {
   NOW,
@@ -65,19 +65,17 @@ describe("an analytics import whose stalled holder finishes after the takeover",
   test("a taker that read the import running answers skipped once the stalled holder marks it done", async () => {
     const site = website("finished-late");
     const rowId = `${site._id}:history`;
-    const statistics = models.GetModel(WebsiteStatisticsModel);
-    const insertDay = statistics.insert.bind(statistics);
+    const { writes } = store().counts;
+    const storeDays = writes.storeDays;
     const holderCommitted = Promise.withResolvers();
     const holderResumes = Promise.withResolvers();
-    let dayInserts = 0;
+    let daysStored = 0;
     mock.method(
-      statistics,
-      "insert",
-      /** @param {import("../dist/db").WebsiteStatistics} row */ async (
-        row,
-      ) => {
-        await insertDay(row);
-        if (++dayInserts === 2) {
+      writes,
+      "storeDays",
+      /** @param {Parameters<typeof storeDays>} args */ async (...args) => {
+        await storeDays(...args);
+        if (++daysStored === 2) {
           holderCommitted.resolve();
           await holderResumes.promise;
         }
