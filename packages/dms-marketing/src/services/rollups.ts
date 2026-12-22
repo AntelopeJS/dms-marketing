@@ -40,15 +40,25 @@ const EMPTY_TOTALS: RollupTotals = {
   sessionDurationMs: 0,
 };
 
-export async function readRollups(
-  website: Website,
-  window: QueryWindow,
+const readsUnderWay = new Map<string, Promise<WebsiteDay[]>>();
+
+/**
+ * The days of a window, oldest first. Every block of a page asks for the same
+ * window at once, and an event store counts new events again for each read that
+ * starts before the first one ends, so a call joins the read already under way.
+ */
+export function readRollups(
+  { _id: websiteId, tenantId }: Website,
+  { firstDay, lastDay }: QueryWindow,
 ): Promise<WebsiteDay[]> {
-  return new MarketingCountsModel(website.tenantId).getDays({
-    websiteId: website._id,
-    firstDay: window.firstDay,
-    lastDay: window.lastDay,
-  });
+  const id = JSON.stringify([tenantId, websiteId, firstDay, lastDay]);
+  const underWay = readsUnderWay.get(id);
+  if (underWay) return underWay;
+  const read = new MarketingCountsModel(tenantId)
+    .getDays({ websiteId, firstDay, lastDay })
+    .finally(() => readsUnderWay.delete(id));
+  readsUnderWay.set(id, read);
+  return read;
 }
 
 export async function readRollupsWithComparison(

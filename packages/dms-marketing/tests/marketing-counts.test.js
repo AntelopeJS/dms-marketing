@@ -1,6 +1,8 @@
 const assert = require("node:assert/strict");
+const { mock } = require("node:test");
 const test = it;
 const { MarketingCountsModel } = require("../dist/db");
+const { readRollups } = require("../dist/services/rollups");
 const { byDimension } = require("../dist/types");
 const { MAX_ENTRIES_PER_TOP_MAP } = require("../dist/types/constants");
 
@@ -165,5 +167,29 @@ describe("the statistics kept as counts", () => {
       await counts.getDays({ ...daysOf(day), websiteId: "counts-other-site" }),
       [restored],
     );
+  });
+});
+
+describe("the reads of one page", () => {
+  test("blocks that ask for a window at once share one read, and the next read counts again", async () => {
+    const website = { _id: WEBSITE, tenantId: "counts-shared-read" };
+    const counts = new MarketingCountsModel(website.tenantId);
+    const window = { firstDay: TODAY - DAY, lastDay: TODAY };
+    const views = async () =>
+      (await readRollups(website, window)).map((day) => day.pageviews);
+    await counts.append([count(TODAY - DAY, { pageviews: 2 })]);
+    const getDays = mock.method(MarketingCountsModel.prototype, "getDays");
+    try {
+      assert.deepEqual(await Promise.all([views(), views(), views()]), [
+        [2],
+        [2],
+        [2],
+      ]);
+      assert.equal(getDays.mock.callCount(), 1);
+      await counts.append([count(TODAY - DAY, { pageviews: 3 })]);
+      assert.deepEqual(await views(), [5]);
+    } finally {
+      getDays.mock.restore();
+    }
   });
 });
