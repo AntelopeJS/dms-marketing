@@ -9,7 +9,10 @@ const PURE_PARTS = path.join(__dirname, "../../static/snapshot/pure-parts.ts");
  * @property {(
  *   sheet: { cssRules: unknown },
  *   base: string,
- *   scope: { querySelector(selector: string): unknown },
+ *   scope: {
+ *     querySelector(selector: string): unknown,
+ *     querySelectorAll(selector: string): Iterable<{ classList: Iterable<string> }>,
+ *   },
  * ) => unknown[] | null} sheetSegments
  * @property {(segments: unknown[]) => unknown[]} finish
  */
