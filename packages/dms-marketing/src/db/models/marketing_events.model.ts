@@ -20,6 +20,7 @@ import {
 
 const EXPORT_PAGE_SIZE = 5000;
 const FUNNEL_PAGE_SIZE = 20_000;
+const CLICK_PAGE_SIZE = 10_000;
 const NEXT_MILLISECOND = 1;
 const exposureSchema = z.object({ variation: z.string() });
 
@@ -187,7 +188,7 @@ export class MarketingEventsModel {
     const pages = this.events.export({
       ...within(query, ofUrl(query.url), ofKind("click")),
       fields: ["data"],
-      pageSize: EXPORT_PAGE_SIZE,
+      pageSize: CLICK_PAGE_SIZE,
     });
     for await (const page of pages) {
       for (const { data } of page) {
