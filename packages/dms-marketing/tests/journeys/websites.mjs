@@ -94,6 +94,22 @@ export const journeys = [
     },
   },
   {
+    id: "a-website-picker-lists-the-sites-by-name",
+    title: "the websites a relation picker offers come by name, the first page holding the first names, and a request that names a sort keeps it",
+    entryPoint: "GET /api/marketing/tables/websites/select",
+    async run(/** @type {Ctx} */ ctx) {
+      for (const letter of ["G", "C", "K", "A", "I", "E", "L", "B", "H", "D", "J", "F"]) await createSite(ctx, { name: `Site ${letter}` });
+      const names = (/** @type {{ body: unknown }} */ answer) => list(answer.body, "results").map((row) => String(row.name).replace("Site ", "")).join("");
+      const picker = await mkt(ctx, "read the picker's first page", "GET", "/tables/websites/select");
+      const descending = await mkt(ctx, "read it from the last name", "GET", "/tables/websites/select?sortKey=name&sortDirection=desc");
+      await ctx.verify("the order of the sites", [
+        same("the first ten of twelve names", names(picker), "ABCDEFGHIJ"),
+        same("every site is counted", num(picker.body, "total"), 12),
+        same("a requested sort", names(descending), "LKJIHGFEDC"),
+      ]);
+    },
+  },
+  {
     id: "an-update-changes-only-the-keys-it-carries",
     title: "PUT changes only the keys present, pauses with trackingEnabled false, and a website that does not exist is a 404",
     entryPoint: "PUT /api/marketing/websites/:id",
