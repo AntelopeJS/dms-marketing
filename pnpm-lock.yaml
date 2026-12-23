@@ -11,15 +11,18 @@ importers:
 
   .:
     devDependencies:
+      '@antelopejs/core':
+        specifier: ~1.26.0
+        version: 1.26.2
       '@antelopejs/dms':
         specifier: ~0.31.9
-        version: 0.31.16(@antelopejs/core@1.25.3)(@playwright/test@1.66.1)(bare-buffer@3.7.4)(typescript@6.0.3)
+        version: 0.31.16(@antelopejs/core@1.26.2)(@playwright/test@1.66.1)(bare-buffer@3.7.4)(typescript@6.0.3)
       '@antelopejs/dms-eslint-plugin':
         specifier: ~0.0.4
         version: 0.0.6
       '@antelopejs/dms-frontend':
         specifier: ~0.13.0
-        version: 0.13.5(@antelopejs/core@1.25.3)
+        version: 0.13.5(@antelopejs/core@1.26.2)
       '@antelopejs/interface-api':
         specifier: ~0.4.0
         version: 0.4.0(@antelopejs/interface-core@0.5.5)
@@ -83,9 +86,9 @@ packages:
   2fa@0.1.2:
     resolution: {integrity: sha512-PbQttc6USc2TmZwOPE/zlNWTJTySLt50rWhUbZgPkZ5LAOLpgShT3yclbxwHPfHGUXEjfLrTo3Lunyx8onGnXw==}
 
-  '@antelopejs/core@1.25.3':
-    resolution: {integrity: sha512-cf78oIMK5EqyIfYQGlFuClHMo5GKfzlvqeifJqc8YhA9LaYLyk5q3Ou4QQDaSRm6fyanhHRvx/w9yoeYPGjKug==}
-    engines: {node: ^20.19.0 || >=22.12.0}
+  '@antelopejs/core@1.26.2':
+    resolution: {integrity: sha512-sabs2avYJCFZ4UJswpHdBL3KAN/ZTd+Jdt+B83tEAfbf6uICephjooDz9/DlQoid9SH0Gi6KeVL27QfPcd7VSQ==}
+    engines: {node: '>=22.12.0'}
     hasBin: true
     peerDependencies:
       mocha: ^11.0.0 || ^12.0.0
@@ -2336,7 +2339,7 @@ snapshots:
       qr-image: 3.2.0
       thirty-two: 0.0.2
 
-  '@antelopejs/core@1.25.3':
+  '@antelopejs/core@1.26.2':
     dependencies:
       '@antelopejs/interface-core': 0.5.5
       '@clack/prompts': 1.9.0
@@ -2359,9 +2362,9 @@ snapshots:
 
   '@antelopejs/dms-eslint-plugin@0.0.6': {}
 
-  '@antelopejs/dms-frontend@0.13.5(@antelopejs/core@1.25.3)':
+  '@antelopejs/dms-frontend@0.13.5(@antelopejs/core@1.26.2)':
     dependencies:
-      '@antelopejs/core': 1.25.3
+      '@antelopejs/core': 1.26.2
       '@intlify/message-compiler': 11.4.29
       chokidar: 4.0.3
       commander: 13.1.0
@@ -2375,7 +2378,7 @@ snapshots:
       '@oxc-parser/binding-linux-x64-gnu': 0.160.0
       '@oxc-parser/binding-win32-x64-msvc': 0.160.0
 
-  '@antelopejs/dms@0.31.16(@antelopejs/core@1.25.3)(@playwright/test@1.66.1)(bare-buffer@3.7.4)(typescript@6.0.3)':
+  '@antelopejs/dms@0.31.16(@antelopejs/core@1.26.2)(@playwright/test@1.66.1)(bare-buffer@3.7.4)(typescript@6.0.3)':
     dependencies:
       2fa: 0.1.2
       '@antelopejs/dms-design': 0.0.5
@@ -2413,7 +2416,7 @@ snapshots:
       ua-parser-js: 2.0.11
       zod: 4.6.7
     optionalDependencies:
-      '@antelopejs/core': 1.25.3
+      '@antelopejs/core': 1.26.2
       '@antelopejs/interface-database-catalog': 0.1.2(@antelopejs/interface-core@0.5.5)
       '@antelopejs/interface-dms-automation': 0.7.5(@antelopejs/interface-core@0.5.5)
       '@antelopejs/interface-redis': 0.1.0(@antelopejs/interface-core@0.5.5)
