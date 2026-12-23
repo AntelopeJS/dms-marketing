@@ -104,12 +104,19 @@ function atRule(type, cssText) {
 
 /**
  * A scope answering `querySelector` for the selectors listed as present;
- * `throws` lists what its parser would refuse.
+ * `throws` lists what its parser would refuse. One element carries the
+ * classes both name.
  * @param {string[]} present
  * @param {string[]} [throws]
  */
 function scope(present, throws = []) {
+  const classList = [...present, ...throws].flatMap((selector) =>
+    [...selector.matchAll(/\.((?:\\.|[\w-])+)/g)].map(([, name]) =>
+      name.replaceAll("\\", ""),
+    ),
+  );
   return {
+    querySelectorAll: () => [{ classList }],
     /** @param {string} selector */
     querySelector(selector) {
       if (throws.includes(selector)) {
@@ -196,6 +203,32 @@ test("only the rules matching the document are kept", () => {
   assert.match(css, /\.button:hover/);
   assert.doesNotMatch(css, /\.unused \{/);
   assert.doesNotMatch(css, /\.tip/);
+});
+
+test("a class named in brackets or escaped does not drop the rule", () => {
+  const root = {
+    querySelectorAll: () => [{ classList: ["Card", "2xl:flex", "w-[1.5rem]"] }],
+    querySelector: () => ({}),
+  };
+  const styles = createStyleCollector();
+  const selectors = [
+    ".card:not(.absent)",
+    '.card[href=").absent"]',
+    ".card:is(:where(.absent), p)",
+    ".\\32 xl\\:flex",
+    ".w-\\[1\\.5rem\\]",
+    ".absent, .card",
+  ];
+  const segments = styles.sheetSegments(
+    sheet([...selectors, ".card .absent"].map((name) => styleRule(name))),
+    BASE,
+    root,
+  );
+  const [css] = textsOf(styles.finish([segments]));
+  assert.deepEqual(
+    css.split("\n").filter(Boolean),
+    selectors.map((name) => `${name} {  }`),
+  );
 });
 
 test("a selector the browser refuses is kept", () => {

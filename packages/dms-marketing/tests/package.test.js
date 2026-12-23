@@ -39,7 +39,7 @@ const MODULE_FILES = [
 describe("what a project installs from the registry", function () {
   this.timeout(PACK_TIMEOUT_MS);
 
-  it("the module's tarball holds the build, the dashboard layer, the agent skill, the bundled browser scripts and every path its manifest points at, without build info or the browser sources", () => {
+  it("the module's tarball holds the build, the dashboard layer, the agent skill, the bundled browser scripts and every path its manifest points at, without build info, source maps, the browser sources or the layer's tests and lockfile", () => {
     const { files, manifest } = packed("packages/dms-marketing");
     const root = manifest.exports?.["."];
     for (const target of [
@@ -61,8 +61,10 @@ describe("what a project installs from the registry", function () {
     ]);
     assert.deepEqual(manifest.antelopeJs?.skills, ["./skills"]);
     assert.deepEqual(
-      files.filter(
-        (file) => file.endsWith(".tsbuildinfo") || file.startsWith("static/"),
+      files.filter((file) =>
+        /\.(tsbuildinfo|map)$|^static\/|^frontend-vue\/(tests\/|pnpm-lock)/.test(
+          file,
+        ),
       ),
       [],
     );

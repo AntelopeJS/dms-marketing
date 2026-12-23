@@ -8,6 +8,7 @@ import {
   type AnchorBox,
   type AnchorRequest,
 } from '../../composables/useSnapshotFrame'
+import type { MarketingHeatmapPoint } from '../../composables/useMarketingApi'
 import { anchorDrift } from '../../utils/anchor-drift'
 import type { PagePreviewProps } from '../types/pagePreview'
 import type { usePreviewReads } from './usePreviewReads'
@@ -26,6 +27,13 @@ interface AnchoredPointsOptions {
   missingAnchors: ReturnType<typeof useSnapshotFrame>['missingAnchors']
   overlayWidth: ComputedRef<number>
   renderHeight: ComputedRef<number>
+}
+
+/** What the overlay draws, held while the anchors of the next one are measured: the clicks, and the size of the surface their fractions are of. */
+interface HeatmapDrawing {
+  points: MarketingHeatmapPoint[]
+  width: number
+  height: number
 }
 
 /** The clicks in the overlay's coordinate space, anchored where an element resolved. */
@@ -53,7 +61,9 @@ function useAnchoredPoints(options: AnchoredPointsOptions) {
     return [...unique.values()]
   })
 
-  const drawnPoints = computed(() =>
+  const isMeasuring = ref(false)
+
+  const anchoredPoints = () =>
     points.value.map((point) => {
       const anchor = point.anchor
       if (!anchor) {
@@ -68,7 +78,16 @@ function useAnchoredPoints(options: AnchoredPointsOptions) {
         x: (box.x + anchor.ox * box.width) / overlayWidth.value,
         y: (box.y + anchor.oy * box.height) / renderHeight.value,
       }
-    }),
+    })
+
+  const drawing = computed<HeatmapDrawing>((previous) =>
+    isMeasuring.value && previous
+      ? previous
+      : {
+          points: anchoredPoints(),
+          width: overlayWidth.value,
+          height: renderHeight.value,
+        },
   )
 
   let measureToken = 0
@@ -80,8 +99,10 @@ function useAnchoredPoints(options: AnchoredPointsOptions) {
         anchorBoxes.value = new Map()
       }
       missingAnchorKeys.value = null
+      isMeasuring.value = false
       return
     }
+    isMeasuring.value = true
     await nextTick()
     await new Promise((resolve) => requestAnimationFrame(resolve))
     if (token !== measureToken) {
@@ -95,6 +116,7 @@ function useAnchoredPoints(options: AnchoredPointsOptions) {
     missingAnchorKeys.value = new Set(
       missingAnchors(requestedAnchors.value).map(anchorKey),
     )
+    isMeasuring.value = false
   }
 
   const drift = computed(() => {
@@ -109,7 +131,7 @@ function useAnchoredPoints(options: AnchoredPointsOptions) {
     () => void refreshAnchorBoxes(),
   )
 
-  return { anchorBoxes, drawnPoints, drift }
+  return { anchorBoxes, drawing, drift }
 }
 
 /** What `usePreviewFrame` takes from the component that calls it. */
@@ -202,7 +224,7 @@ export function usePreviewFrame(options: PreviewFrameOptions) {
     ),
   )
 
-  const { anchorBoxes, drawnPoints, drift } = useAnchoredPoints({
+  const { anchorBoxes, drawing, drift } = useAnchoredPoints({
     points,
     tier,
     measureAnchors,
@@ -228,10 +250,9 @@ export function usePreviewFrame(options: PreviewFrameOptions) {
     probeHeight,
     renderHeight,
     frameHeight,
-    overlayWidth,
     anchorBoxes,
     anchorKey,
-    drawnPoints,
+    drawing,
     drift,
     oversized,
     overflowing,

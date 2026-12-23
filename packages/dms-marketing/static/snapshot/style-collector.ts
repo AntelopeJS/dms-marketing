@@ -1,4 +1,5 @@
 import {
+  requiredClasses,
   selectorMatches,
   splitSelectorList,
   testedSelector,
@@ -26,6 +27,12 @@ interface RuleSegment {
 /** A piece of a sheet: a string kept as it is, or a style rule with its declarations set apart. */
 export type Segment = string | RuleSegment;
 
+/** What a scope (document, shadow root) is known to match. */
+interface ScopeMatches {
+  readonly classes: ReadonlySet<string>;
+  readonly verdictBySelectorList: Map<string, boolean>;
+}
+
 type GroupingRule = CSSRule & { readonly cssRules: CSSRuleList };
 
 function isImportRule(rule: CSSRule): rule is CSSImportRule {
@@ -42,6 +49,30 @@ function holdsRules(rule: CSSRule): rule is GroupingRule {
 
 function isText(segment: Segment): segment is string {
   return typeof segment === "string";
+}
+
+/** The classes the elements of `scope` carry, in lower case: a page in quirks mode ignores the case of a class selector. */
+function classesIn(scope: ParentNode): ReadonlySet<string> {
+  const classes = new Set<string>();
+  for (const element of scope.querySelectorAll("[class]")) {
+    for (const name of element.classList) {
+      classes.add(name.toLowerCase());
+    }
+  }
+  return classes;
+}
+
+/** Whether an element of the scope matches `selector`, answered without walking the scope when it lacks a class the selector needs. */
+function matchesInScope(
+  scope: ParentNode,
+  classes: ReadonlySet<string>,
+  selector: string,
+): boolean {
+  return (
+    requiredClasses(selector).every((name) =>
+      classes.has(name.toLowerCase()),
+    ) && selectorMatches(scope, selector)
+  );
 }
 
 function cssVariables(text: string, into: Set<string>): void {
@@ -99,8 +130,7 @@ export class StyleCollector {
   /** Every kept value of each custom property, for the transitive pass. */
   private readonly definitions = new Map<string, string[]>();
 
-  /** Per scope (document, shadow root): selector list → applies. */
-  private readonly verdicts = new Map<ParentNode, Map<string, boolean>>();
+  private readonly scopes = new Map<ParentNode, ScopeMatches>();
 
   /** Variables an inline style or an attribute refers to. */
   noteVariables(text: string): void {
@@ -149,19 +179,24 @@ export class StyleCollector {
     return text;
   }
 
-  private ruleApplies(scope: ParentNode, selectorText: string): boolean {
-    let cache = this.verdicts.get(scope);
-    if (!cache) {
-      cache = new Map();
-      this.verdicts.set(scope, cache);
+  private matchesIn(scope: ParentNode): ScopeMatches {
+    let matches = this.scopes.get(scope);
+    if (!matches) {
+      matches = { classes: classesIn(scope), verdictBySelectorList: new Map() };
+      this.scopes.set(scope, matches);
     }
-    let applies = cache.get(selectorText);
+    return matches;
+  }
+
+  private ruleApplies(scope: ParentNode, selectorText: string): boolean {
+    const { classes, verdictBySelectorList } = this.matchesIn(scope);
+    let applies = verdictBySelectorList.get(selectorText);
     if (applies === undefined) {
       applies = splitSelectorList(selectorText).some((part) => {
         const tested = testedSelector(part);
-        return tested === null || selectorMatches(scope, tested);
+        return tested === null || matchesInScope(scope, classes, tested);
       });
-      cache.set(selectorText, applies);
+      verdictBySelectorList.set(selectorText, applies);
     }
     return applies;
   }

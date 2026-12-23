@@ -9,6 +9,7 @@ export default defineConfig({
       source: {
         type: "local",
         path: ".",
+        watchDir: ["src"],
         installCommand: ["pnpm build"],
       },
     },
@@ -18,6 +19,7 @@ export default defineConfig({
         path: "..",
         watchDir: ["src"],
         installCommand: ["pnpm build"],
+        reloadCommand: ["pnpm exec tsc", "pnpm exec tsc-alias"],
       },
     },
     dms: {
