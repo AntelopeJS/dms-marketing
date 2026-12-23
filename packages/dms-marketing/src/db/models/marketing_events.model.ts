@@ -302,14 +302,12 @@ export class MarketingEventsModel {
         op: "in",
         value: ["pageview", "custom"] satisfies EventKind[],
       }),
-      groupBy: { kind: "kind", url: "url" },
+      groupBy: { url: "url" },
       measures: { events: "count" },
     });
     return {
       events: rows.reduce((total, row) => total + row.events, 0),
-      paths: rows.flatMap(({ kind, url }) =>
-        kind === "pageview" ? [url ?? ""] : [],
-      ),
+      paths: rows.map(({ url }) => url ?? ""),
     };
   }
 

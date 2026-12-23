@@ -98,12 +98,12 @@ function servedMs(runs: EventWindow[]): number {
 
 function pathsToRead(
   steps: Funnel["steps"],
-  viewed: readonly string[],
+  seen: readonly string[],
 ): string[] | undefined {
   const matchers = steps
     .filter((step) => step.kind === "url")
     .map((step) => stepPathMatcher(step.value));
-  const paths = viewed.filter((path) =>
+  const paths = seen.filter((path) =>
     matchers.some((matches) => matches(path)),
   );
   return paths.length > MAX_FILTERED_PATHS ? undefined : paths;
