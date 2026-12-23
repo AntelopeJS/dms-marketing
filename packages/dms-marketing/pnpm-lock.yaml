@@ -5,7 +5,7 @@ settings:
   excludeLinksFromLockfile: false
 
 overrides:
-  '@antelopejs/dms-marketing>@antelopejs/mongodb': file:vendor/antelopejs-mongodb-1.9.2.tgz
+  '@antelopejs/dms-marketing>@antelopejs/mongodb': file:vendor/antelopejs-mongodb-1.9.3.tgz
   '@antelopejs/event-store-database': file:vendor/antelopejs-event-store-database-0.1.0.tgz
   '@antelopejs/interface-event-store': file:vendor/antelopejs-interface-event-store-0.1.0.tgz
   vite: '>=8.3.4 <8.5.0'
@@ -76,8 +76,8 @@ importers:
         specifier: ~0.0.8
         version: 0.0.9(socks@2.8.11)
       '@antelopejs/mongodb':
-        specifier: file:vendor/antelopejs-mongodb-1.9.2.tgz
-        version: file:vendor/antelopejs-mongodb-1.9.2.tgz(socks@2.8.11)
+        specifier: file:vendor/antelopejs-mongodb-1.9.3.tgz
+        version: file:vendor/antelopejs-mongodb-1.9.3.tgz(socks@2.8.11)
       '@antelopejs/tooling-configs':
         specifier: ~0.11.4
         version: 0.11.13(knip@6.56.2(@clack/prompts@1.9.0))(oxfmt@0.66.0)(oxlint@1.81.0(oxlint-tsgolint@7.0.2001))(playwright-core@1.65.2)
@@ -299,9 +299,9 @@ packages:
     peerDependencies:
       '@antelopejs/interface-core': ~0.5.1
 
-  '@antelopejs/mongodb@file:vendor/antelopejs-mongodb-1.9.2.tgz':
-    resolution: {integrity: sha512-zUWVYCPybvxbuXdbsYn4BUpxfj0eJM3+A6YWYFoWKAjHCXzf2TdlsbcGOG4mbvhKEvxM88B3x4At0A67BR+5mw==, tarball: file:vendor/antelopejs-mongodb-1.9.2.tgz}
-    version: 1.9.2
+  '@antelopejs/mongodb@file:vendor/antelopejs-mongodb-1.9.3.tgz':
+    resolution: {integrity: sha512-RigzzhFHHbFviNRE7mO55U4sVLI7/iPiN4cPu31HEpiJD8QxPpVEVd+gejswTe4lPUqfiL+cMQ70EnPylZsALg==, tarball: file:vendor/antelopejs-mongodb-1.9.3.tgz}
+    version: 1.9.3
     engines: {node: '>=20.19.0'}
 
   '@antelopejs/tooling-configs@0.11.13':
@@ -3572,7 +3572,7 @@ snapshots:
       - supports-color
     optional: true
 
-  '@antelopejs/mongodb@file:vendor/antelopejs-mongodb-1.9.2.tgz(socks@2.8.11)':
+  '@antelopejs/mongodb@file:vendor/antelopejs-mongodb-1.9.3.tgz(socks@2.8.11)':
     dependencies:
       '@antelopejs/interface-core': 0.5.5
       '@antelopejs/interface-database': 0.4.6(@antelopejs/interface-core@0.5.5)
