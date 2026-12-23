@@ -4,7 +4,18 @@ import {
   usePageScrollDepth,
 } from '../../composables/useMarketingReads'
 import { computed, ref } from 'vue'
+import type { MarketingHeatmapPoint } from '../../composables/useMarketingApi'
 import type { PagePreviewProps } from '../types/pagePreview'
+
+function areSamePoints(
+  left: MarketingHeatmapPoint[],
+  right: MarketingHeatmapPoint[],
+): boolean {
+  return (
+    left.length === right.length &&
+    JSON.stringify(left) === JSON.stringify(right)
+  )
+}
 
 /**
  * The reads of `PagePreview`: the clicks and the scroll depth of the page over
@@ -15,6 +26,7 @@ import type { PagePreviewProps } from '../types/pagePreview'
  * the one on screen. The scroll depth is read with the clicks, not when its
  * overlay opens: every sampled view reports one depth, so its count is the
  * page's sampled views that the header and the empty states speak of.
+ * `points` stays the same array while the answers hold the same clicks.
  */
 export function usePreviewReads(props: Readonly<PagePreviewProps>) {
   const previewRequest: PagePreviewRequest = {
@@ -30,7 +42,10 @@ export function usePreviewReads(props: Readonly<PagePreviewProps>) {
   const loading = computed(() => heatmapRead.pending.value)
   const failed = computed(() => !!heatmapRead.error.value && !loading.value)
 
-  const points = computed(() => heatmap.value?.points ?? [])
+  const points = computed<MarketingHeatmapPoint[]>((previous) => {
+    const next = heatmap.value?.points ?? []
+    return previous && areSamePoints(previous, next) ? previous : next
+  })
   const maxWeight = computed(() => heatmap.value?.maxWeight ?? 0)
   const totalClicks = computed(() => heatmap.value?.totalClicks ?? 0)
 
