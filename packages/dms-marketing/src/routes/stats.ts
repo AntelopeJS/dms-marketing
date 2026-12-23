@@ -61,6 +61,7 @@ import {
   isSnapshotLayout,
   type MarketingDayStatistics,
   type SnapshotLayout,
+  TOP_DIMENSIONS,
   type TopDimension,
   type TopEntries,
 } from "@/types";
@@ -238,7 +239,11 @@ export class StatsController extends Controller(`${API_BASE_PATH}/stats`) {
       context,
       queryString(website),
     );
-    const rows = await readRollups(websiteDoc, requestWindow(context));
+    const rows = await readRollups(
+      websiteDoc,
+      requestWindow(context),
+      TOP_DIMENSIONS,
+    );
 
     const payload: OverviewPayload = {
       totals: sumRollups(rows),

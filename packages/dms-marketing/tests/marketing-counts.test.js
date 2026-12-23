@@ -192,4 +192,26 @@ describe("the reads of one page", () => {
       getDays.mock.restore();
     }
   });
+
+  test("blocks that ask for other lists of a window at once each get theirs", async () => {
+    const website = { _id: WEBSITE, tenantId: "counts-other-lists" };
+    const day = TODAY - DAY;
+    await new MarketingCountsModel(website.tenantId).append([
+      count(day, { list: "topPages", key: "/a", count: 1 }),
+      count(day, { list: "topCountries", key: "FR", count: 1 }),
+      count(day, { pageviews: 1 }),
+    ]);
+    const window = { firstDay: day, lastDay: day };
+    const [[counters], [pages], [countries]] = await Promise.all([
+      readRollups(website, window),
+      readRollups(website, window, ["topPages"]),
+      readRollups(website, window, ["topCountries"]),
+    ]);
+    assert.deepEqual(
+      [counters, pages, countries].map((read) => read.pageviews),
+      [1, 1, 1],
+    );
+    assert.deepEqual(pages.tops.topPages, { "/a": 1 });
+    assert.deepEqual(countries.tops.topCountries, { FR: 1 });
+  });
 });

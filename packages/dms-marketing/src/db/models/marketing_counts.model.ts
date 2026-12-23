@@ -20,9 +20,11 @@ import {
   TotalDays,
 } from "../tables/marketing_counts.table";
 
-/** One UTC day of a website: its counters and its lists of top values. */
-export interface WebsiteDay extends MarketingDayCounters {
-  tops: Record<TopDimension, TopEntries>;
+/** One UTC day of a website: its counters and some of its lists of top values. */
+export interface WebsiteDay<
+  List extends TopDimension = TopDimension,
+> extends MarketingDayCounters {
+  tops: Record<List, TopEntries>;
 }
 
 interface DayRange {
@@ -47,7 +49,7 @@ function bucketsOf({ websiteId, origin, firstDay, lastDay }: DayRange) {
   } as const;
 }
 
-function hasEnded({ day }: WebsiteDay): boolean {
+function hasEnded({ day }: MarketingDayCounters): boolean {
   return day + MS_PER_DAY <= Date.now();
 }
 
@@ -130,11 +132,19 @@ export class MarketingCountsModel {
     return days;
   }
 
-  /** The days that have counters, oldest first, with every list. */
-  async getDays(range: DayRange): Promise<WebsiteDay[]> {
+  /**
+   * The days that have counters, oldest first. A list left out of `lists` is
+   * not read and comes empty.
+   */
+  async getDays(
+    range: DayRange,
+    lists: readonly TopDimension[] = TOP_DIMENSIONS,
+  ): Promise<WebsiteDay[]> {
     const [counters, tops] = await Promise.all([
       this.getCounters(range),
-      this.getTops(range, TOP_DIMENSIONS),
+      lists.length > 0
+        ? this.getTops(range, lists)
+        : new Map<number, WebsiteDay["tops"]>(),
     ]);
     return counters.map((day) => ({
       ...day,

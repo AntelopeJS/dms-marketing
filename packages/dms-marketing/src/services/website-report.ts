@@ -46,7 +46,9 @@ async function cardOf(
   website: Website,
   activity: WebsiteActivity,
 ): Promise<WebsiteCard> {
-  const rows = await readRollups(website, trailingWindow(CARD_WINDOW_DAYS));
+  const rows = await readRollups(website, trailingWindow(CARD_WINDOW_DAYS), [
+    "topPages",
+  ]);
   const [funnels, snapshots] = await Promise.all([
     GetModel(FunnelsModel, website.tenantId).listByWebsite(website._id),
     GetModel(PageSnapshotsModel, website.tenantId).countByWebsite(website._id),

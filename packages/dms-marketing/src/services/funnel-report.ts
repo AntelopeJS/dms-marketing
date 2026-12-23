@@ -359,7 +359,7 @@ export async function funnelSuggestions(
   website: Website,
   window: QueryWindow,
 ): Promise<FunnelSuggestions> {
-  const rows = await readRollups(website, window);
+  const rows = await readRollups(website, window, ["topPages", "topEvents"]);
   const toSuggestion = ({ key, value }: RankedEntry): FunnelSuggestion => ({
     value: key,
     count: value,

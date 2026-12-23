@@ -16,9 +16,9 @@ export type RollupTotals = Omit<MarketingDayCounters, "day">;
  * retention) is no comparison: `compare` is null rather than a window of
  * zeros every change would be measured against.
  */
-export interface RollupRead {
+export interface RollupRead<List extends TopDimension = never> {
   window: QueryWindow;
-  rows: WebsiteDay[];
+  rows: WebsiteDay<List>[];
   compare: QueryWindow | null;
   /**
    * The comparison rows every change is computed from: while the read
@@ -26,9 +26,9 @@ export interface RollupRead {
    * comparison counts for the same share of its day (see {@link elapsedShare}),
    * so a day half gone is not set against a whole one.
    */
-  compareRows: WebsiteDay[];
+  compareRows: WebsiteDay<List>[];
   /** The comparison rows as stored, the whole days a chart draws. */
-  compareDays: WebsiteDay[];
+  compareDays: WebsiteDay<List>[];
 }
 
 const EMPTY_TOTALS: RollupTotals = {
@@ -42,33 +42,44 @@ const EMPTY_TOTALS: RollupTotals = {
 
 const readsUnderWay = new Map<string, Promise<WebsiteDay[]>>();
 
-/**
- * The days of a window, oldest first. Every block of a page asks for the same
- * window at once, and an event store counts new events again for each read that
- * starts before the first one ends, so a call joins the read already under way.
- */
-export function readRollups(
+function readDays(
   { _id: websiteId, tenantId }: Website,
   { firstDay, lastDay }: QueryWindow,
+  lists: readonly TopDimension[],
 ): Promise<WebsiteDay[]> {
-  const id = JSON.stringify([tenantId, websiteId, firstDay, lastDay]);
+  const id = JSON.stringify([tenantId, websiteId, firstDay, lastDay, lists]);
   const underWay = readsUnderWay.get(id);
   if (underWay) return underWay;
   const read = new MarketingCountsModel(tenantId)
-    .getDays({ websiteId, firstDay, lastDay })
+    .getDays({ websiteId, firstDay, lastDay }, lists)
     .finally(() => readsUnderWay.delete(id));
   readsUnderWay.set(id, read);
   return read;
 }
 
-export async function readRollupsWithComparison(
+/**
+ * The days of a window, oldest first, with their counters and the `lists` asked
+ * for. Calls for the same window and lists share the read under way.
+ */
+export function readRollups<List extends TopDimension = never>(
+  website: Website,
+  window: QueryWindow,
+  lists: readonly List[] = [],
+): Promise<WebsiteDay<List>[]> {
+  return readDays(website, window, lists);
+}
+
+export async function readRollupsWithComparison<
+  List extends TopDimension = never,
+>(
   website: Website,
   window: QueryWindow,
   compare: QueryWindow | null,
-): Promise<RollupRead> {
+  lists: readonly List[] = [],
+): Promise<RollupRead<List>> {
   const [rows, stored] = await Promise.all([
-    readRollups(website, window),
-    compare ? readRollups(website, compare) : Promise.resolve([]),
+    readDays(website, window, lists),
+    compare ? readDays(website, compare, lists) : [],
   ]);
   if (!compare || stored.length === 0) {
     return { window, rows, compare: null, compareRows: [], compareDays: [] };
@@ -103,7 +114,9 @@ function scaleRow(row: WebsiteDay, share: number): WebsiteDay {
   };
 }
 
-export function sumRollups(rows: readonly WebsiteDay[]): RollupTotals {
+export function sumRollups(
+  rows: readonly MarketingDayCounters[],
+): RollupTotals {
   return rows.reduce<RollupTotals>(
     (totals, row) => ({
       pageviews: totals.pageviews + row.pageviews,
@@ -119,9 +132,9 @@ export function sumRollups(rows: readonly WebsiteDay[]): RollupTotals {
 
 /** One value per day of the window, days without a row at zero. */
 export function dailyValues(
-  rows: readonly WebsiteDay[],
+  rows: readonly MarketingDayCounters[],
   window: QueryWindow,
-  pick: (row: WebsiteDay) => number,
+  pick: (row: MarketingDayCounters) => number,
 ): number[] {
   const byDay = new Map(rows.map((row) => [row.day, row]));
   return windowDays(window).map((day) => {
@@ -131,9 +144,9 @@ export function dailyValues(
 }
 
 /** Sum one dimension's per-day maps over the rows. */
-export function mergeDimension(
-  rows: ReadonlyArray<Pick<WebsiteDay, "tops">>,
-  dimension: TopDimension,
+export function mergeDimension<List extends TopDimension>(
+  rows: ReadonlyArray<Pick<WebsiteDay<List>, "tops">>,
+  dimension: List,
 ): TopEntries {
   const merged: TopEntries = {};
   for (const row of rows) {
