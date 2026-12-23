@@ -90,11 +90,35 @@ export function withCardRow(
   };
 }
 
+/**
+ * The rows by name unless the request names a sort: a relation picker sends
+ * none and shows only the first page.
+ */
+function withNameOrder(
+  base: typeof TableViewRoutes.List,
+): typeof TableViewRoutes.List {
+  return {
+    ...base,
+    func: function (
+      this: unknown,
+      ...args: Parameters<(typeof TableViewRoutes.List)["func"]>
+    ) {
+      const [ctx, params, ...rest] = args;
+      const sorted = params.sortKey ? params : { ...params, sortKey: "name" };
+      return base.func.call(this, ctx, sorted, ...rest);
+    },
+  };
+}
+
 const scopedRoutes = tenantScopedReadRoutes(requireTenantWebsite);
 const websitesRoutes = {
   ...scopedRoutes,
   get: withCardRow(scopedRoutes.get),
   list: withCardRows(scopedRoutes.list),
+  select: {
+    ...scopedRoutes.select,
+    callback: withNameOrder(scopedRoutes.select.callback),
+  },
 };
 
 /**
