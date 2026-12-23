@@ -1,6 +1,7 @@
 import { byText, check, list, mkt, num, numbers, pick, same } from "./marketing.mjs";
 import { collect, collected, createSite, eventually, pageview } from "./site.mjs";
 import { rows } from "./store.mjs";
+import { history, period } from "./parts/overview-helpers.mjs";
 
 /** @typedef {import("./marketing.mjs").Ctx} Ctx */
 /** @typedef {import("./site.mjs").Site} Site */
@@ -51,6 +52,15 @@ export const journeys = [
         same("search is a case-insensitive filter on the path", rowsOf(searched).map((page) => page[0]), ["/blog/a"]),
         same("flags the caller reads to explain an empty heatmap", [pick(byViews.body, "trackerEnabled"), pick(byViews.body, "snapshotsEnabled"), pick(byViews.body, "truncated"), pick(byViews.body, "total")], [true, true, false, 3]),
       ]);
+      const tied = await site(ctx);
+      await history(ctx, tied, [
+        { visitor: "a", daysAgo: 3, minutes: [0], paths: ["/Zeta"] },
+        { visitor: "b", daysAgo: 3, minutes: [1], paths: ["/beta"] },
+        { visitor: "c", daysAgo: 2, minutes: [0], paths: ["/alpha"] },
+      ]);
+      const equal = [];
+      for (const sort of ["views", "clicks"]) equal.push(await mkt(ctx, `tied pages by ${sort}`, "GET", `/stats/pages?website=${tied.id}&sort=${sort}&${period(6, 0)}`));
+      await ctx.verify("pages with equal counts on two days are in alphabetical order, capitals first", equal.map((answer, index) => same(index === 0 ? "by views" : "by clicks", rowsOf(answer), [["/Zeta", 1, 0], ["/alpha", 1, 0], ["/beta", 1, 0]])));
     },
   },
   {

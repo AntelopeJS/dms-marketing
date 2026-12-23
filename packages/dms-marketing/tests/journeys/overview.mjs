@@ -113,6 +113,14 @@ export const journeys = [
       const over = await block(ctx, site, "/blocks/top?dimension=topPages&limit=51", WEEK);
       const nonsense = await block(ctx, site, "/blocks/top?dimension=nonsense", WEEK);
       await ctx.verify("the generic top list", [same("rows", list(five.body, "items").length, 2), same("a limit past 50 is refused or capped", over.status === 400 || list(over.body, "items").length <= 50, true), same("an unknown dimension is refused", nonsense.status, 400)]);
+      const tied = await shop(ctx);
+      await history(ctx, tied, [
+        { visitor: "a", daysAgo: 3, minutes: [0], paths: ["/Zeta"] },
+        { visitor: "b", daysAgo: 3, minutes: [1], paths: ["/beta"] },
+        { visitor: "c", daysAgo: 2, minutes: [0], paths: ["/alpha"] },
+      ]);
+      const equal = await block(ctx, tied, "/blocks/tops?group=content", WEEK);
+      await ctx.verify("pages with equal counts on two days are in alphabetical order, capitals first", [same("top pages", list(list(equal.body, "tabs").find((tab) => tab.id === "pages"), "items").map((item) => [item.id, item.value]), [["/Zeta", 1], ["/alpha", 1], ["/beta", 1]])]);
     },
   },
   {

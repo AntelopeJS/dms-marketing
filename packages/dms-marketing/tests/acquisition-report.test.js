@@ -175,6 +175,23 @@ test("campaign rows carry their channel, daily sessions and the missing medium f
     type: "count",
     value: 9,
   });
+
+  const mail = (/** @type {string} */ name) =>
+    ["n", "email", name, "email"].join(SEPARATOR);
+  const tied = campaignsReport({
+    window: window(2),
+    rows: [
+      row(0, {
+        tops: { topCampaigns: { [mail("Zeta")]: 1, [mail("beta")]: 1 } },
+      }),
+      row(1, { tops: { topCampaigns: { [mail("alpha")]: 1 } } }),
+    ],
+  });
+  assert.deepEqual(
+    tied.rows.map((campaign) => campaign.campaign),
+    ["Zeta", "alpha", "beta"],
+    "equal counts of two days follow the order of one day, by code unit",
+  );
 });
 
 test("the campaign key keeps the channel the session was counted under", () => {
