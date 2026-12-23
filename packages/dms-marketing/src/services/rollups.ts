@@ -150,8 +150,20 @@ export interface RankedEntry {
 }
 
 /**
- * The entries that count something, highest first. A day can hold a count of
- * zero or less: what it took back from an earlier day.
+ * The order of equal counts, by code unit: the one the event store gives the
+ * keys of a day.
+ */
+export function compareKeys(left: string, right: string): number {
+  if (left === right) {
+    return 0;
+  }
+  return left < right ? -1 : 1;
+}
+
+/**
+ * The entries that count something, highest first, equal counts by their keys.
+ * A day can hold a count of zero or less: what it took back from an earlier
+ * day.
  */
 export function rankEntries(
   entries: TopEntries,
@@ -160,7 +172,7 @@ export function rankEntries(
   const ranked = Object.entries(entries)
     .filter(([, value]) => value > 0)
     .map(([key, value]) => ({ key, value }))
-    .sort((a, b) => b.value - a.value);
+    .sort((a, b) => b.value - a.value || compareKeys(a.key, b.key));
   return limit === undefined ? ranked : ranked.slice(0, limit);
 }
 

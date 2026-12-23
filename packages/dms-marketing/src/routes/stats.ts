@@ -34,6 +34,7 @@ import {
 } from "@/services/period";
 import { queryString, type QueryParameter } from "@/services/query-param";
 import {
+  compareKeys,
   mergeDimension,
   rankEntries,
   readRollups,
@@ -319,10 +320,12 @@ export class StatsController extends Controller(`${API_BASE_PATH}/stats`) {
         }
         return row;
       })
-      .sort((a, b) =>
-        order === "clicks"
-          ? b.clicks - a.clicks || b.pageviews - a.pageviews
-          : b.pageviews - a.pageviews || b.clicks - a.clicks,
+      .sort(
+        (a, b) =>
+          (order === "clicks"
+            ? b.clicks - a.clicks || b.pageviews - a.pageviews
+            : b.pageviews - a.pageviews || b.clicks - a.clicks) ||
+          compareKeys(a.path, b.path),
       );
 
     const max = clampLimit(params.get("limit"));

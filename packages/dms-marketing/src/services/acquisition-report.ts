@@ -6,6 +6,7 @@ import { percentOf, percentText } from "./composed";
 import { MARKETING_CHANNELS, type MarketingChannel } from "@/types";
 import { splitCampaignKey } from "./acquisition";
 import {
+  compareKeys,
   mergeDimension,
   percentChange,
   type RollupRead,
@@ -91,7 +92,7 @@ export interface CampaignRow {
 }
 
 export interface CampaignsReport {
-  /** Every row of the window, by sessions. */
+  /** Every row of the window, by sessions, equal ones by their keys. */
   rows: CampaignRow[];
   totalSessions: number;
 }
@@ -132,7 +133,7 @@ export function campaignsReport(
   const rows = [...byKey.values()]
     .filter((row) => row.sessions > 0)
     .map((row) => ({ ...row, share: shareOf(row.sessions, totalSessions) }))
-    .sort((a, b) => b.sessions - a.sessions);
+    .sort((a, b) => b.sessions - a.sessions || compareKeys(a.key, b.key));
   return { rows, totalSessions };
 }
 
