@@ -6,7 +6,7 @@ const PACKAGE_ROOT = join(import.meta.dirname, "..");
 /**
  * Bundles each browser script of `static/` into one plain script under
  * `dist/static/`, the file `staticScript` serves. Each bundle is a single
- * unminified function expression that runs as a classic script.
+ * minified function expression that runs as a classic script.
  *
  * The compiler options are given here and the tsconfig of `static/` is left to
  * the type checker: esbuild would turn that tsconfig's `strict` into a
@@ -25,6 +25,7 @@ function bundleStaticScripts(): Promise<BuildResult> {
     },
     outdir: "dist/static",
     bundle: true,
+    minify: true,
     format: "iife",
     target: "es2021",
     tsconfigRaw: { compilerOptions: { useDefineForClassFields: false } },

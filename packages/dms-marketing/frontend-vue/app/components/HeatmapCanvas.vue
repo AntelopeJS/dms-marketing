@@ -30,6 +30,7 @@ const MIN_POINT_ALPHA = 0.08
 /** Flat opacity boost applied when colorising, capped at MAX_RENDER_ALPHA. */
 const ALPHA_BOOST = 40
 const PALETTE_SIZE = 256
+const BAND_HEIGHT = 128
 
 const canvasRef = ref<HTMLCanvasElement | null>(null)
 
@@ -69,12 +70,26 @@ function drawIntensity(ctx: CanvasRenderingContext2D): void {
   }
 }
 
-function colorize(ctx: CanvasRenderingContext2D): void {
-  const palette = buildPalette()
-  if (!palette) {
-    return
+function paintedBandTops(): Set<number> {
+  const tops = new Set<number>()
+  for (const point of props.points) {
+    const py = point.y * props.height
+    const first = Math.max(Math.floor((py - POINT_RADIUS) / BAND_HEIGHT), 0)
+    const end = Math.min(py + POINT_RADIUS, props.height)
+    for (let top = first * BAND_HEIGHT; top < end; top += BAND_HEIGHT) {
+      tops.add(top)
+    }
   }
-  const image = ctx.getImageData(0, 0, props.width, props.height)
+  return tops
+}
+
+function colorizeBand(
+  ctx: CanvasRenderingContext2D,
+  palette: Uint8ClampedArray,
+  top: number,
+): void {
+  const height = Math.min(BAND_HEIGHT, props.height - top)
+  const image = ctx.getImageData(0, top, props.width, height)
   const data = image.data
   for (let i = 0; i < data.length; i += 4) {
     const alpha = data[i + 3]
@@ -87,7 +102,17 @@ function colorize(ctx: CanvasRenderingContext2D): void {
     data[i + 2] = palette[offset + 2]
     data[i + 3] = Math.min(alpha + ALPHA_BOOST, MAX_RENDER_ALPHA)
   }
-  ctx.putImageData(image, 0, 0)
+  ctx.putImageData(image, 0, top)
+}
+
+function colorize(ctx: CanvasRenderingContext2D): void {
+  const palette = buildPalette()
+  if (!palette) {
+    return
+  }
+  for (const top of paintedBandTops()) {
+    colorizeBand(ctx, palette, top)
+  }
 }
 
 function render(): void {
@@ -109,7 +134,7 @@ function render(): void {
   colorize(ctx)
 }
 
-watch(() => [props.points, props.width, props.height], render, { deep: true })
+watch([() => props.points, () => props.width, () => props.height], render)
 onMounted(render)
 </script>
 

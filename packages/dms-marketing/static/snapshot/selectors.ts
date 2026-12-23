@@ -75,6 +75,37 @@ export function testedSelector(selector: string): string | null {
     .replaceAll(ESCAPED_COLON_TOKEN, "\\:");
 }
 
+const SELECTOR_TOKEN_PATTERN =
+  /"(?:\\.|[^"\\])*"|\.((?:\\[0-9a-f]{1,6}\s?|\\.|[\w\u0080-\uffff-])+)|\\.|[()[\]]/gi;
+const CSS_ESCAPE_PATTERN = /\\(?:([0-9a-f]{1,6})\s?|(.))/gi;
+
+function unescapeCss(name: string): string {
+  return name.replace(
+    CSS_ESCAPE_PATTERN,
+    (_match, code: string | undefined, char: string) =>
+      code ? String.fromCodePoint(Number.parseInt(code, 16)) : char,
+  );
+}
+
+/**
+ * The classes `selector` cannot match without, by name. One in brackets is
+ * not: `:not(.a)` matches without it, and `[href=".a"]` names none.
+ */
+export function requiredClasses(selector: string): string[] {
+  const names: string[] = [];
+  let depth = 0;
+  for (const [token, name] of selector.matchAll(SELECTOR_TOKEN_PATTERN)) {
+    if (token === "(" || token === "[") {
+      depth++;
+    } else if (token === ")" || token === "]") {
+      depth--;
+    } else if (name && depth === 0) {
+      names.push(unescapeCss(name));
+    }
+  }
+  return names;
+}
+
 /** Whether the scope holds an element matching `selector`; one this browser cannot parse (a vendor pseudo-class, a newer syntax) may well match, so it stays. */
 export function selectorMatches(scope: ParentNode, selector: string): boolean {
   try {

@@ -25,7 +25,10 @@
     "LICENSE",
     "dist",
     "!dist/.tsbuildinfo",
+    "!dist/**/*.js.map",
     "frontend-vue",
+    "!frontend-vue/tests",
+    "!frontend-vue/pnpm-lock.yaml",
     "skills"
   ],
   "main": "dist/index.js",

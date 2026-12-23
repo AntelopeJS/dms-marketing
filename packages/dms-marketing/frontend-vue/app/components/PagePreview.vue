@@ -169,10 +169,9 @@ const {
   probeHeight,
   renderHeight,
   frameHeight,
-  overlayWidth,
   anchorBoxes,
   anchorKey,
-  drawnPoints,
+  drawing,
   drift,
   oversized,
   overflowing,
@@ -473,10 +472,10 @@ const {
                 />
                 <DmsMarketingHeatmapCanvas
                   v-if="overlayMode === 'clicks'"
-                  :points="drawnPoints"
+                  :points="drawing.points"
                   :max-weight="maxWeight"
-                  :width="overlayWidth"
-                  :height="renderHeight"
+                  :width="drawing.width"
+                  :height="drawing.height"
                 />
                 <span
                   v-for="pin in pins"
