@@ -132,6 +132,9 @@ importers:
       '@antelopejs/interface-dms':
         specifier: ~0.21.0
         version: 0.21.7(244ec57070ff2ca60566f1e9ce88d879)
+      '@antelopejs/interface-file-storage':
+        specifier: ~0.1.10
+        version: 0.1.11(@antelopejs/interface-core@0.5.5)
       '@types/node':
         specifier: 22.20.8
         version: 22.20.8
