@@ -1,4 +1,4 @@
-import { MarketingCountsModel, type WebsiteDay } from "@/db";
+import { MarketingCountsModel, type WebsiteDay, withTops } from "@/db";
 import type { Website } from "@/db/tables/websites.table";
 import {
   byDimension,
@@ -40,26 +40,49 @@ const EMPTY_TOTALS: RollupTotals = {
   sessionDurationMs: 0,
 };
 
-const readsUnderWay = new Map<string, Promise<WebsiteDay[]>>();
+const countersUnderWay = new Map<string, Promise<MarketingDayCounters[]>>();
+const topsUnderWay = new Map<
+  string,
+  Promise<ReadonlyMap<number, WebsiteDay["tops"]>>
+>();
 
-function readDays(
+function joinRead<Rows>(
+  underWay: Map<string, Promise<Rows>>,
+  id: string,
+  start: () => Promise<Rows>,
+): Promise<Rows> {
+  const joined = underWay.get(id);
+  if (joined) return joined;
+  const read = start().finally(() => underWay.delete(id));
+  underWay.set(id, read);
+  return read;
+}
+
+async function readDays(
   { _id: websiteId, tenantId }: Website,
   { firstDay, lastDay }: QueryWindow,
   lists: readonly TopDimension[],
 ): Promise<WebsiteDay[]> {
-  const id = JSON.stringify([tenantId, websiteId, firstDay, lastDay, lists]);
-  const underWay = readsUnderWay.get(id);
-  if (underWay) return underWay;
-  const read = new MarketingCountsModel(tenantId)
-    .getDays({ websiteId, firstDay, lastDay }, lists)
-    .finally(() => readsUnderWay.delete(id));
-  readsUnderWay.set(id, read);
-  return read;
+  const model = new MarketingCountsModel(tenantId);
+  const range = { websiteId, firstDay, lastDay };
+  const id = [tenantId, websiteId, firstDay, lastDay];
+  const [counters, tops] = await Promise.all([
+    joinRead(countersUnderWay, JSON.stringify(id), () =>
+      model.getCounters(range),
+    ),
+    lists.length > 0
+      ? joinRead(topsUnderWay, JSON.stringify([...id, lists]), () =>
+          model.getTops(range, lists),
+        )
+      : new Map<number, WebsiteDay["tops"]>(),
+  ]);
+  return withTops(counters, tops);
 }
 
 /**
  * The days of a window, oldest first, with their counters and the `lists` asked
- * for. Calls for the same window and lists share the read under way.
+ * for. Calls for the same window share the read of the counters under way, and
+ * those for the same lists share the read of the lists.
  */
 export function readRollups<List extends TopDimension = never>(
   website: Website,

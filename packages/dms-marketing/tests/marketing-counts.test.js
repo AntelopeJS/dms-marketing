@@ -171,25 +171,37 @@ describe("the statistics kept as counts", () => {
 });
 
 describe("the reads of one page", () => {
-  test("blocks that ask for a window at once share one read, and the next read counts again", async () => {
+  test("blocks that ask for a window at once share one read of its counters and one of its lists, and the next read counts again", async () => {
     const website = { _id: WEBSITE, tenantId: "counts-shared-read" };
     const counts = new MarketingCountsModel(website.tenantId);
     const window = { firstDay: TODAY - DAY, lastDay: TODAY };
-    const views = async () =>
-      (await readRollups(website, window)).map((day) => day.pageviews);
+    const readCounters = () => readRollups(website, window);
+    const readPages = () => readRollups(website, window, ["topPages"]);
     await counts.append([count(TODAY - DAY, { pageviews: 2 })]);
-    const getDays = mock.method(MarketingCountsModel.prototype, "getDays");
+    const getCounters = mock.method(
+      MarketingCountsModel.prototype,
+      "getCounters",
+    );
+    const getTops = mock.method(MarketingCountsModel.prototype, "getTops");
     try {
-      assert.deepEqual(await Promise.all([views(), views(), views()]), [
-        [2],
-        [2],
-        [2],
+      const reads = await Promise.all([
+        readCounters(),
+        readPages(),
+        readCounters(),
+        readPages(),
       ]);
-      assert.equal(getDays.mock.callCount(), 1);
+      assert.deepEqual(
+        reads.map((days) => days.map((day) => day.pageviews)),
+        [[2], [2], [2], [2]],
+      );
+      assert.equal(getCounters.mock.callCount(), 1);
+      assert.equal(getTops.mock.callCount(), 1);
       await counts.append([count(TODAY - DAY, { pageviews: 3 })]);
-      assert.deepEqual(await views(), [5]);
+      const [day] = await readCounters();
+      assert.equal(day?.pageviews, 5);
     } finally {
-      getDays.mock.restore();
+      getCounters.mock.restore();
+      getTops.mock.restore();
     }
   });
 

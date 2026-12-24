@@ -49,6 +49,17 @@ function bucketsOf({ websiteId, origin, firstDay, lastDay }: DayRange) {
   } as const;
 }
 
+/** The days of `counters` with their lists. A list that `tops` lacks is empty. */
+export function withTops(
+  counters: readonly MarketingDayCounters[],
+  tops: ReadonlyMap<number, WebsiteDay["tops"]>,
+): WebsiteDay[] {
+  return counters.map((day) => ({
+    ...day,
+    tops: tops.get(day.day) ?? byDimension<TopEntries>(() => ({})),
+  }));
+}
+
 function hasEnded({ day }: MarketingDayCounters): boolean {
   return day + MS_PER_DAY <= Date.now();
 }
@@ -132,24 +143,13 @@ export class MarketingCountsModel {
     return days;
   }
 
-  /**
-   * The days that have counters, oldest first. A list left out of `lists` is
-   * not read and comes empty.
-   */
-  async getDays(
-    range: DayRange,
-    lists: readonly TopDimension[] = TOP_DIMENSIONS,
-  ): Promise<WebsiteDay[]> {
+  /** The days that have counters, oldest first, with every list. */
+  async getDays(range: DayRange): Promise<WebsiteDay[]> {
     const [counters, tops] = await Promise.all([
       this.getCounters(range),
-      lists.length > 0
-        ? this.getTops(range, lists)
-        : new Map<number, WebsiteDay["tops"]>(),
+      this.getTops(range, TOP_DIMENSIONS),
     ]);
-    return counters.map((day) => ({
-      ...day,
-      tops: tops.get(day.day) ?? byDimension<TopEntries>(() => ({})),
-    }));
+    return withTops(counters, tops);
   }
 
   /** The newest day of a website one origin counted. */
