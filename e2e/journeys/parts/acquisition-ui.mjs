@@ -33,4 +33,19 @@ export const journeys = [
       await ctx.verify("the Email tab keeps the newsletter campaign alone", [reads(tab, /heading "UTM campaigns 1"/), reads(tab, /^(?![\s\S]*- row "brand)[\s\S]*- row "spring newsletter email Email 1 20%/)]);
     },
   },
+  {
+    id: "the-channels-card-reads-again-when-a-visit-arrives",
+    title: "the Acquisition page's channels card counts a visit that arrives, without a reload",
+    entryPoint: "/modules/marketing/acquisition",
+    async run(/** @type {Ctx} */ ctx) {
+      const site = await shop(ctx);
+      await visit(ctx, site, [{}]);
+      const tab = await ctx.tab();
+      await tab.signIn("admin");
+      await tab.goto(`/modules/marketing/acquisition?website=${site.id}`);
+      await ctx.verify("the card counts the first visit", [await reads(tab, /- paragraph: Channels · 1 session\n/, { timeoutMs: 60_000 })], { critical: true });
+      await visit(ctx, site, [{ referrer: "https://www.bing.com/" }]);
+      await ctx.verify("the card counts the visit that arrived", [await reads(tab, /- paragraph: Channels · 2 sessions\n/, { timeoutMs: 90_000 })]);
+    },
+  },
 ];

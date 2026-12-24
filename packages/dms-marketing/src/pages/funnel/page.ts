@@ -3,7 +3,7 @@ import { PageController, RegisterPage } from "@antelopejs/interface-dms/page";
 import { MARKETING_MODULE_ID, MARKETING_MODULE_PATH } from "@/types/constants";
 import {
   CONTEXT_QUERY,
-  MARKETING_PERIOD_SCOPE,
+  LIVE_SCOPE,
   MarketingBlock,
   CONTEXT_PAGE_LIVE,
   MarketingContext,
@@ -42,7 +42,7 @@ export class MarketingFunnelPage extends PageController(
   static content = MarketingContext().child(
     "report",
     MarketingBlock("FunnelReport", "funnel_report", "i-ph-funnel", {
-      periodScope: MARKETING_PERIOD_SCOPE,
+      ...LIVE_SCOPE,
     }),
   );
 }
