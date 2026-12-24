@@ -22,7 +22,7 @@
   },
   "devDependencies": {
     "@antelopejs/dms-eslint-plugin": "~0.0.4",
-    "@antelopejs/tooling-configs": "https://pkg.pr.new/@antelopejs/tooling-configs@07f8730",
+    "@antelopejs/tooling-configs": "https://pkg.pr.new/@antelopejs/tooling-configs@7ebc352",
     "@nuxt/eslint-config": "^1.17.0",
     "@nuxt/ui": "^4.0.1",
     "@vitejs/plugin-vue": "^6.0.0",

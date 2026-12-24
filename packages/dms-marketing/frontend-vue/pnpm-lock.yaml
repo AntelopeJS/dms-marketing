@@ -19,8 +19,8 @@ importers:
         specifier: ~0.0.4
         version: 0.0.6(eslint@10.17.0(jiti@2.7.0))
       '@antelopejs/tooling-configs':
-        specifier: https://pkg.pr.new/@antelopejs/tooling-configs@07f8730
-        version: https://pkg.pr.new/@antelopejs/tooling-configs@07f8730(@nuxt/eslint-config@1.17.0(@typescript-eslint/utils@8.70.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3))(@vue/compiler-sfc@3.5.47)(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3))
+        specifier: https://pkg.pr.new/@antelopejs/tooling-configs@7ebc352
+        version: https://pkg.pr.new/@antelopejs/tooling-configs@7ebc352(@nuxt/eslint-config@1.17.0(@typescript-eslint/utils@8.70.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3))(@vue/compiler-sfc@3.5.47)(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3))
       '@nuxt/eslint-config':
         specifier: ^1.17.0
         version: 1.17.0(@typescript-eslint/utils@8.70.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3))(@vue/compiler-sfc@3.5.47)(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
@@ -67,9 +67,9 @@ packages:
       eslint:
         optional: true
 
-  '@antelopejs/tooling-configs@https://pkg.pr.new/@antelopejs/tooling-configs@07f8730':
-    resolution: {integrity: sha512-LOWvJHGvUF0VG4tapGgy0CS5asuuGi07k3qWnmrn6SDpo1dLTn8wxl0d4Mngc/jbCMAGQNcWeDc7xfG5g5r28w==, tarball: https://pkg.pr.new/@antelopejs/tooling-configs@07f8730}
-    version: 0.0.0-pr.675.657.g07f8730
+  '@antelopejs/tooling-configs@https://pkg.pr.new/@antelopejs/tooling-configs@7ebc352':
+    resolution: {integrity: sha512-mtcYp9R9CoCFI9ftwzuSRIuukMUWuA6bJtlJwVP+ssErGAEVNIbgP/h7m9sJRTxJfnxdkrHKnqRgEwzh3ctoSg==, tarball: https://pkg.pr.new/@antelopejs/tooling-configs@7ebc352}
+    version: 0.0.0-pr.675.659.g7ebc352
     engines: {node: '>=24'}
     hasBin: true
     peerDependencies:
@@ -3307,7 +3307,7 @@ snapshots:
     optionalDependencies:
       eslint: 10.17.0(jiti@2.7.0)
 
-  '@antelopejs/tooling-configs@https://pkg.pr.new/@antelopejs/tooling-configs@07f8730(@nuxt/eslint-config@1.17.0(@typescript-eslint/utils@8.70.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3))(@vue/compiler-sfc@3.5.47)(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3))':
+  '@antelopejs/tooling-configs@https://pkg.pr.new/@antelopejs/tooling-configs@7ebc352(@nuxt/eslint-config@1.17.0(@typescript-eslint/utils@8.70.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3))(@vue/compiler-sfc@3.5.47)(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3))':
     dependencies:
       '@intlify/message-compiler': 11.5.3
       '@oxlint/plugins': 1.98.0

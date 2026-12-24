@@ -76,8 +76,8 @@ importers:
         specifier: ~1.9.4
         version: 1.9.4(socks@2.8.11)
       '@antelopejs/tooling-configs':
-        specifier: https://pkg.pr.new/@antelopejs/tooling-configs@07f8730
-        version: https://pkg.pr.new/@antelopejs/tooling-configs@07f8730(knip@6.56.2(@clack/prompts@1.9.0))(oxfmt@0.66.0)(oxlint@1.81.0(oxlint-tsgolint@7.0.2001))(playwright-core@1.66.1)
+        specifier: https://pkg.pr.new/@antelopejs/tooling-configs@7ebc352
+        version: https://pkg.pr.new/@antelopejs/tooling-configs@7ebc352(knip@6.56.2(@clack/prompts@1.9.0))(oxfmt@0.66.0)(oxlint@1.81.0(oxlint-tsgolint@7.0.2001))(playwright-core@1.66.1)
       '@types/node':
         specifier: ^22.20.8
         version: 22.20.8
@@ -305,9 +305,9 @@ packages:
     resolution: {integrity: sha512-Tp08PR/D/2tlI4RfgKJELsL3g9MtZVCTWPE6PSUoN3g/KAZM50c+LONRTyclNeRcyswkCY/0sM7dATqx6cW7HA==}
     engines: {node: '>=20.19.0'}
 
-  '@antelopejs/tooling-configs@https://pkg.pr.new/@antelopejs/tooling-configs@07f8730':
-    resolution: {integrity: sha512-LOWvJHGvUF0VG4tapGgy0CS5asuuGi07k3qWnmrn6SDpo1dLTn8wxl0d4Mngc/jbCMAGQNcWeDc7xfG5g5r28w==, tarball: https://pkg.pr.new/@antelopejs/tooling-configs@07f8730}
-    version: 0.0.0-pr.675.657.g07f8730
+  '@antelopejs/tooling-configs@https://pkg.pr.new/@antelopejs/tooling-configs@7ebc352':
+    resolution: {integrity: sha512-mtcYp9R9CoCFI9ftwzuSRIuukMUWuA6bJtlJwVP+ssErGAEVNIbgP/h7m9sJRTxJfnxdkrHKnqRgEwzh3ctoSg==, tarball: https://pkg.pr.new/@antelopejs/tooling-configs@7ebc352}
+    version: 0.0.0-pr.675.659.g7ebc352
     engines: {node: '>=24'}
     hasBin: true
     peerDependencies:
@@ -732,9 +732,6 @@ packages:
 
   '@isaacs/nonrecursive-glob-match@1.1.10':
     resolution: {integrity: sha512-pQMvZGBgtTvvolXXMI9LP5wlvBWgSXYV9tsjn46E7oh6+LSm+xKCLwBEGblk6XUlyjcbKd1m4khoIwaiMCXs+w==}
-
-  '@isaacs/nonrecursive-glob-match@1.1.9':
-    resolution: {integrity: sha512-uXuV6TxU6czn7KUFnzIMwFCv4WJjOQWFViuBHIagewb5IVG4wvziEE6PIecZ68onEFrvfIRFoI1CqsQrKnC3tA==}
 
   '@jitl/quickjs-ffi-types@0.32.0':
     resolution: {integrity: sha512-v9T+GQpmk43VDJ7d72sf0Nexhk+ArvtUihW27dy7lqAl0zBObFKtSBBIm5RBjwIhE8VwsPPm9PNuvPvNqLWUEg==}
@@ -2430,10 +2427,6 @@ packages:
     resolution: {integrity: sha512-vpLQEs+VLCr1nU0BXS07maYoFwlDAH0gngQuuttxIwutDFEMHq2blX+8vpgxDdK3J1PwjCJiep77OitTZ4Ll1A==}
     engines: {node: 18 || 20 || >=22}
 
-  minimatch@11.0.21:
-    resolution: {integrity: sha512-MhIDAXkYLC3dd86HJ0tXjjwa1f0KqNG9God8K4clEF1RoSPN2ewMH9qbglXX2r/ik/S1ihBgFUWYVre2jwTpVg==}
-    engines: {node: 20 || >=22}
-
   minimatch@11.0.22:
     resolution: {integrity: sha512-1/hfIjxy9W/DwrhEJSixQiEok82IMlLFK8Wsov3AkQrDz4nYD2jkRhSApxw0enJAodDGUf6Z14aS0IFj5f9SxA==}
     engines: {node: 20 || >=22}
@@ -3512,7 +3505,7 @@ snapshots:
       - snappy
       - socks
 
-  '@antelopejs/tooling-configs@https://pkg.pr.new/@antelopejs/tooling-configs@07f8730(knip@6.56.2(@clack/prompts@1.9.0))(oxfmt@0.66.0)(oxlint@1.81.0(oxlint-tsgolint@7.0.2001))(playwright-core@1.66.1)':
+  '@antelopejs/tooling-configs@https://pkg.pr.new/@antelopejs/tooling-configs@7ebc352(knip@6.56.2(@clack/prompts@1.9.0))(oxfmt@0.66.0)(oxlint@1.81.0(oxlint-tsgolint@7.0.2001))(playwright-core@1.66.1)':
     dependencies:
       '@intlify/message-compiler': 11.5.3
       '@oxlint/plugins': 1.98.0
@@ -3848,8 +3841,6 @@ snapshots:
     optional: true
 
   '@isaacs/nonrecursive-glob-match@1.1.10': {}
-
-  '@isaacs/nonrecursive-glob-match@1.1.9': {}
 
   '@jitl/quickjs-ffi-types@0.32.0': {}
 
@@ -4942,7 +4933,7 @@ snapshots:
 
   glob@15.0.9:
     dependencies:
-      minimatch: 11.0.21
+      minimatch: 11.0.22
       path-scurry: 4.1.4
 
   globby@11.1.0:
@@ -5245,11 +5236,6 @@ snapshots:
 
   minimatch@10.2.6:
     dependencies:
-      brace-expansion: 5.1.6
-
-  minimatch@11.0.21:
-    dependencies:
-      '@isaacs/nonrecursive-glob-match': 1.1.9
       brace-expansion: 5.1.6
 
   minimatch@11.0.22:

@@ -42,8 +42,8 @@ importers:
         specifier: ~1.9.4
         version: 1.9.4
       '@antelopejs/tooling-configs':
-        specifier: https://pkg.pr.new/@antelopejs/tooling-configs@07f8730
-        version: https://pkg.pr.new/@antelopejs/tooling-configs@07f8730(knip@6.56.2(@clack/prompts@1.9.0))(mongodb-memory-server@11.5.0(bare-buffer@3.7.4))(oxfmt@0.84.0)(oxlint@1.99.0(oxlint-tsgolint@7.1.2000))(pixelmatch@8.0.0)(playwright-core@1.66.1)(sharp@0.35.6(@types/node@22.20.8))
+        specifier: https://pkg.pr.new/@antelopejs/tooling-configs@7ebc352
+        version: https://pkg.pr.new/@antelopejs/tooling-configs@7ebc352(knip@6.56.2(@clack/prompts@1.9.0))(mongodb-memory-server@11.5.0(bare-buffer@3.7.4))(oxfmt@0.84.0)(oxlint@1.99.0(oxlint-tsgolint@7.1.2000))(pixelmatch@8.0.0)(playwright-core@1.66.1)(sharp@0.35.6(@types/node@22.20.8))
       '@playwright/test':
         specifier: ~1.66.0
         version: 1.66.1
@@ -225,9 +225,9 @@ packages:
     resolution: {integrity: sha512-Tp08PR/D/2tlI4RfgKJELsL3g9MtZVCTWPE6PSUoN3g/KAZM50c+LONRTyclNeRcyswkCY/0sM7dATqx6cW7HA==}
     engines: {node: '>=20.19.0'}
 
-  '@antelopejs/tooling-configs@https://pkg.pr.new/@antelopejs/tooling-configs@07f8730':
-    resolution: {integrity: sha512-LOWvJHGvUF0VG4tapGgy0CS5asuuGi07k3qWnmrn6SDpo1dLTn8wxl0d4Mngc/jbCMAGQNcWeDc7xfG5g5r28w==, tarball: https://pkg.pr.new/@antelopejs/tooling-configs@07f8730}
-    version: 0.0.0-pr.675.657.g07f8730
+  '@antelopejs/tooling-configs@https://pkg.pr.new/@antelopejs/tooling-configs@7ebc352':
+    resolution: {integrity: sha512-mtcYp9R9CoCFI9ftwzuSRIuukMUWuA6bJtlJwVP+ssErGAEVNIbgP/h7m9sJRTxJfnxdkrHKnqRgEwzh3ctoSg==, tarball: https://pkg.pr.new/@antelopejs/tooling-configs@7ebc352}
+    version: 0.0.0-pr.675.659.g7ebc352
     engines: {node: '>=24'}
     hasBin: true
     peerDependencies:
@@ -2416,7 +2416,7 @@ snapshots:
       - snappy
       - socks
 
-  '@antelopejs/tooling-configs@https://pkg.pr.new/@antelopejs/tooling-configs@07f8730(knip@6.56.2(@clack/prompts@1.9.0))(mongodb-memory-server@11.5.0(bare-buffer@3.7.4))(oxfmt@0.84.0)(oxlint@1.99.0(oxlint-tsgolint@7.1.2000))(pixelmatch@8.0.0)(playwright-core@1.66.1)(sharp@0.35.6(@types/node@22.20.8))':
+  '@antelopejs/tooling-configs@https://pkg.pr.new/@antelopejs/tooling-configs@7ebc352(knip@6.56.2(@clack/prompts@1.9.0))(mongodb-memory-server@11.5.0(bare-buffer@3.7.4))(oxfmt@0.84.0)(oxlint@1.99.0(oxlint-tsgolint@7.1.2000))(pixelmatch@8.0.0)(playwright-core@1.66.1)(sharp@0.35.6(@types/node@22.20.8))':
     dependencies:
       '@intlify/message-compiler': 11.5.3
       '@oxlint/plugins': 1.98.0
