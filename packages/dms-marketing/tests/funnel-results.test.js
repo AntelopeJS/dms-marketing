@@ -290,3 +290,43 @@ describe("a step that matches more paths than one read filters on", () => {
     );
   });
 });
+
+describe("templates of sessions that come back to a page hours later", () => {
+  useRealModels();
+
+  test("take the first view of a page, and rank a tie by the session that started first", async () => {
+    const websiteId = "funnel-results-returning";
+    /**
+     * @param {string} sessionId
+     * @param {number} minute
+     * @param {{ kind: string, url: string, name?: string }} event
+     */
+    const stored = (sessionId, minute, event) => ({
+      websiteId,
+      timestamp: new Date(at(minute)),
+      day: Math.floor(at(minute) / DAY) * DAY,
+      sessionId,
+      visitorId: sessionId,
+      ...event,
+    });
+    const guide = { kind: "pageview", url: "/guide" };
+    await eventStream(TENANT).append([
+      stored("first", 0, guide),
+      stored("second", 10, guide),
+      stored("second", 20, { kind: "custom", url: "/", name: "sent-first" }),
+      stored("first", 30, { kind: "custom", url: "/", name: "sent-second" }),
+      stored("first", 400, guide),
+      stored("second", 410, guide),
+    ]);
+    assert.deepEqual(
+      await funnelTemplates({ _id: websiteId, tenantId: TENANT }, WINDOWS[0]),
+      ["sent-second", "sent-first"].map((name) => ({
+        steps: [
+          { kind: "url", value: "/guide" },
+          { kind: "custom", value: name },
+        ],
+        entering: 2,
+      })),
+    );
+  });
+});

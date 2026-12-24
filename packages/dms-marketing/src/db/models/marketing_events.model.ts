@@ -21,6 +21,7 @@ import {
 const EXPORT_PAGE_SIZE = 5000;
 const FUNNEL_PAGE_SIZE = 20_000;
 const CLICK_PAGE_SIZE = 10_000;
+const JOURNEY_READS = 4;
 const NEXT_MILLISECOND = 1;
 const exposureSchema = z.object({ variation: z.string() });
 
@@ -61,6 +62,20 @@ interface FunnelEventQuery extends WebsitesWindow {
   /** The custom events to read, by name. Every one when left out. */
   names?: readonly string[];
   withExposures: boolean;
+}
+
+/** A page a session viewed, or a custom event it sent. */
+export interface JourneyEvent {
+  id: string;
+  sessionId: string;
+  at: number;
+  /** The path of the page, or the name of the event. */
+  value: string;
+}
+
+interface JourneyEvents {
+  pageviews: JourneyEvent[];
+  customEvents: JourneyEvent[];
 }
 
 interface FunnelTraffic {
@@ -129,6 +144,19 @@ function within(
     to: justAfter(until),
     filter: [{ field: "websiteId", op: "in", value: websiteIds }, ...filter],
   };
+}
+
+/** The window cut in `count` windows that follow each other. */
+function partsOf(query: WebsitesWindow, count: number): WebsitesWindow[] {
+  const start = query.since.getTime();
+  const length = justAfter(query.until).getTime() - start;
+  const boundary = (index: number) =>
+    start + Math.floor((length * index) / count);
+  return Array.from({ length: count }, (_, index) => ({
+    ...query,
+    since: new Date(boundary(index)),
+    until: new Date(boundary(index + 1) - NEXT_MILLISECOND),
+  }));
 }
 
 function heatmapEvents(
@@ -310,6 +338,42 @@ export class MarketingEventsModel {
       events: rows.reduce((total, row) => total + row.events, 0),
       paths: rows.map(({ url }) => url ?? ""),
     };
+  }
+
+  /**
+   * Every pageview and custom event of the window, in no order. An export would
+   * sort them page after page. One group per event reads them unsorted, in
+   * {@link JOURNEY_READS} parts of the window at once.
+   */
+  async listJourneyEvents(query: WebsitesWindow): Promise<JourneyEvents> {
+    const parts = await Promise.all(
+      partsOf(query, JOURNEY_READS).map(async (part) => ({
+        customEvents: await this.journeyEventsOf(part, "custom", "name"),
+        pageviews: await this.journeyEventsOf(part, "pageview", "url"),
+      })),
+    );
+    return {
+      customEvents: parts.flatMap(({ customEvents }) => customEvents),
+      pageviews: parts.flatMap(({ pageviews }) => pageviews),
+    };
+  }
+
+  private async journeyEventsOf(
+    query: WebsitesWindow,
+    kind: EventKind,
+    value: "url" | "name",
+  ): Promise<JourneyEvent[]> {
+    const rows = await this.events.aggregate({
+      ...within(query, ofKind(kind)),
+      groupBy: { id: "_id", sessionId: "sessionId", at: "timestamp", value },
+      measures: {},
+    });
+    return rows.map(({ id, sessionId, value, at }) => ({
+      id: id ?? "",
+      sessionId: sessionId ?? "",
+      value: value ?? "",
+      at: (at ?? query.since).getTime(),
+    }));
   }
 
   /**
