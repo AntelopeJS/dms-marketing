@@ -3,7 +3,11 @@ import type { ComposedText } from "@antelopejs/interface-dms/base/types/composed
 import type { Website } from "@/db/tables/websites.table";
 import { BoundedCache } from "./bounded-cache";
 import { percentOf, percentText } from "./composed";
-import { MARKETING_CHANNELS, type MarketingChannel } from "@/types";
+import {
+  MARKETING_CHANNELS,
+  type MarketingChannel,
+  type TopDimension,
+} from "@/types";
 import { splitCampaignKey } from "./acquisition";
 import {
   compareKeys,
@@ -139,6 +143,14 @@ export function campaignsReport(
   return { rows, totalSessions };
 }
 
+export const ACQUISITION_LISTS = [
+  "topChannels",
+  "topReferrers",
+  "topUtmContents",
+  "topUtmTerms",
+  "topCampaigns",
+] as const satisfies TopDimension[];
+
 /**
  * One page load reads the report once per table list, tab counter and
  * notice: they share it for a few seconds instead of reading the window's
@@ -157,7 +169,7 @@ export function readCampaignsReport(
   if (hit) {
     return hit.value;
   }
-  const report = readRollups(website, window, ["topCampaigns"]).then((rows) =>
+  const report = readRollups(website, window, ACQUISITION_LISTS).then((rows) =>
     campaignsReport({ rows, window }),
   );
   reports.set(key, report);

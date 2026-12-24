@@ -11,6 +11,7 @@ import type { BannerContent } from "@antelopejs/interface-dms/base/banner";
 import { AuthTenantMember } from "@antelopejs/interface-dms/guards";
 import type { Website } from "@/db/tables/websites.table";
 import {
+  ACQUISITION_LISTS,
   campaignNotice,
   campaignTablePayload,
   channelsPayload,
@@ -96,13 +97,6 @@ const TOP_LIST_DIMENSIONS: ReadonlySet<TopDimension> = new Set([
   "topBrowsers",
   "topPages",
 ]);
-
-const ACQUISITION_LISTS = [
-  "topChannels",
-  "topReferrers",
-  "topUtmContents",
-  "topUtmTerms",
-] as const satisfies TopDimension[];
 
 const DEFAULT_TOP_LIMIT = 5;
 const MAX_TOP_LIMIT = 50;

@@ -1,7 +1,10 @@
 const assert = require("node:assert/strict");
 const { mock } = require("node:test");
 const test = it;
+const { EnsureWebsite } = require("@antelopejs/interface-dms-marketing");
 const { MarketingCountsModel } = require("../dist/db");
+const { BlocksController } = require("../dist/routes/blocks");
+const { campaignKey } = require("../dist/services/acquisition");
 const { readRollups } = require("../dist/services/rollups");
 const { byDimension } = require("../dist/types");
 const { MAX_ENTRIES_PER_TOP_MAP } = require("../dist/types/constants");
@@ -201,6 +204,41 @@ describe("the reads of one page", () => {
       assert.equal(day?.pageviews, 5);
     } finally {
       getCounters.mock.restore();
+      getTops.mock.restore();
+    }
+  });
+
+  test("the campaigns table and a card of its page asked for at once read the lists once", async () => {
+    const websiteId = "counts-acquisition";
+    await EnsureWebsite({
+      id: websiteId,
+      tenantId: "default",
+      name: "Acquisition",
+      domain: "counts-acquisition.example.com",
+    });
+    const campaign = campaignKey({ utmMedium: "email", utmCampaign: "autumn" });
+    await new MarketingCountsModel("default").append(
+      [
+        { list: "topCampaigns", key: campaign, count: 2 },
+        { list: "topChannels", key: "email", count: 2 },
+        { sessions: 2 },
+      ].map((change) => ({ ...count(TODAY - DAY, change), websiteId })),
+    );
+    const blocks = new BlocksController();
+    const member = { owner: false };
+    const request = {
+      rawRequest: { headers: {} },
+      url: new URL("http://dms.test/api/marketing/blocks"),
+    };
+    const getTops = mock.method(MarketingCountsModel.prototype, "getTops");
+    try {
+      const [table, card] = await Promise.all([
+        blocks.campaignRows(member, request, websiteId),
+        blocks.channels(member, request, websiteId),
+      ]);
+      assert.deepEqual([table.total, card.total], [1, 2]);
+      assert.equal(getTops.mock.callCount(), 1);
+    } finally {
       getTops.mock.restore();
     }
   });
