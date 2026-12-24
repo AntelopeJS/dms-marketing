@@ -1,6 +1,54 @@
 # Changelog
 
 
+## v0.17.0
+
+[compare changes](https://github.com/AntelopeJS/dms-marketing/compare/v0.16.0...v0.17.0)
+
+### 🚀 Enhancements
+
+- Event store: logs and events in an opt-in database ([#325](https://github.com/AntelopeJS/dms-marketing/pull/325))
+
+### 🔥 Performance
+
+- Draw heatmaps half as often, halve the tracker and rebuild dev edits incrementally ([#319](https://github.com/AntelopeJS/dms-marketing/pull/319))
+
+### 🩹 Fixes
+
+- Design systems that restyle shape, type, shell and charts, with… ([#305](https://github.com/AntelopeJS/dms-marketing/pull/305))
+- **deps:** Fix the registry drift ([#308](https://github.com/AntelopeJS/dms-marketing/pull/308))
+
+### 📦 Build
+
+- **deps:** Update the AntelopeJS module locks ([#294](https://github.com/AntelopeJS/dms-marketing/pull/294))
+- **deps:** Update the AntelopeJS module locks ([#298](https://github.com/AntelopeJS/dms-marketing/pull/298))
+- **deps:** Update the AntelopeJS module locks ([#299](https://github.com/AntelopeJS/dms-marketing/pull/299))
+- **deps:** Update the AntelopeJS module locks ([#307](https://github.com/AntelopeJS/dms-marketing/pull/307))
+- **deps:** Update the AntelopeJS module locks ([#312](https://github.com/AntelopeJS/dms-marketing/pull/312))
+- **deps:** Update the AntelopeJS module locks ([#315](https://github.com/AntelopeJS/dms-marketing/pull/315))
+- **deps:** Update the AntelopeJS module locks ([#321](https://github.com/AntelopeJS/dms-marketing/pull/321))
+- **deps:** Declare core and interface-file-storage in the ranges the DMS asks for ([#322](https://github.com/AntelopeJS/dms-marketing/pull/322))
+
+### 🏡 Chore
+
+- **deps:** Update antelopejs packages ([#297](https://github.com/AntelopeJS/dms-marketing/pull/297))
+- **frontend-vue:** Design systems that restyle shape, type, shell and… ([#303](https://github.com/AntelopeJS/dms-marketing/pull/303))
+- **deps:** Update antelopejs packages ([#301](https://github.com/AntelopeJS/dms-marketing/pull/301))
+- **deps:** Update antelopejs packages ([#306](https://github.com/AntelopeJS/dms-marketing/pull/306))
+- **deps:** Update dependency @types/node to v22.20.8 ([#309](https://github.com/AntelopeJS/dms-marketing/pull/309))
+- **deps:** Update pnpm to v10.34.10 ([#311](https://github.com/AntelopeJS/dms-marketing/pull/311))
+- **deps:** Update non-major dependencies ([#310](https://github.com/AntelopeJS/dms-marketing/pull/310))
+- **deps:** Update antelopejs packages ([#313](https://github.com/AntelopeJS/dms-marketing/pull/313))
+- **deps:** Update antelopejs packages ([#320](https://github.com/AntelopeJS/dms-marketing/pull/320))
+
+#### ⚠️ Breaking Changes
+
+- Event store: logs and events in an opt-in database ([#325](https://github.com/AntelopeJS/dms-marketing/pull/325))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.16.0
 
 [compare changes](https://github.com/AntelopeJS/dms-marketing/compare/v0.15.0...v0.16.0)
