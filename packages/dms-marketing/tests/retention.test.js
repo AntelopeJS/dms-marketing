@@ -37,12 +37,13 @@ const TENANT = "tenant-a";
 const OTHER_TENANT = "tenant-b";
 const NOW = Date.UTC(2026, 8, 14);
 const DAY = 86_400_000;
-const CUTOFF = new Date(NOW - 5 * DAY);
+const RETENTION = 5 * DAY;
+const CUTOFF = new Date(NOW - RETENTION);
+const JUST_EXPIRED = new Date(+CUTOFF - 1);
 
 /**
  * @typedef {import("mongodb").Document} Document
  * @typedef {Parameters<typeof databaseQuery.RunQuery>[0]} QueryStages
- * @typedef {typeof MarketingSessionsModel | typeof PageSnapshotsModel} RetainedModel
  * @typedef {abstract new (...args: never[]) => unknown} ModelClass
  */
 
@@ -50,7 +51,11 @@ const CUTOFF = new Date(NOW - 5 * DAY);
 let client;
 /** @type {import("mongodb").Db} */
 let db;
-/** @type {(() => Promise<void>) | undefined} */
+/**
+ * What runs once, before the first query that ends in a stage: "atomicMutation"
+ * deletes one row by its date, "delete" the rows of a selection.
+ * @type {{ stage: string; run: () => Promise<void> } | undefined}
+ */
 let beforeWrite;
 /** @type {Document[]} */
 const commands = [];
@@ -90,10 +95,10 @@ beforeEach(() => {
    * @returns {Promise<unknown>}
    */
   const hookedRunQuery = async (stages) => {
-    if (stages.at(-1).stage === "atomicMutation") {
-      const hook = beforeWrite;
+    if (stages.at(-1).stage === beforeWrite?.stage) {
+      const { run } = beforeWrite;
       beforeWrite = undefined;
-      await hook?.();
+      await run();
     }
     return runQuery(stages);
   };
@@ -102,6 +107,7 @@ beforeEach(() => {
 
 afterEach(() => {
   mock.restoreAll();
+  setConfig();
   beforeWrite = undefined;
 });
 
@@ -109,32 +115,62 @@ after(async () => {
   await client?.close();
 });
 
-/** @type {[RetainedModel, string, string][]} */
+/** Makes `CUTOFF` the cutoff of every prune. */
+function pruneAtCutoff() {
+  mock.method(Date, "now", () => NOW);
+  setConfig({
+    rawEventsRetention: RETENTION,
+    snapshotRetention: RETENTION,
+    statisticsRetention: RETENTION,
+  });
+}
+
+function retainedSessions() {
+  const model = modelFor(MarketingSessionsModel);
+  return {
+    prune: () => pruneSessions(model),
+    /** @param {string} id */
+    refresh: async (id) => {
+      const activity = { lastSeenAt: new Date(NOW), pageviews: 1, events: 2 };
+      await model.recordActivity(id, activity);
+    },
+  };
+}
+
+function retainedSnapshots() {
+  const model = modelFor(PageSnapshotsModel);
+  return {
+    prune: () => pruneSnapshots(model),
+    /** @param {string} _id */
+    refresh: (_id) =>
+      model.upsert({ _id, capturedAt: new Date(NOW), html: "new capture" }),
+  };
+}
+
+/** @type {[typeof retainedSessions, string, string][]} */
 const DELETIONS = [
-  [MarketingSessionsModel, "marketing_sessions", "lastSeenAt"],
-  [PageSnapshotsModel, "marketing_page_snapshots", "capturedAt"],
+  [retainedSessions, "marketing_sessions", "lastSeenAt"],
+  [retainedSnapshots, "marketing_page_snapshots", "capturedAt"],
 ];
 
-for (const [Model, table, field] of DELETIONS) {
+for (const [retained, table, field] of DELETIONS) {
   test(`${table}: concurrent retention preserves boundaries and other tenants`, async () => {
+    pruneAtCutoff();
     const collection = collectionFor(table);
     await collection.insertMany([
-      { _id: "expired", _instance: TENANT, [field]: new Date(+CUTOFF - 1) },
+      { _id: "expired", _instance: TENANT, [field]: JUST_EXPIRED },
       { _id: "boundary", _instance: TENANT, [field]: CUTOFF },
       { _id: "active", _instance: TENANT, [field]: new Date(+CUTOFF + 1) },
       { _id: "other", _instance: OTHER_TENANT, [field]: new Date(1) },
       { _id: "before-epoch", _instance: TENANT, [field]: new Date(-1) },
     ]);
-    const model = modelFor(Model);
-    const counts = await Promise.all([
-      model.deleteOlderThan(CUTOFF),
-      model.deleteOlderThan(CUTOFF),
-    ]);
+    const { prune } = retained();
+    const counts = await Promise.all([prune(), prune()]);
     assert.equal(
       counts.reduce((sum, count) => sum + count, 0),
       1,
     );
-    assert.equal(await model.deleteOlderThan(CUTOFF), 0);
+    assert.equal(await prune(), 0);
     const rows = await collection.find().sort({ _id: 1 }).toArray();
     assert.deepEqual(
       rows.map((row) => row._id),
@@ -143,35 +179,26 @@ for (const [Model, table, field] of DELETIONS) {
   });
 }
 
-for (const [Model, table, field] of DELETIONS) {
+for (const [retained, table, field] of DELETIONS) {
   test(`${table}: a refresh after candidate selection survives atomic deletion`, async () => {
+    pruneAtCutoff();
     const collection = collectionFor(table);
     await collection.insertOne({
       _id: "refreshed",
       _instance: TENANT,
-      [field]: new Date(1),
+      [field]: JUST_EXPIRED,
       pageviewsCount: 2,
       eventsCount: 3,
     });
-    const model = modelFor(Model);
-    beforeWrite = async () => {
-      const activeAt = new Date(NOW);
-      if (field === "lastSeenAt") {
-        await model.recordActivity("refreshed", {
-          lastSeenAt: activeAt,
-          pageviews: 1,
-          events: 2,
-        });
-      } else {
-        await model.upsert({
-          _id: "refreshed",
-          capturedAt: activeAt,
-          html: "new capture",
-        });
-      }
-      commands.length = 0;
+    const { prune, refresh } = retained();
+    beforeWrite = {
+      stage: "atomicMutation",
+      run: async () => {
+        await refresh("refreshed");
+        commands.length = 0;
+      },
     };
-    assert.equal(await model.deleteOlderThan(CUTOFF), 0);
+    assert.equal(await prune(), 0);
     const writes = commands.filter((command) => command.delete);
     assert.equal(writes.length, 1);
     assert.equal(
@@ -181,7 +208,7 @@ for (const [Model, table, field] of DELETIONS) {
     assert.equal(writes[0].deletes[0].q._id, "refreshed");
     assert.equal(writes[0].deletes[0].q._instance, TENANT);
     assert.deepEqual(writes[0].deletes[0].q.$expr, {
-      $eq: [`$${field}`, { $literal: new Date(1) }],
+      $eq: [`$${field}`, { $literal: JUST_EXPIRED }],
     });
     assert.equal(writes[0].deletes[0].limit, 1);
     const row = await collection.findOne({ _id: "refreshed" });
@@ -194,18 +221,52 @@ for (const [Model, table, field] of DELETIONS) {
   });
 }
 
+test("a backlog of expired sessions goes in a few statements, and a session renewed meanwhile stays", async () => {
+  pruneAtCutoff();
+  const collection = collectionFor("marketing_sessions");
+  await collection.deleteMany({});
+  /**
+   * @param {string} _id
+   * @param {Date} lastSeenAt
+   */
+  const session = (_id, lastSeenAt) => ({ _id, _instance: TENANT, lastSeenAt });
+  await collection.insertMany([
+    ...Array.from({ length: 2500 }, (_, index) =>
+      session(`backlog-${index}`, new Date(+CUTOFF - 2 * DAY - index)),
+    ),
+    session("renewed", new Date(+CUTOFF - 2 * DAY)),
+    session("just-expired", JUST_EXPIRED),
+    session("active", CUTOFF),
+  ]);
+  const { prune, refresh } = retainedSessions();
+  beforeWrite = { stage: "delete", run: () => refresh("renewed") };
+  commands.length = 0;
+  const pruned = await prune();
+  const deletes = commands.filter((command) => command.delete);
+  assert.ok(deletes.length < 10, `${deletes.length} delete statements`);
+  assert.equal(pruned, 2501);
+  const rows = await collection.find().sort({ _id: 1 }).toArray();
+  assert.deepEqual(
+    rows.map((row) => row._id),
+    ["active", "renewed"],
+  );
+  const single = deletes.filter((command) => command.deletes[0].limit === 1);
+  assert.equal(single.length, 1);
+  assert.equal(single[0].deletes[0].q._id, "just-expired");
+});
+
 for (const outcome of ["unknown", "not-applied"]) {
   test(`conditional cleanup handles ${outcome} without retry or false success`, async () => {
-    const model = modelFor(MarketingSessionsModel);
+    const model = modelFor(PageSnapshotsModel);
     /** @type {unknown[]} */
     const attempts = [];
     /** @param {QueryStages} stages */
     const answerQuery = async (stages) => {
       const stage = stages.at(-1);
       if (stage.stage !== "atomicMutation") {
-        const candidates = [{ _id: "expired", lastSeenAt: new Date(1) }];
+        const candidates = [{ _id: "expired", capturedAt: new Date(1) }];
         if (outcome === "unknown") {
-          candidates.push({ _id: "later", lastSeenAt: new Date(2) });
+          candidates.push({ _id: "later", capturedAt: new Date(2) });
         }
         return candidates;
       }
@@ -224,7 +285,7 @@ for (const outcome of ["unknown", "not-applied"]) {
         "expired",
         {
           type: "deleteIfEqual",
-          field: "lastSeenAt",
+          field: "capturedAt",
           expectedValue: new Date(1),
         },
       ],
