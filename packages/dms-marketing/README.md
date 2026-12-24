@@ -45,17 +45,17 @@ Behind a reverse proxy, set the DMS `auth.trustedProxies` option. See [Installat
 
 <!-- antelopejs-docs-compat:start -->
 
-| Package                                     | Supported | Tested with                                              |
-| ------------------------------------------- | --------- | -------------------------------------------------------- |
-| `@antelopejs/interface-api`                 | `~0.4.0`  | `0.4.0`                                                  |
-| `@antelopejs/interface-api-util`            | `~0.4.0`  | `0.4.0`                                                  |
-| `@antelopejs/interface-core`                | `~0.5.2`  | `0.5.5`                                                  |
-| `@antelopejs/interface-data-api`            | `~0.9.2`  | `0.9.2`                                                  |
-| `@antelopejs/interface-database`            | `~0.4.6`  | `0.4.6`                                                  |
-| `@antelopejs/interface-database-decorators` | `~0.6.0`  | `0.6.0`                                                  |
-| `@antelopejs/interface-dms`                 | `~0.21.0` | `0.21.7`                                                 |
-| `@antelopejs/interface-dms-marketing`       | `~0.9.4`  | `0.9.4`                                                  |
-| `@antelopejs/interface-event-store`         | `~0.1.0`  | `file:vendor/antelopejs-interface-event-store-0.1.0.tgz` |
+| Package                                     | Supported | Tested with |
+| ------------------------------------------- | --------- | ----------- |
+| `@antelopejs/interface-api`                 | `~0.4.0`  | `0.4.0`     |
+| `@antelopejs/interface-api-util`            | `~0.4.0`  | `0.4.0`     |
+| `@antelopejs/interface-core`                | `~0.5.2`  | `0.5.5`     |
+| `@antelopejs/interface-data-api`            | `~0.9.2`  | `0.9.2`     |
+| `@antelopejs/interface-database`            | `~0.4.6`  | `0.4.6`     |
+| `@antelopejs/interface-database-decorators` | `~0.6.0`  | `0.6.0`     |
+| `@antelopejs/interface-dms`                 | `~0.22.0` | `0.22.0`    |
+| `@antelopejs/interface-dms-marketing`       | `~0.9.4`  | `0.9.4`     |
+| `@antelopejs/interface-event-store`         | `~0.1.0`  | `0.1.0`     |
 
 <!-- antelopejs-docs-compat:end -->
 
@@ -80,3 +80,10 @@ This package lives in the [`AntelopeJS/dms-marketing`](https://github.com/Antelo
 ## License
 
 [Apache-2.0](./LICENSE)
+
+## Requirements
+
+<!-- antelopejs-docs-node:start -->
+
+This package requires Node.js `>=24`.
+<!-- antelopejs-docs-node:end -->

@@ -97,3 +97,10 @@ This package lives in the [`AntelopeJS/dms-marketing`](https://github.com/Antelo
 ## License
 
 [Apache-2.0](./LICENSE)
+
+## Requirements
+
+<!-- antelopejs-docs-node:start -->
+
+This package requires Node.js `>=24`.
+<!-- antelopejs-docs-node:end -->

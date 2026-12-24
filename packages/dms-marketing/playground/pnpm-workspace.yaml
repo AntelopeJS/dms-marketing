@@ -3,5 +3,7 @@ packages:
 minimumReleaseAge: 1440
 minimumReleaseAgeExclude:
   - "@antelopejs/*"
-overrides:
-  "@antelopejs/interface-event-store": file:../vendor/antelopejs-interface-event-store-0.1.0.tgz
+  - "@antelopejs/interface-event-store@0.1.0"
+  - "@antelopejs/dms-design@0.1.0"
+  - "@antelopejs/dms@0.32.0"
+  - "@antelopejs/interface-dms@0.22.0"
