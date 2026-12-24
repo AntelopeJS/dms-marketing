@@ -10,6 +10,9 @@
       ],
       "@antelopejs/interface-dms-marketing/*": [
         "../../packages/interface-dms-marketing/src/*.ts"
+      ],
+      "@antelopejs/interface-event-store": [
+        "../../packages/dms-marketing/node_modules/@antelopejs/interface-event-store"
       ]
     }
   },

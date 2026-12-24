@@ -83,10 +83,18 @@ export const MIN_DECISION_DAYS = 7;
 export const MIN_DECISION_CONVERSIONS = 50;
 /** Funnel summaries of the list, shared by its tab counters and banner. */
 export const FUNNEL_SUMMARY_CACHE_TTL_MS = 30_000;
-/** Where a website's raw events start: moves at most once an hour (prune). */
+/** Where a website's raw events start: the retention cutoff moves it slowly. */
 export const RAW_COVERAGE_CACHE_TTL_MS = 10 * 60_000;
 
-export const MAX_ENTRIES_PER_TOP_MAP = 50;
+/** Keys one list of top values takes in one day, on each instance. */
+export const MAX_ENTRIES_PER_TOP_MAP = 1000;
+
+/**
+ * How long the counts of a batch are kept once the daily rollups hold them. A
+ * count dated on a day whose counts are gone is lost, so this bounds how late
+ * one may arrive.
+ */
+export const COUNTS_RETENTION_DAYS = 2;
 
 /**
  * Joins utm source, medium, campaign and the session's channel into one
@@ -98,36 +106,15 @@ export const MAX_ENTRIES_PER_TOP_MAP = 50;
 export const CAMPAIGN_KEY_SEPARATOR = "\u001f";
 
 /**
- * Past it a day row keeps its scalar counters and its maps are emptied by
- * the retention prune. The oldest day a read reaches is the comparison
- * window of the longest period against the previous year: a year plus
- * MAX_QUERY_PERIOD_DAYS. Without the trim the bulk of every row's size would
- * outlive the only windows able to read it.
+ * Past it a day keeps its counters and loses its lists of top values. The
+ * oldest day a read reaches is the comparison window of the longest period
+ * against the previous year: a year plus MAX_QUERY_PERIOD_DAYS. Without the
+ * limit the lists, the bulk of the statistics, would outlive the only windows
+ * able to read them.
  */
 export const TOP_MAPS_RETENTION_DAYS = DAYS_PER_YEAR + MAX_QUERY_PERIOD_DAYS;
 export const DEFAULT_PAGES_LIST_LIMIT = 100;
 export const MAX_PAGES_LIST_LIMIT = 200;
-const MAX_DOCUMENT_BYTES = 16 * 1024 * 1024;
-const MAX_UTF8_BYTES_PER_UTF16_UNIT = 3;
-const TRAIL_ENTRY_BSON_BYTES = {
-  typeAndArrayKey: 7,
-  documentLengthAndEnd: 5,
-  eventIdField: 44,
-  timestampField: 11,
-  kindField: 9,
-  valueFieldOverhead: 8,
-} as const;
-const MAX_TRAIL_ENTRY_BYTES =
-  Object.values(TRAIL_ENTRY_BSON_BYTES).reduce((sum, bytes) => sum + bytes, 0) +
-  MAX_UTF8_BYTES_PER_UTF16_UNIT * MAX_URL_LENGTH;
-/**
- * Funnel events one session's trail keeps: largest entries fill half of
- * MongoDB's document limit, and the other half is the margin for the rest of
- * the row.
- */
-export const MAX_TRAIL_EVENTS = Math.floor(
-  MAX_DOCUMENT_BYTES / 2 / MAX_TRAIL_ENTRY_BYTES,
-);
 export const HEATMAP_DIVISIONS_PER_AXIS = 50;
 /** Scroll depths arrive as integer percent (tracker PERCENT_SCALE). */
 export const SCROLL_DEPTH_SCALE = 100;

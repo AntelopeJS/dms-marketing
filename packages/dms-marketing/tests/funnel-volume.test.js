@@ -1,13 +1,9 @@
 const assert = require("node:assert/strict");
 const test = it;
-const { GetModel } = require("@antelopejs/interface-database-decorators");
 const { EnsureWebsite } = require("@antelopejs/interface-dms-marketing");
-const {
-  FunnelTrailBackfillsModel,
-  MarketingEventsModel,
-} = require("../dist/db");
 const { funnelResultsIn } = require("../dist/services/funnels");
-const { backfill, useRealModels } = require("./helpers/funnel-trail-checks");
+const { useRealModels } = require("./helpers/funnel-checks");
+const { eventStream } = require("./helpers/marketing-events");
 
 const TENANT = "funnel-volume";
 const WEBSITE_ID = "funnel-volume-site";
@@ -51,19 +47,15 @@ describe("a funnel over more than 200,000 events", () => {
       name: WEBSITE_ID,
       domain: "volume.example",
     });
-    await GetModel(FunnelTrailBackfillsModel, TENANT).deleteByWebsite(
-      WEBSITE_ID,
-    );
-    const events = GetModel(MarketingEventsModel, TENANT);
+    const events = eventStream(TENANT);
     let chunk = [];
     for (const row of rows()) {
       chunk.push(row);
       if (chunk.length === CHUNK) {
-        await events.insertMany(chunk);
+        await events.append(chunk);
         chunk = [];
       }
     }
-    await backfill();
   });
 
   test("counts every event of the window", async function () {
@@ -74,12 +66,10 @@ describe("a funnel over more than 200,000 events", () => {
     });
     assert.deepEqual(
       {
-        incomplete: results.incomplete,
         events: results.computation.events,
         steps: results.computation.steps.map((step) => step.sessions),
       },
       {
-        incomplete: false,
         events: SESSIONS * PAGES.length,
         steps: [SESSIONS, SESSIONS, SESSIONS],
       },

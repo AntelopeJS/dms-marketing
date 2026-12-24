@@ -16,9 +16,7 @@ import {
 import { TenantModel } from "@antelopejs/interface-dms/db";
 import { getRequestTenantId } from "@antelopejs/interface-dms/request-tenant";
 import { getConfig } from "@/config";
-import { type DayTops, WebsiteStatisticsModel, WebsitesModel } from "@/db";
-import type { WebsiteStatistics } from "@/db/tables/website_statistics.table";
-import type { Website } from "@/db/tables/websites.table";
+import { MarketingCountsModel, type WebsiteDay, WebsitesModel } from "@/db";
 import { isGeoipActive } from "@/services/geoip";
 import {
   computeClickHeatmap,
@@ -35,6 +33,14 @@ import {
   resolveQueryWindow,
 } from "@/services/period";
 import { queryString, type QueryParameter } from "@/services/query-param";
+import {
+  compareKeys,
+  mergeDimension,
+  rankEntries,
+  readRollups,
+  type RollupTotals,
+  sumRollups,
+} from "@/services/rollups";
 import {
   type PageSnapshotSummary,
   readScopedPageSnapshot,
@@ -53,9 +59,9 @@ import { parseTrackedUrl } from "@/services/url";
 import {
   byDimension,
   isSnapshotLayout,
-  type MarketingDayCounters,
   type MarketingDayStatistics,
   type SnapshotLayout,
+  TOP_DIMENSIONS,
   type TopDimension,
   type TopEntries,
 } from "@/types";
@@ -71,10 +77,8 @@ const INVALID_LAYOUT_MESSAGE = "$page.marketing.errors.invalid_layout";
 const OVERVIEW_CARD_TOP_ENTRIES = 10;
 const DEFAULT_SNAPSHOT_LAYOUT: SnapshotLayout = "desktop";
 
-type OverviewTotals = Omit<MarketingDayCounters, "day">;
-
 interface OverviewSummary {
-  totals: OverviewTotals;
+  totals: RollupTotals;
   days: MarketingDayStatistics[];
   /** Same role as `trackerEnabled` on /pages: tells "no countries yet" from
    * "no GeoIP database configured". Imported sessions carry their own
@@ -84,79 +88,24 @@ interface OverviewSummary {
 
 type OverviewPayload = OverviewSummary & Record<TopDimension, TopEntries>;
 
-function sumTotals(days: MarketingDayStatistics[]): OverviewTotals {
-  return days.reduce<OverviewTotals>(
-    (totals, day) => ({
-      pageviews: totals.pageviews + day.pageviews,
-      sessions: totals.sessions + day.sessions,
-      newVisitors: totals.newVisitors + day.newVisitors,
-      customEvents: totals.customEvents + day.customEvents,
-      bouncedSessions: totals.bouncedSessions + day.bouncedSessions,
-      sessionDurationMs: totals.sessionDurationMs + day.sessionDurationMs,
-    }),
-    {
-      pageviews: 0,
-      sessions: 0,
-      newVisitors: 0,
-      customEvents: 0,
-      bouncedSessions: 0,
-      sessionDurationMs: 0,
-    },
+function countedEntries(entries: TopEntries, limit?: number): TopEntries {
+  return Object.fromEntries(
+    rankEntries(entries, limit).map(({ key, value }) => [key, value]),
   );
-}
-
-/** Sum one dimension's per-day maps into a single map over the window. */
-function mergeDimension(
-  days: ReadonlyArray<DayTops>,
-  dimension: TopDimension,
-): TopEntries {
-  const merged: TopEntries = {};
-  for (const day of days) {
-    for (const [key, count] of Object.entries(day[dimension] ?? {})) {
-      merged[key] = (merged[key] ?? 0) + count;
-    }
-  }
-  return merged;
-}
-
-function mergeTops(
-  days: ReadonlyArray<DayTops>,
-  dimension: TopDimension,
-): TopEntries {
-  const top = Object.entries(mergeDimension(days, dimension))
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, OVERVIEW_CARD_TOP_ENTRIES);
-  return Object.fromEntries(top);
 }
 
 /**
  * Row → wire shape: a rollup row carries its maps under `tops`, the wire
- * keeps the flat day object dms-api's chart plumbing expects. The default
- * covers maps emptied past the readable window.
+ * keeps the flat day object dms-api's chart plumbing expects.
  */
-function toDayStatistics(row: WebsiteStatistics): MarketingDayStatistics {
+function toDayStatistics({
+  tops,
+  ...counters
+}: WebsiteDay): MarketingDayStatistics {
   return {
-    day: row.day,
-    pageviews: row.pageviews,
-    sessions: row.sessions,
-    newVisitors: row.newVisitors,
-    customEvents: row.customEvents,
-    bouncedSessions: row.bouncedSessions ?? 0,
-    sessionDurationMs: row.sessionDurationMs ?? 0,
-    ...byDimension<TopEntries>((dimension) => row.tops?.[dimension] ?? {}),
+    ...counters,
+    ...byDimension((dimension) => countedEntries(tops[dimension])),
   };
-}
-
-/** Full rollup rows — the overview alone needs the scalars and every map. */
-async function loadDaysInRange(
-  website: Website,
-  window: QueryWindow,
-): Promise<MarketingDayStatistics[]> {
-  const rows = await GetModel(
-    WebsiteStatisticsModel,
-    website.tenantId,
-  ).getDaysBetween(website._id, window.firstDay, window.lastDay);
-  return rows.map(toDayStatistics);
 }
 
 const PAGES_DIMENSIONS = ["topPages"] as const;
@@ -290,13 +239,22 @@ export class StatsController extends Controller(`${API_BASE_PATH}/stats`) {
       context,
       queryString(website),
     );
-    const inRange = await loadDaysInRange(websiteDoc, requestWindow(context));
+    const rows = await readRollups(
+      websiteDoc,
+      requestWindow(context),
+      TOP_DIMENSIONS,
+    );
 
     const payload: OverviewPayload = {
-      totals: sumTotals(inRange),
-      days: inRange,
+      totals: sumRollups(rows),
+      days: rows.map(toDayStatistics),
       geoipEnabled: isGeoipActive(),
-      ...byDimension<TopEntries>((dimension) => mergeTops(inRange, dimension)),
+      ...byDimension((dimension) =>
+        countedEntries(
+          mergeDimension(rows, dimension),
+          OVERVIEW_CARD_TOP_ENTRIES,
+        ),
+      ),
     };
     return payload;
   }
@@ -332,14 +290,18 @@ export class StatsController extends Controller(`${API_BASE_PATH}/stats`) {
     const [inRange, activity, snapshots] = await Promise.all([
       Promise.all(
         sites.map((site) =>
-          GetModel(WebsiteStatisticsModel, site.tenantId).getTopsSince(
-            site.website._id,
-            window.firstDay,
+          new MarketingCountsModel(site.tenantId).getTops(
+            {
+              websiteId: site.website._id,
+              firstDay: window.firstDay,
+              lastDay: window.lastDay,
+            },
             PAGES_DIMENSIONS,
-            window.lastDay,
           ),
         ),
-      ).then((perSite) => perSite.flat()),
+      ).then((perSite) =>
+        perSite.flatMap((days) => [...days.values()].map((tops) => ({ tops }))),
+      ),
       computeScopedPageActivity(siteRefs(sites), window),
       captured.length > 0 ? summarizeScopedSnapshots(siteRefs(captured)) : null,
     ]);
@@ -363,10 +325,12 @@ export class StatsController extends Controller(`${API_BASE_PATH}/stats`) {
         }
         return row;
       })
-      .sort((a, b) =>
-        order === "clicks"
-          ? b.clicks - a.clicks || b.pageviews - a.pageviews
-          : b.pageviews - a.pageviews || b.clicks - a.clicks,
+      .sort(
+        (a, b) =>
+          (order === "clicks"
+            ? b.clicks - a.clicks || b.pageviews - a.pageviews
+            : b.pageviews - a.pageviews || b.clicks - a.clicks) ||
+          compareKeys(a.path, b.path),
       );
 
     const max = clampLimit(params.get("limit"));

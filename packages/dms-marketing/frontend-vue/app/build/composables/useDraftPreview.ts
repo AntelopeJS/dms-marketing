@@ -60,8 +60,7 @@ function usePreviewHints(options: DraftPreviewOptions, read: PreviewHintsRead) {
     if (
       row &&
       row.matches === 0 &&
-      (preview.value?.computation.events ?? 0) > 0 &&
-      !preview.value?.incomplete
+      (preview.value?.computation.events ?? 0) > 0
     ) {
       return { text: t('page.marketing.builder.step_unseen'), warning: true }
     }
@@ -130,7 +129,7 @@ function usePreviewHints(options: DraftPreviewOptions, read: PreviewHintsRead) {
  * The preview scores what the server would accept, nothing else, and places
  * each filled step by position, so a step repeated later reads its own count. A
  * step hint is the path a pasted URL is matched as, or a step the site never
- * sent over the preview's 30 days (unless the read hit its cap). The sample
+ * sent over the preview's 30 days. The sample
  * hint says how long the split would need at the traffic the preview measured,
  * its entered sessions being a month's; it is moot once the test has started,
  * the arms can no longer change.

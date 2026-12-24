@@ -29,12 +29,13 @@ const {
 const ACTIVITY_SCHEMA = "activity_test";
 const SESSIONS_COLLECTION = `${ACTIVITY_SCHEMA}__${marketingSessionsTableName}`;
 /**
- * The driver leads every per-instance index with `_instance` and names it
- * `<index>__i`. Sessions are only read within one tenant instance, so no index
- * of theirs is declared crossInstance.
+ * The driver leads every per-instance index with `_instance`, ends it with the
+ * `_id` that breaks the ties of a sort, and names it `<index>__i__id`. Sessions
+ * are only read within one tenant instance, so no index of theirs is declared
+ * crossInstance.
  */
-const LAST_ACTIVITY_INDEX = "websiteId_lastSeenAt__i";
-const LAST_SEEN_INDEX = "lastSeenAt__i";
+const LAST_ACTIVITY_INDEX = "websiteId_lastSeenAt__i__id";
+const LAST_SEEN_INDEX = "lastSeenAt__i__id";
 const TENANT = "tenant-a";
 const OTHER_TENANT = "tenant-b";
 /** @type {MongoClient | undefined} */
@@ -136,11 +137,11 @@ test("last activity is one indexed top-1 read per website", async () => {
   const indexes = await sessions.indexes();
   assert.deepEqual(
     indexes.find((index) => index.name === LAST_ACTIVITY_INDEX)?.key,
-    { _instance: 1, websiteId: 1, lastSeenAt: 1 },
+    { _instance: 1, websiteId: 1, lastSeenAt: 1, _id: 1 },
   );
   assert.deepEqual(
     indexes.find((index) => index.name === LAST_SEEN_INDEX)?.key,
-    { _instance: 1, lastSeenAt: 1 },
+    { _instance: 1, lastSeenAt: 1, _id: 1 },
   );
   await sessions.insertMany(
     [

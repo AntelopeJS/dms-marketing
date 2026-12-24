@@ -4,15 +4,19 @@ import type {
   UserDeletedHookPayload,
 } from "@antelopejs/interface-dms/hooks";
 import { Hook, RegisterHook } from "@antelopejs/interface-dms/hooks";
+import { PurgeWorkspace } from "@antelopejs/interface-event-store";
 import {
+  dayRowId,
   FunnelTrailBackfillsModel,
   FunnelTrailsModel,
   FunnelsModel,
+  MarketingCountsModel,
   MarketingEventsModel,
   MarketingImportsModel,
   MarketingPreferencesModel,
   MarketingSessionsModel,
   PageSnapshotsModel,
+  type Website,
   WebsiteStatisticsModel,
   WebsitesModel,
 } from "@/db";
@@ -20,40 +24,67 @@ import { MARKETING_MODULE_ID } from "@/types/constants";
 
 type TenantModel = Parameters<typeof GetModel>[0];
 
+const RETIRED_MODELS: TenantModel[] = [
+  FunnelTrailsModel,
+  FunnelTrailBackfillsModel,
+  WebsiteStatisticsModel,
+];
+
 /**
- * Every per-tenant marketing table, under the key the workspace export names
- * it by.
+ * Every per-tenant marketing table in use, under the key the workspace export
+ * names it by.
  */
 const TENANT_MODELS = {
-  events: MarketingEventsModel,
-  funnelTrails: FunnelTrailsModel,
-  funnelTrailBackfills: FunnelTrailBackfillsModel,
   sessions: MarketingSessionsModel,
   snapshots: PageSnapshotsModel,
-  statistics: WebsiteStatisticsModel,
   funnels: FunnelsModel,
   preferences: MarketingPreferencesModel,
   imports: MarketingImportsModel,
 } satisfies Record<string, TenantModel>;
 
 /**
- * Deletes every per-tenant marketing table of the tenant, then its websites
- * rows. The websites go last: while they exist, a re-run of the hook still
- * finds the tenant (the prune iterates tenants through that table).
+ * Deletes the events and figures of the tenant, every per-tenant marketing
+ * table, then its websites rows. The websites go last: while they exist, a
+ * re-run of the hook still finds the tenant (the prune iterates tenants through
+ * that table). The DMS purges the event store it is bound to, which a project
+ * can set apart from the one this module is bound to.
  */
 async function purgeTenantMarketingData(tenantId: string): Promise<void> {
-  for (const modelClass of Object.values<TenantModel>(TENANT_MODELS)) {
+  await PurgeWorkspace(tenantId);
+  for (const modelClass of [
+    ...RETIRED_MODELS,
+    ...Object.values<TenantModel>(TENANT_MODELS),
+  ]) {
     await GetModel(modelClass, tenantId).table.delete().run();
   }
   await GetModel(WebsitesModel).deleteByTenant(tenantId);
 }
 
-/** The tenant's websites and every row of its per-tenant marketing tables. */
+async function exportStatistics(tenantId: string, websites: Website[]) {
+  const counts = new MarketingCountsModel(tenantId);
+  const perWebsite = await Promise.all(
+    websites.map(async ({ _id: websiteId }) =>
+      (await counts.getDays({ websiteId })).map((day) => ({
+        _id: dayRowId(websiteId, day.day),
+        websiteId,
+        ...day,
+      })),
+    ),
+  );
+  return perWebsite.flat();
+}
+
+/**
+ * The tenant's websites, raw events, daily statistics and every row of its
+ * per-tenant marketing tables in use.
+ */
 async function exportTenantMarketingData(
   tenantId: string,
 ): Promise<TenantDataExportContribution> {
-  const [websites, ...tables] = await Promise.all([
-    GetModel(WebsitesModel).getByTenant(tenantId),
+  const websites = await GetModel(WebsitesModel).getByTenant(tenantId);
+  const [events, statistics, ...tables] = await Promise.all([
+    new MarketingEventsModel(tenantId).listAll(),
+    exportStatistics(tenantId, websites),
     ...Object.entries<TenantModel>(TENANT_MODELS).map(
       async ([key, modelClass]) => [
         key,
@@ -63,7 +94,7 @@ async function exportTenantMarketingData(
   ]);
   return {
     moduleId: MARKETING_MODULE_ID,
-    data: { websites, ...Object.fromEntries(tables) },
+    data: { websites, events, statistics, ...Object.fromEntries(tables) },
   };
 }
 

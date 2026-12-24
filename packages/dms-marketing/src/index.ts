@@ -13,7 +13,8 @@ import { type DmsMarketingConfigInput, setConfig } from "./config";
 import { registerMarketingHookListeners } from "./hooks";
 import { frontendModule } from "./frontend-module";
 import {
-  backfillAllTenants,
+  copyOldStatistics,
+  drainCollectedWrites,
   loadGeoipDatabase,
   loadSettings,
   pruneAllTenants,
@@ -28,7 +29,7 @@ const HOURLY_CRON = "0 * * * *";
 const SETTINGS_RELOAD_MS = 30 * MS_PER_SECOND;
 
 const PRUNE_FAILED_MESSAGE = "[dms-marketing] retention prune failed:";
-const BACKFILL_FAILED_MESSAGE = "[dms-marketing] funnel trail backfill failed:";
+const COPY_FAILED_MESSAGE = "[dms-marketing] statistics copy failed:";
 
 let pruneTask: ScheduledTask | null = null;
 let settingsReload: NodeJS.Timeout | null = null;
@@ -79,7 +80,7 @@ async function onDatabaseInitialized(): Promise<void> {
     });
   }, SETTINGS_RELOAD_MS);
   settingsReload.unref();
-  void backfillTrails();
+  void copyStatistics();
   pruneTask ??= cron.schedule(HOURLY_CRON, () => {
     void reloadSettings(settings)
       .then(() =>
@@ -90,27 +91,26 @@ async function onDatabaseInitialized(): Promise<void> {
       .catch((err: unknown) => {
         Logging.Error(PRUNE_FAILED_MESSAGE, err);
       })
-      .then(backfillTrails);
+      .then(copyStatistics);
   });
 }
 
-function backfillTrails(): Promise<void> {
-  return backfillAllTenants((failure) => {
-    Logging.Error(BACKFILL_FAILED_MESSAGE, failure);
+function copyStatistics(): Promise<void> {
+  return copyOldStatistics((failure) => {
+    Logging.Error(COPY_FAILED_MESSAGE, failure);
   }).catch((err: unknown) => {
-    Logging.Error(BACKFILL_FAILED_MESSAGE, err);
+    Logging.Error(COPY_FAILED_MESSAGE, err);
   });
 }
 
 export function destroy(): void {}
 
 /**
- * Stops the collected notices, the settings reload and the prune task.
- * node-cron's `stop()` returns `void | Promise<void>`, and this `stop` is
- * synchronous, so the task is told to stop and not waited on.
+ * Stops the settings reload and the prune task, waits for the writes of the
+ * collect batches already answered, then drops the notices they armed. The
+ * core stops this module before the ones it writes through.
  */
-export function stop(): void {
-  stopCollectedNotices();
+export async function stop(): Promise<void> {
   if (settingsReload) {
     clearInterval(settingsReload);
     settingsReload = null;
@@ -119,4 +119,6 @@ export function stop(): void {
     void pruneTask.stop();
     pruneTask = null;
   }
+  await drainCollectedWrites();
+  stopCollectedNotices();
 }

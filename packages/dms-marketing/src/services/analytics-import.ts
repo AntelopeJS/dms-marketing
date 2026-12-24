@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { IsDuplicateKeyError } from "@antelopejs/interface-database";
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import type {
@@ -18,6 +18,7 @@ import {
 import {
   type ClaimAttempt,
   type ImportClaim,
+  ImportRow,
   acquireClaim,
 } from "./analytics-import-claim";
 import { replayAll, type VisitorEvent } from "./analytics-import-replay";
@@ -40,6 +41,12 @@ const MAX_IMPORT_EVENTS_PER_SESSION = 1000;
 const MAX_VISITOR_KEY_LENGTH = 200;
 const MAX_USER_AGENT_LENGTH = 1000;
 const EXPOSURE_KIND = "exposure";
+/** Characters of a base64url SHA-256 that hold more than 128 bits. */
+const EVENT_KEY_LENGTH = 22;
+/** Digits of the greatest rank: every event of a call, on one instant. */
+const EVENT_RANK_DIGITS = String(
+  MAX_IMPORT_SESSIONS * MAX_IMPORT_EVENTS_PER_SESSION,
+).length;
 
 const sessionSchema = z.object({
   visitor: z.string().min(1).max(MAX_VISITOR_KEY_LENGTH),
@@ -124,6 +131,29 @@ async function startedExperimentKeys(
 }
 
 /**
+ * Gives each event of a visitor, in time order, the `_id` every call of the
+ * import gives it, so the event store keeps an event sent again once. The
+ * instant is part of the id, which therefore never comes back with another
+ * date, and the rank keeps the order of the events that share one.
+ */
+function identifyEvents(
+  source: { websiteId: string; importId: string; visitor: string },
+  events: VisitorEvent[],
+): void {
+  let rank = 0;
+  events.forEach(({ event, at }, index) => {
+    rank = at === events[index - 1]?.at ? rank + 1 : 0;
+    const key = createHash("sha256")
+      .update(
+        JSON.stringify([source.websiteId, source.importId, source.visitor, at]),
+      )
+      .digest("base64url")
+      .slice(0, EVENT_KEY_LENGTH);
+    event._id = `${key}-${String(rank).padStart(EVENT_RANK_DIGITS, "0")}`;
+  });
+}
+
+/**
  * Every event that can be replayed, grouped by visitor and in time order;
  * the rest is counted as dropped: invalid as the collect endpoint judges it,
  * in the future, past the statistics retention, from a bot user agent, or
@@ -131,6 +161,7 @@ async function startedExperimentKeys(
  */
 function acceptedEventsByVisitor(
   websiteId: string,
+  importId: string,
   sessions: ImportSession[],
   experimentKeys: ReadonlySet<string>,
 ) {
@@ -173,8 +204,9 @@ function acceptedEventsByVisitor(
     }
     visitors.set(session.visitor, own);
   }
-  for (const events of visitors.values()) {
+  for (const [visitor, events] of visitors) {
     events.sort((a, b) => a.at - b.at);
+    identifyEvents({ websiteId, importId, visitor }, events);
   }
   return { visitors, dropped };
 }
@@ -194,7 +226,7 @@ async function requireWebsite(
   return website;
 }
 
-/** An unfinished import that writes through the rollup ledger. */
+/** An unfinished import that names the days it counted. */
 function isResumable(row: MarketingImport): boolean {
   return row.status !== "done" && row.ledgered === true;
 }
@@ -338,8 +370,8 @@ async function writeImportRow(
  * same project, the next boot — is not counted twice: it answers
  * `in_progress` while the first is still replaying and `skipped` once it is
  * done. A call that finds the import stopped part-way, because it failed or its
- * process died, resumes it: raw rows on days the ledger does not name are taken
- * back, and those days are replayed.
+ * process died, resumes it: what it wrote on the days its row does not name is
+ * taken back, and those days are replayed.
  *
  * The events are prepared before the claim, so a validation failure has written
  * no analytics. The claim is a row under the empty import id, which no caller
@@ -365,6 +397,7 @@ export async function importAnalytics(
   }
   const { visitors, dropped } = acceptedEventsByVisitor(
     websiteId,
+    importId,
     sessions,
     await startedExperimentKeys(tenantId, websiteId),
   );
@@ -399,13 +432,12 @@ export async function importAnalytics(
   const { claim } = attempt;
 
   let importedThrough: number;
-  let resuming: boolean;
+  let resumed: MarketingImport | undefined;
   try {
-    const current = await imports.get(rowId);
-    resuming = current !== undefined;
-    if (current && !isResumable(current)) {
+    resumed = await imports.get(rowId);
+    if (resumed && !isResumable(resumed)) {
       await claim.release().catch(() => {});
-      return claimed(current);
+      return claimed(resumed);
     }
     importedThrough = chronologyBoundary(
       importId,
@@ -414,7 +446,7 @@ export async function importAnalytics(
       ),
       earliest,
     );
-    const written = await writeImportRow(imports, row, current, fence, claim);
+    const written = await writeImportRow(imports, row, resumed, fence, claim);
     if (written) return written;
   } catch (err) {
     await claim.release();
@@ -423,16 +455,16 @@ export async function importAnalytics(
       : err;
   }
 
+  const held = new ImportRow(imports, rowId, fence);
   try {
     const counts = await replayAll(
       website,
-      importId,
+      { importId, claim, row: held },
       visitors,
-      claim,
-      resuming,
+      resumed,
     );
     counts.dropped += dropped;
-    const finished = await imports.writeFenced(rowId, fence, randomUUID(), {
+    const finished = await held.write({
       status: "done",
       ...counts,
       importedThrough: new Date(Math.max(importedThrough, latest)),
@@ -446,12 +478,8 @@ export async function importAnalytics(
       await claim.release();
       return claimed(row);
     }
-    const overwritten = await imports
-      .writeFenced(rowId, fence, randomUUID(), {
-        status: "failed",
-        dropped,
-        finishedAt: new Date(),
-      })
+    const overwritten = await held
+      .write({ status: "failed", dropped, finishedAt: new Date() })
       .then(
         (applied) => !applied,
         () => false,

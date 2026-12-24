@@ -43,7 +43,7 @@ function arm(key, conversionRate, test = {}) {
 }
 
 /** Control at 10 %, B at 12 % (significant), C at 11 % (not). */
-function split({ ready = true, mismatch = false, incomplete = false } = {}) {
+function split({ ready = true, mismatch = false } = {}) {
   /**
    * @param {number} uplift
    * @param {boolean} significant
@@ -55,7 +55,6 @@ function split({ ready = true, mismatch = false, incomplete = false } = {}) {
   });
   return {
     computation: computation([10, 3]),
-    incomplete,
     window: { since: 0, until: 1 },
     experiment: {
       control: "a",
@@ -71,14 +70,14 @@ function split({ ready = true, mismatch = false, incomplete = false } = {}) {
   };
 }
 
-test("a step never received is only concluded from a complete read", () => {
+test("a step never received is only concluded from a site that sent events", () => {
   const results = {
     computation: computation([10, 0, 0]),
-    incomplete: false,
     window: { since: 0, until: 1 },
   };
   assert.equal(unseenStepOf(results), "/step-1");
-  assert.equal(unseenStepOf({ ...results, incomplete: true }), null);
+  const silent = { ...computation([0, 0, 0]), events: 0 };
+  assert.equal(unseenStepOf({ ...results, computation: silent }), null);
 });
 
 test("a significant leader short of the decision rule is too early, not a winner", () => {
@@ -91,11 +90,11 @@ test("a significant leader short of the decision rule is too early, not a winner
 
 test("a warning withholds the verdict, and a plain funnel has none", () => {
   assert.equal(experimentVerdict(split({ mismatch: true })).kind, "withheld");
-  const incomplete = split({ incomplete: true });
-  for (const variation of incomplete.experiment.variations) {
+  const unscored = split();
+  for (const variation of unscored.experiment.variations) {
     Object.assign(variation, { pValue: null, significant: null });
   }
-  assert.deepEqual(experimentVerdict(incomplete), {
+  assert.deepEqual(experimentVerdict(unscored), {
     kind: "withheld",
     leader: null,
   });

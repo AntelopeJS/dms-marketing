@@ -1,47 +1,15 @@
 const assert = require("node:assert/strict");
-const { mock } = require("node:test");
 const test = it;
-const { Schema } = require("@antelopejs/interface-database/schema");
-const {
-  DatumStaticMetadata,
-  getMetadata,
-} = require("@antelopejs/interface-database-decorators/common");
-const {
-  DrainSchemaInitializations,
-} = require("@antelopejs/mongodb/dist/schema-initialization");
-const models = require("@antelopejs/interface-database-decorators/model");
 const { internal } = require("@antelopejs/interface-mongodb");
 const { MongoClient } = require("mongodb");
-const {
-  MarketingEventsModel,
-} = require("../dist/db/models/marketing_events.model");
-const {
-  MarketingEvent,
-  marketingEventsTableName,
-} = require("../dist/db/tables/marketing_events.table");
 const { hourlyValues } = require("../dist/services/hourly-traffic");
+const { EVENTS_COLLECTION } = require("./helpers/marketing-events");
 
-const SCHEMA = "hourly_traffic_test";
 const TENANT = "tenant-h";
 const WEBSITE = { _id: "site-h", tenantId: TENANT };
 const HOUR = 3_600_000;
 let client;
 let events;
-/** @type {ReturnType<Schema["instance"]>} */
-let instance;
-
-/**
- * A table as the module declares it: a grouped read needs its schema.
- * @param {Function} Table
- */
-function declared(Table) {
-  const indexes = Object.fromEntries(
-    Object.entries(getMetadata(Table, DatumStaticMetadata).indexes).map(
-      ([group, fields]) => [group, { fields }],
-    ),
-  );
-  return { fields: {}, indexes };
-}
 
 let rowCount = 0;
 /**
@@ -53,7 +21,7 @@ let rowCount = 0;
 function event(kind, timestamp, sessionId, extra = {}) {
   rowCount += 1;
   return {
-    _id: `e${rowCount}`,
+    _id: `hourly-${rowCount}`,
     _instance: TENANT,
     websiteId: WEBSITE._id,
     kind,
@@ -77,23 +45,12 @@ describe("the Today hourly series", () => {
   before(async () => {
     client = new MongoClient(process.env.TEST_MONGO_URL);
     await client.connect();
-    events = client
-      .db("marketing_retention")
-      .collection(`${SCHEMA}__${marketingEventsTableName}`);
-    const schema = new Schema(SCHEMA, {
-      [marketingEventsTableName]: declared(MarketingEvent),
-    });
-    await DrainSchemaInitializations();
-    instance = schema.instance(TENANT);
+    events = client.db("marketing_retention").collection(EVENTS_COLLECTION);
   });
 
-  beforeEach(async () => {
-    await events.deleteMany({});
-    const model = new MarketingEventsModel(instance);
-    mock.method(models, "GetModel", () => model);
+  afterEach(async () => {
+    await events.deleteMany({ _instance: TENANT });
   });
-
-  afterEach(() => mock.restoreAll());
 
   after(async () => {
     await client?.close();

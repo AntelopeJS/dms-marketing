@@ -7,10 +7,11 @@ import { history } from "./overview-helpers.mjs";
 /** @typedef {import("../marketing.mjs").Ctx} Ctx */
 /** @typedef {import("../site.mjs").Site} Site */
 
-const TABLES = ["marketing_events", "marketing_sessions", "marketing_website_statistics", "marketing_funnels", "marketing_imports"];
+const TABLES = ["marketing_events", "marketing_sessions", "marketing_funnels", "marketing_imports"];
+const ROLLUP_TABLE = "kept_rows";
 /** Tables keyed by something else than the website: every row of the run is the tenant's. */
 const TENANT_TABLES = ["marketing_page_snapshots", "marketing_preferences"];
-const ALL_TABLES = [...TABLES, "marketing_websites", ...TENANT_TABLES];
+const ALL_TABLES = [...TABLES, ROLLUP_TABLE, "marketing_websites", ...TENANT_TABLES];
 
 /**
  * @param {Record<string, unknown>} row A stored row as the export or the store gives it
@@ -50,6 +51,7 @@ async function workspace(ctx, funnel) {
 async function counts(ctx, site) {
   const found = [];
   for (const table of TABLES) found.push(await count(ctx, table, { websiteId: site.id }));
+  found.push(await count(ctx, ROLLUP_TABLE, { "groups.website": site.id }));
   found.push(await count(ctx, "marketing_websites", { _id: site.id }));
   for (const table of TENANT_TABLES) found.push(await count(ctx, table));
   return found;
@@ -59,7 +61,7 @@ async function counts(ctx, site) {
 export const journeys = [
   {
     id: "the-workspace-export-holds-the-websites-funnels-rollups-and-captures",
-    title: "the TENANT_DATA_EXPORT contribution is the marketing module's websites and every per-tenant table of the tenant: events, sessions, funnel trails and their backfill claims, page snapshots, rollups, funnels, member preferences and imports",
+    title: "the TENANT_DATA_EXPORT contribution is the marketing module's websites and what it holds of the tenant: events, sessions, page snapshots, daily statistics, funnels, member preferences and imports",
     entryPoint: "Hook.TENANT_DATA_EXPORT",
     async run(/** @type {Ctx} */ ctx) {
       const site = await workspace(ctx, "exported");
@@ -70,7 +72,7 @@ export const journeys = [
       const of = (/** @type {string} */ key) => list(data, key);
       await ctx.verify("the marketing contribution", [
         check("the module contributes under the id marketing", mine !== undefined, list(answer.body, "contributions").map((entry) => pick(entry, "contribution", "moduleId"))),
-        same("its parts: the websites and every per-tenant table", Object.keys(data).sort(), ["events", "funnelTrailBackfills", "funnelTrails", "funnels", "imports", "preferences", "sessions", "snapshots", "statistics", "websites"]),
+        same("its parts: the websites and what the module holds", Object.keys(data).sort(), ["events", "funnels", "imports", "preferences", "sessions", "snapshots", "statistics", "websites"]),
         check("the events of the website", of("events").some((row) => row.websiteId === site.id), of("events").length),
         check("the sessions of the website", of("sessions").some((row) => row.websiteId === site.id), of("sessions").length),
         check("the website", of("websites").some((row) => idOf(row) === site.id), of("websites").map(idOf)),

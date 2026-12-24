@@ -55,7 +55,7 @@ const endToEnd = computed(() =>
 const noTraffic = computed(() => props.results.computation.events === 0)
 
 const unseen = computed(() =>
-  noTraffic.value || props.results.incomplete
+  noTraffic.value
     ? []
     : steps.value
         .filter((row) => row.matches === 0)
@@ -274,14 +274,6 @@ const coverageDate = computed(() =>
       :description="t('page.marketing.funnel.draft_description')"
     />
     <DmsNoticeBanner
-      v-if="results.incomplete"
-      tone="warning"
-      size="sm"
-      icon="i-ph-hourglass"
-      :title="t('page.marketing.funnel.incomplete_title')"
-      :description="t('page.marketing.funnel.incomplete_description')"
-    />
-    <DmsNoticeBanner
       v-if="
         coverage && coverage.since && (coverage.period || coverage.previous)
       "
@@ -442,7 +434,7 @@ const coverageDate = computed(() =>
               class="col-span-3 col-start-1 row-start-2 h-6 overflow-hidden rounded-md bg-elevated/60 md:col-span-1 md:col-start-3 md:row-start-1 md:h-8"
             >
               <span
-                class="block h-full rounded-md bg-(image:--dms-chart-fill-image) transition-[width] duration-500"
+                class="block h-full rounded-md bg-(--dms-accent-fill) bg-(image:--dms-chart-fill-image) transition-[width] duration-500"
                 :style="{ width: `${barPercent(row.sessions, index)}%` }"
               />
             </span>

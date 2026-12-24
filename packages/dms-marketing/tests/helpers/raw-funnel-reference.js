@@ -12,8 +12,9 @@ const {
   MS_PER_DAY,
 } = require("../../dist/types/constants");
 const { isObject, isString } = require("../../dist/utils/guards");
+const { ofWebsite } = require("./marketing-events");
 
-/** @typedef {import("../../dist/db").MarketingEventsModel} EventsModel */
+/** @typedef {ReturnType<typeof import("./marketing-events").eventStream>} EventStream */
 /** @typedef {import("../../dist/db").FunnelStep} FunnelStep */
 /** @typedef {import("../../dist/db").FunnelExperiment} FunnelExperiment */
 /** @typedef {Pick<import("../../dist/db").Funnel, "websiteId" | "steps" | "conversionWindowMs" | "experiment">} ReadableFunnel */
@@ -21,24 +22,23 @@ const { isObject, isString } = require("../../dist/utils/guards");
 /** @typedef {{ since: Date, until: Date }} EventWindow */
 /** @typedef {{ totalSessions: number, events: number, steps: { step: FunnelStep, sessions: number, conversionRate: number, matches: number }[] }} FunnelComputation */
 
-const FUNNEL_FIELDS = ["sessionId", "kind", "url", "name"];
+const FUNNEL_FIELDS = ["sessionId", "kind", "url", "name", "data"];
 
 /**
- * @param {EventsModel} events
+ * @param {EventStream} events
  * @param {string} websiteId
- * @param {EventWindow} window
+ * @param {EventWindow} window Both ends included
  * @param {string[]} kinds
  * @returns {Promise<RawEvent[]>}
  */
-function readRaw(events, websiteId, window, kinds) {
-  return events.queryRange({
-    websiteIds: [websiteId],
-    since: window.since,
-    until: window.until,
-    kinds,
-    limit: Number.MAX_SAFE_INTEGER,
-    fields: [...FUNNEL_FIELDS, "data"],
+async function readRaw(events, websiteId, window, kinds) {
+  const pages = events.export({
+    from: window.since,
+    to: new Date(window.until.getTime() + 1),
+    filter: [ofWebsite(websiteId), { field: "kind", op: "in", value: kinds }],
+    fields: FUNNEL_FIELDS,
   });
+  return (await Array.fromAsync(pages)).flat();
 }
 
 /**
@@ -248,7 +248,10 @@ function computeExperimentResults(events, goal, experiment, servedMs) {
       exposed: [...assignments.values()].filter((arm) => arm === variation.key)
         .length,
       conversions: lastStep?.sessions ?? 0,
-      computation,
+      computation: {
+        totalSessions: computation.totalSessions,
+        steps: computation.steps.map(({ matches: _matches, ...step }) => step),
+      },
     };
   });
   const control = counts[0];
@@ -322,7 +325,7 @@ function servedMs(runs) {
 }
 
 /**
- * @param {EventsModel} events
+ * @param {EventStream} events
  * @param {ReadableFunnel} funnel
  * @param {EventWindow} window
  */
@@ -400,7 +403,7 @@ function leadPage(sessions, name) {
 }
 
 /**
- * @param {EventsModel} events
+ * @param {EventStream} events
  * @param {{ _id: string }} website
  * @param {EventWindow} window
  */

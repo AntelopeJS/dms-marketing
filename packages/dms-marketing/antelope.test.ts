@@ -71,7 +71,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/dms",
-        version: "0.31.16",
+        version: "0.32.0",
       },
       config: {
         clientBaseUrl: "http://127.0.0.1",
@@ -83,11 +83,17 @@ export default defineConfig({
     mongodb: {
       source: { type: "local", path: "node_modules/@antelopejs/mongodb" },
     },
+    "event-store-database": {
+      source: {
+        type: "local",
+        path: "node_modules/@antelopejs/event-store-database",
+      },
+    },
     api: {
       source: {
         type: "package",
         package: "@antelopejs/api",
-        version: "1.8.1",
+        version: "1.9.0",
       },
       config: {
         servers: [{ protocol: "http", host: "127.0.0.1", port: 0 }],

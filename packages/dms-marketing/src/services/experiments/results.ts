@@ -1,10 +1,6 @@
-import type { TrailEvent } from "@/db/models/funnel_trails.model";
+import type { FunnelEvent } from "@/db";
 import type { FunnelExperiment } from "@/db/tables/funnels.table";
-import {
-  type FunnelComputation,
-  type FunnelDefinition,
-  FunnelTally,
-} from "@/services/funnels/compute";
+import type { FunnelProgress, FunnelTally } from "@/services/funnels/compute";
 import {
   MIN_DECISION_CONVERSIONS,
   MIN_DECISION_DAYS,
@@ -23,7 +19,7 @@ interface VariationResult {
   key: string;
   /** The arm's denominator: sessions exposed to it, converted or not. */
   exposedSessions: number;
-  computation: FunnelComputation;
+  computation: FunnelProgress;
   /** Last step over exposedSessions — entering the funnel is an outcome the
    * variation influences, so the funnel's own entered-based rates are not
    * comparable across arms. */
@@ -62,87 +58,60 @@ export interface ExperimentResults {
  * excluded from every arm rather than counted twice. */
 const MIXED = null;
 
-interface ArmTally {
-  key: string;
-  exposed: number;
-  funnel: FunnelTally;
-}
-
 interface ArmCount {
   key: string;
   exposed: number;
   conversions: number;
-  computation: FunnelComputation;
+  computation: FunnelProgress;
 }
 
 /**
- * The per-arm read of a split, as a fold over sessions: each session is
+ * The per-arm read of a split, as a fold over exposures: each session is
  * mapped to an arm by its own exposure events (the recorded exposure is the
- * authority, never a re-derived assignment), then counted in that arm's
- * funnel. Holds a tally per arm, nothing per session.
+ * authority, never a re-derived assignment). Holds one entry per exposed
+ * session.
  *
  * Every exposure handed in counts. Bounding them to the split's runs is the
  * loader's job (services/funnels/results), which owns the dates.
  */
 export class ExperimentTally {
   readonly #experiment: FunnelExperiment;
-  readonly #arms: Map<string, ArmTally>;
+  readonly #armOf = new Map<string, string | typeof MIXED>();
 
-  constructor(goal: FunnelDefinition, experiment: FunnelExperiment) {
+  constructor(experiment: FunnelExperiment) {
     this.#experiment = experiment;
-    this.#arms = new Map(
-      experiment.variations.map((variation) => [
-        variation.key,
-        { key: variation.key, exposed: 0, funnel: new FunnelTally(goal) },
-      ]),
-    );
   }
 
-  /** Counts one session, its events in time order. */
-  add(events: readonly TrailEvent[]): void {
-    const arm = this.#armOf(events);
-    if (arm === undefined || arm === MIXED) {
+  add(event: FunnelEvent): void {
+    if (
+      event.kind !== "exposure" ||
+      event.experiment !== this.#experiment.key ||
+      !this.#experiment.variations.some(({ key }) => key === event.variation)
+    ) {
       return;
     }
-    const tally = this.#arms.get(arm);
-    if (tally) {
-      tally.exposed++;
-      tally.funnel.add(events.filter((event) => event.kind !== "exposure"));
-    }
-  }
-
-  #armOf(events: readonly TrailEvent[]): string | typeof MIXED | undefined {
-    let arm: string | typeof MIXED | undefined;
-    for (const event of events) {
-      if (
-        event.kind !== "exposure" ||
-        event.experiment !== this.#experiment.key ||
-        event.variation === null ||
-        !this.#arms.has(event.variation)
-      ) {
-        continue;
-      }
-      if (arm === undefined) {
-        arm = event.variation;
-      } else if (arm !== MIXED && arm !== event.variation) {
-        arm = MIXED;
-      }
-    }
-    return arm;
+    const arm = this.#armOf.get(event.sessionId);
+    this.#armOf.set(
+      event.sessionId,
+      arm === undefined || arm === event.variation ? event.variation : MIXED,
+    );
   }
 
   /**
    * Rates, uplifts and tests per arm, the sample ratio check and the
-   * decision rule. Tests are withheld on an `incomplete` read: a p-value on a
-   * sample missing part of its sessions is wrong, not approximate.
-   * `servedMs` is how long the split served traffic.
+   * decision rule.
+   *
+   * @param goal How far each session went in the funnel
+   * @param servedMs How long the split served traffic
    */
-  result(incomplete: boolean, servedMs: number): ExperimentResults {
-    const counts: ArmCount[] = [...this.#arms.values()].map((arm) => {
-      const computation = arm.funnel.result();
+  result(goal: FunnelTally, servedMs: number): ExperimentResults {
+    const exposed = Map.groupBy(this.#armOf, ([, arm]) => arm);
+    const counts: ArmCount[] = this.#experiment.variations.map(({ key }) => {
+      const sessions = (exposed.get(key) ?? []).map(([sessionId]) => sessionId);
+      const computation = goal.progressOf(sessions);
       return {
-        key: arm.key,
-        exposed: arm.exposed,
+        key,
+        exposed: sessions.length,
         conversions: computation.steps.at(-1)?.sessions ?? 0,
         computation,
       };
@@ -154,7 +123,7 @@ export class ExperimentTally {
       control: control.key,
       alpha,
       variations: counts.map((arm, index) =>
-        variationResult(arm, control, index === 0 || incomplete, alpha),
+        variationResult(arm, control, index === 0, alpha),
       ),
       decision: {
         days,

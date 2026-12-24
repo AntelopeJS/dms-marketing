@@ -230,10 +230,7 @@ export class FunnelsController extends Controller(`${API_BASE_PATH}/funnels`) {
       site.tenantId,
       trailingWindow(BUILDER_WINDOW_DAYS),
     );
-    return {
-      computation: results.computation,
-      incomplete: results.incomplete,
-    };
+    return { computation: results.computation };
   }
 
   /**

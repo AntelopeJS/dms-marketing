@@ -16,12 +16,17 @@ const {
   parseTrackedUrl,
 } = require("../dist/services/url");
 const { kpiPayload, qualityItems } = require("../dist/services/dashboard");
+const { byDimension } = require("../dist/types");
 
 const SEPARATOR = "\u001f";
 const DAY = 86_400_000;
 const FIRST = Date.UTC(2026, 8, 1);
 
-function row(dayIndex, overrides = {}) {
+/**
+ * @param {number} dayIndex
+ * @param {Partial<import("../dist/db").WebsiteDay>} [overrides]
+ */
+function row(dayIndex, { tops, ...overrides } = {}) {
   return {
     day: FIRST + dayIndex * DAY,
     pageviews: 30,
@@ -30,7 +35,7 @@ function row(dayIndex, overrides = {}) {
     customEvents: 2,
     bouncedSessions: 4,
     sessionDurationMs: 10 * 120_000,
-    tops: {},
+    tops: { ...byDimension(() => ({})), ...tops },
     ...overrides,
   };
 }
@@ -170,6 +175,23 @@ test("campaign rows carry their channel, daily sessions and the missing medium f
     type: "count",
     value: 9,
   });
+
+  const mail = (/** @type {string} */ name) =>
+    ["n", "email", name, "email"].join(SEPARATOR);
+  const tied = campaignsReport({
+    window: window(2),
+    rows: [
+      row(0, {
+        tops: { topCampaigns: { [mail("Zeta")]: 1, [mail("beta")]: 1 } },
+      }),
+      row(1, { tops: { topCampaigns: { [mail("alpha")]: 1 } } }),
+    ],
+  });
+  assert.deepEqual(
+    tied.rows.map((campaign) => campaign.campaign),
+    ["Zeta", "alpha", "beta"],
+    "equal counts of two days follow the order of one day, by code unit",
+  );
 });
 
 test("the campaign key keeps the channel the session was counted under", () => {

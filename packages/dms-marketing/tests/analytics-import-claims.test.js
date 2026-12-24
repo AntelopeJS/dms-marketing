@@ -120,7 +120,46 @@ describe("resuming an analytics import", () => {
     assert.deepEqual(dayRows(site._id), dayRows(whole._id));
   });
 
-  test("an import stopped before the ledger existed is never replayed", async () => {
+  test("a resumed replay counts once in a visit an earlier import opened", async () => {
+    const site = website("joined");
+    /**
+     * @param {string} importId
+     * @param {number[]} minutes
+     */
+    const visit = (importId, minutes) => ({
+      tenantId: "default",
+      importId,
+      websiteId: site._id,
+      sessions: [
+        {
+          visitor: "same",
+          events: minutes.map((minute) => ({
+            kind: "pageview",
+            at: at(0, 10, minute),
+            url: "/",
+          })),
+        },
+      ],
+    });
+    await importAnalytics(visit("first", [0]));
+    const failing = interceptWrites(() => {
+      throw new Error("storage failed");
+    });
+    await assert.rejects(
+      importAnalytics(visit("next", [10, 12])),
+      /failed part-way/,
+    );
+    failing.mock.restore();
+    await importAnalytics(visit("next", [10, 12]));
+    assert.deepEqual(
+      store()
+        .sessions.filter((session) => session.websiteId === site._id)
+        .map((session) => [session.pageviewsCount, session.eventsCount]),
+      [[3, 3]],
+    );
+  });
+
+  test("an import stopped before it named its days is never replayed", async () => {
     const site = website("unledgered");
     store().imports.set(`${site._id}:history`, {
       _id: `${site._id}:history`,
@@ -134,6 +173,91 @@ describe("resuming an analytics import", () => {
     const result = await importAnalytics(batchFor(site));
     assert.equal(result.status, "failed");
     assert.equal(store().events.length, 0);
+  });
+});
+
+describe("the statistics of a resumed analytics import", () => {
+  useFakeModels();
+
+  test("a day stored but not yet named when the import stopped counts once", async () => {
+    const whole = website("whole-day");
+    await importAnalytics(batchFor(whole));
+
+    const site = website("unnamed-day");
+    const imports = models.GetModel(MarketingImportsModel);
+    const writeFenced = imports.writeFenced.bind(imports);
+    const failing = mock.method(
+      imports,
+      "writeFenced",
+      /** @param {Parameters<typeof writeFenced>} args */ async (...args) => {
+        if (args[3].countedDays?.length === 2)
+          throw new Error("storage failed");
+        return writeFenced(...args);
+      },
+    );
+    await assert.rejects(importAnalytics(batchFor(site)), /failed part-way/);
+    assert.equal(dayRows(site._id).length, 2);
+
+    failing.mock.restore();
+    assert.equal((await importAnalytics(batchFor(site))).status, "imported");
+    assert.deepEqual(dayRows(site._id), dayRows(whole._id));
+  });
+
+  test("a day the next call no longer sends leaves nothing of the stopped one", async () => {
+    const site = website("shifted");
+    const failing = mock.method(
+      models.GetModel(MarketingImportsModel),
+      "writeFenced",
+      async () => {
+        throw new Error("storage failed");
+      },
+    );
+    await assert.rejects(importAnalytics(batchFor(site)), /failed part-way/);
+    assert.equal(dayRows(site._id).length, 1);
+    failing.mock.restore();
+
+    const lastDay = at(1, 0, 0);
+    await importAnalytics({
+      ...batchFor(site),
+      sessions: HISTORY.map((session) => ({
+        ...session,
+        events: session.events.filter((event) => event.at >= lastDay),
+      })),
+    });
+    assert.deepEqual(
+      dayRows(site._id).map(({ day }) => day),
+      [lastDay],
+    );
+  });
+
+  test("an import 0.16.0 left unfinished resumes after the days it counted", async () => {
+    const whole = website("whole-upgrade");
+    const expected = await importAnalytics(batchFor(whole));
+    const { countedDays = [] } =
+      store().imports.get(`${whole._id}:history`) ?? {};
+
+    const site = website("upgraded");
+    store().imports.set(`${site._id}:history`, {
+      _id: `${site._id}:history`,
+      websiteId: site._id,
+      importId: "history",
+      status: "failed",
+      sessions: 0,
+      events: 0,
+      dropped: 0,
+      ledgered: true,
+    });
+    store().importedBefore = countedDays.slice(0, 1);
+    const resumed = await importAnalytics(batchFor(site));
+
+    assert.deepEqual(
+      [resumed.status, resumed.events],
+      ["imported", expected.events],
+    );
+    assert.deepEqual(
+      dayRows(site._id).map(({ day }) => day),
+      [at(1, 0, 0)],
+    );
   });
 });
 

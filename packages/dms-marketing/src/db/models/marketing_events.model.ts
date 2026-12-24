@@ -1,69 +1,72 @@
-import { ValueProxy } from "@antelopejs/interface-database";
-import { BasicDataModel } from "@antelopejs/interface-database-decorators";
 import {
+  type EventCondition,
+  type EventMatch,
+  type EventPath,
+  type EventStream,
+  GetEventStream,
+} from "@antelopejs/interface-event-store";
+import { z } from "zod";
+import {
+  clickDataSchema,
   type EventKind,
   HEATMAP_EVENT_KINDS,
-  type ScrollEventData,
+  type StoredClickData,
 } from "@/types";
-import {
-  MS_PER_HOUR,
-  MS_PER_SECOND,
-  SCROLL_DEPTH_SCALE,
-} from "@/types/constants";
+import { MS_PER_DAY, MS_PER_HOUR, SCROLL_DEPTH_SCALE } from "@/types/constants";
 import {
   MarketingEvent,
-  marketingEventsTableName,
   type NewMarketingEvent,
 } from "../tables/marketing_events.table";
-import type { TrailedEvent } from "./funnel_trails.model";
-import {
-  documentPoint,
-  firstClickSchema,
-  gridIndex,
-  hasClickBounds,
-  hasClickTypes,
-  isAnchored,
-  type StoredClickData,
-} from "./stored-click-data";
 
-const EPOCH_LOWER_BOUND = new Date(0);
-const SCROLL_KIND: EventKind = "scroll";
-const PAGEVIEW_KIND: EventKind = "pageview";
-const CLICK_KIND: EventKind = "click";
-const FUNNEL_EVENT_KINDS: EventKind[] = ["pageview", "custom", "exposure"];
+const EXPORT_PAGE_SIZE = 5000;
+const FUNNEL_PAGE_SIZE = 20_000;
+const CLICK_PAGE_SIZE = 10_000;
+const NEXT_MILLISECOND = 1;
+const exposureSchema = z.object({ variation: z.string() });
 
-type PageviewRow = Pick<MarketingEvent, "timestamp" | "url" | "sessionId">;
+type EventFilter = EventCondition<EventPath<MarketingEvent>>;
 
-export interface EventRangeQuery<F extends keyof MarketingEvent> {
-  websiteIds: string[];
+/** Both ends included, as every window of the module is. */
+interface EventWindow {
   since: Date;
   until: Date;
-  kinds?: EventKind[];
-  url?: string;
-  limit: number;
-  /**
-   * What the caller actually reads. Mandatory rather than optional: a read
-   * path that does not say drags `data` — up to MAX_EVENT_DATA_BYTES per row,
-   * on windows capped at hundreds of thousands of rows — across the wire for
-   * nothing. `timestamp` rides along whatever is asked: the read is ordered
-   * on it.
-   */
-  fields: readonly F[];
 }
 
-/** The span of one website's events {@link MarketingEventsModel.walkFunnelEvents} reads. */
-export interface FunnelEventWalk {
-  websiteId: string;
-  below: Date | null;
-  floor: Date | null;
-}
-
-/** One path over one window — the scroll histogram needs no other axis. */
-export interface ScrollDepthQuery {
+export interface WebsitesWindow extends EventWindow {
   websiteIds: string[];
-  since: Date;
-  until: Date;
+}
+
+/** One path over one window. */
+export interface PageWindow extends WebsitesWindow {
   url: string;
+}
+
+/**
+ * A raw event as funnels, splits and templates read it: the path of a pageview,
+ * the name of a custom event, the experiment and variation of an exposure.
+ */
+export type FunnelEvent = { sessionId: string; at: number } & (
+  | { kind: "pageview"; path: string }
+  | { kind: "custom"; name: string | null }
+  | {
+      kind: "exposure";
+      experiment: string | null;
+      variation: string | null;
+    }
+);
+
+interface FunnelEventQuery extends WebsitesWindow {
+  /** The pageviews to read, by path. Every one when left out. */
+  paths?: readonly string[];
+  /** The custom events to read, by name. Every one when left out. */
+  names?: readonly string[];
+  withExposures: boolean;
+}
+
+interface FunnelTraffic {
+  /** Pageviews and custom events. */
+  events: number;
+  paths: string[];
 }
 
 export interface ScrollDepthBucket {
@@ -71,430 +74,373 @@ export interface ScrollDepthBucket {
   views: number;
 }
 
-export type SampleRateQuery = Omit<ScrollDepthQuery, "url">;
-
-/** The clicks of one path over one window, the same read as the scroll histogram. */
-export type ClickCellQuery = ScrollDepthQuery;
-
-/** Grid indexes of a normalized point, `HEATMAP_DIVISIONS_PER_AXIS` per axis. */
-interface ClickGridCell {
-  gx: number;
-  gy: number;
-}
-
-/** Clicks of one document-grid cell: those without a usable element anchor. */
-interface DocumentClickCell extends ClickGridCell {
-  weight: number;
-  /** Epoch seconds of the cell's earliest click. */
-  firstAt: number;
-}
-
-/** Clicks of one element cell: an anchor's selector, rank and offset grid cell. */
-interface AnchoredClickCell extends ClickGridCell {
-  selector: string;
-  nth: number;
-  weight: number;
-  /** The earliest click, whose document point is the cell's fallback. */
-  first: { at: number; x: number; y: number };
-}
-
-/** Both kinds of click cells of a window, each click in exactly one. */
-export interface ClickCells {
-  documents: DocumentClickCell[];
-  anchored: AnchoredClickCell[];
-}
-
 /** One kind over one window, cut in hours from `since`. */
-export interface HourlyCountQuery {
-  websiteIds: string[];
-  since: Date;
-  until: Date;
+interface HourlyCountQuery extends WebsitesWindow {
   kind: EventKind;
   /** Count each session once, in the hour of its first event of the window. */
   perSession: boolean;
 }
 
-export interface HourlyCountBucket {
+interface HourlyCountBucket {
   /** Whole hours since `since`. */
   hour: number;
   count: number;
 }
 
 /** Pageviews that declared one heatmap sampling rate. */
-export interface SampleRateBucket {
+interface SampleRateBucket {
   sample: number;
   views: number;
 }
 
-export class MarketingEventsModel extends BasicDataModel(
-  MarketingEvent,
-  marketingEventsTableName,
-) {
-  /**
-   * Events of the websites inside the window, of the asked URL and kinds when
-   * given, sorted by timestamp and cut at `limit`, each with its `timestamp`
-   * and the asked fields.
-   *
-   * The websites are read through `getAll`, AQL's indexed lookup: the same
-   * disjunction through `filter()` compiles to an expression no index can
-   * serve. The projection comes after the sort, never before: sorting is not
-   * stable, and rows sharing a timestamp (one collect batch stamps its whole
-   * event list with the same instant) come back in whatever order the plan
-   * produces. Narrowing the documents first changes that plan, and the funnel
-   * walk reads the sequence, so its counts would move with it.
-   */
-  async queryRange<F extends keyof MarketingEvent>(
-    query: EventRangeQuery<F>,
-  ): Promise<Pick<MarketingEvent, F | "timestamp">[]> {
-    if (query.websiteIds.length === 0) {
-      return [];
-    }
-    let q = this.table
-      .getAll(query.websiteIds, "websiteId")
-      .filter((doc) => doc.key("timestamp").ge(query.since))
-      .filter((doc) => doc.key("timestamp").le(query.until));
-    const url = query.url;
-    if (url) {
-      q = q.filter((doc) => doc.key("url").eq(url));
-    }
-    const kinds = query.kinds;
-    if (kinds && kinds.length > 0) {
-      q = q.filter((doc) =>
-        ValueProxy.constant(kinds).includes(doc.key("kind")),
-      );
-    }
-    return q
-      .orderBy("timestamp", "asc")
-      .slice(0, query.limit)
-      .pluck<"timestamp" | F>("timestamp", ...query.fields)
-      .run();
+function ofWebsite(websiteId: string): EventFilter {
+  return { field: "websiteId", op: "eq", value: websiteId };
+}
+
+function ofKind(kind: EventKind): EventFilter {
+  return { field: "kind", op: "eq", value: kind };
+}
+
+function ofKindAnd(
+  kind: EventKind,
+  field: "url" | "name",
+  values: readonly string[] | undefined,
+): EventFilter {
+  return values
+    ? { all: [ofKind(kind), { field, op: "in", value: values }] }
+    : ofKind(kind);
+}
+
+function ofUrl(url: string): EventFilter {
+  return { field: "url", op: "eq", value: url };
+}
+
+/** The event store leaves the end of a range out. */
+function justAfter(instant: Date): Date {
+  return new Date(instant.getTime() + NEXT_MILLISECOND);
+}
+
+function within(
+  { websiteIds, since, until }: WebsitesWindow,
+  ...filter: EventFilter[]
+): EventMatch<MarketingEvent> {
+  return {
+    from: since,
+    to: justAfter(until),
+    filter: [{ field: "websiteId", op: "in", value: websiteIds }, ...filter],
+  };
+}
+
+function heatmapEvents(
+  websiteId: string,
+  url?: string,
+): EventMatch<MarketingEvent> {
+  return {
+    filter: [
+      ofWebsite(websiteId),
+      { field: "kind", op: "in", value: HEATMAP_EVENT_KINDS },
+      ...(url ? [ofUrl(url)] : []),
+    ],
+  };
+}
+
+/** The raw events of one workspace, read and written through the event store. */
+export class MarketingEventsModel {
+  private readonly events: EventStream<MarketingEvent>;
+
+  constructor(tenantId: string) {
+    this.events = GetEventStream(MarketingEvent, tenantId);
+  }
+
+  /** Resolves to the ids of the events, in the order of `events`. */
+  append(events: NewMarketingEvent[]): Promise<string[]> {
+    return this.events.append(events);
   }
 
   /**
-   * Scroll-depth histogram, counted where the rows live: one row per reached
-   * depth comes back instead of every scroll event of the window.
-   *
-   * The range predicate is also the type guard, and it has to be. `data` is
-   * stored as an untyped field and the collect schema only constrains it for
-   * rows written today, so `depth` can hold anything an older row carries, and
-   * $round on a string aborts the WHOLE aggregation. BSON orders numbers below strings,
-   * objects and booleans and above null, so bounding on [0, SCROLL_DEPTH_SCALE]
-   * admits exactly the finite numbers in range. Out-of-range depths are
-   * dropped rather than clamped: no honest tracker emits them.
+   * Scroll-depth histogram: one bucket per stored depth, rounded to a whole
+   * percent, so two buckets can share one. A depth that is not a number of the
+   * scale is left out: `data` can hold anything an older row carries.
    */
-  async countScrollDepths(
-    query: ScrollDepthQuery,
-  ): Promise<ScrollDepthBucket[]> {
-    if (query.websiteIds.length === 0) {
-      return [];
-    }
-    return this.table
-      .getAll(query.websiteIds, "websiteId")
-      .filter((doc) => doc.key("timestamp").ge(query.since))
-      .filter((doc) => doc.key("timestamp").le(query.until))
-      .filter((doc) => doc.key("url").eq(query.url))
-      .filter((doc) => doc.key("kind").eq(SCROLL_KIND))
-      .filter((doc) => {
-        const depth = doc.key("data").cast<ScrollEventData>().key("depth");
-        return depth.ge(0).and(depth.le(SCROLL_DEPTH_SCALE));
-      })
-      .map((doc) => ({
-        depth: doc.key("data").cast<ScrollEventData>().key("depth").round(),
-      }))
-      .group("depth", (stream, depth) => ({
-        depth,
-        views: stream.count(),
-      }))
-      .run();
+  async countScrollDepths(query: PageWindow): Promise<ScrollDepthBucket[]> {
+    const buckets = await this.events.aggregate({
+      ...within(
+        query,
+        ofUrl(query.url),
+        ofKind("scroll"),
+        { field: "data.depth", op: "gte", value: 0 },
+        { field: "data.depth", op: "lte", value: SCROLL_DEPTH_SCALE },
+      ),
+      groupBy: { depth: "data.depth" },
+      measures: { views: "count" },
+    });
+    return buckets.map(({ depth, views }) => ({
+      depth: Math.round(Number(depth)),
+      views,
+    }));
   }
 
   /**
-   * Click cells of one path, counted where the rows live: one row per cell
-   * comes back, whatever the number of clicks. The query layer has no
-   * conditional, so the anchored and the document cells are two reads over
-   * complementary filters.
+   * The clicks of one path, oldest first, each checked again as collect does:
+   * `data` can hold anything an older row carries.
    */
-  async countClickCells(query: ClickCellQuery): Promise<ClickCells> {
-    if (query.websiteIds.length === 0) {
-      return { documents: [], anchored: [] };
+  async *clicks(query: PageWindow): AsyncGenerator<StoredClickData> {
+    const pages = this.events.export({
+      ...within(query, ofUrl(query.url), ofKind("click")),
+      fields: ["data"],
+      pageSize: CLICK_PAGE_SIZE,
+    });
+    for await (const page of pages) {
+      for (const { data } of page) {
+        const click = clickDataSchema.safeParse(data);
+        if (click.success) yield click.data;
+      }
     }
-    const clicks = () =>
-      this.table
-        .getAll(query.websiteIds, "websiteId")
-        .filter((doc) => doc.key("timestamp").ge(query.since))
-        .filter((doc) => doc.key("timestamp").le(query.until))
-        .filter((doc) => doc.key("url").eq(query.url))
-        .filter((doc) => doc.key("kind").eq(CLICK_KIND))
-        .filter((doc) => hasClickTypes(doc.key("data").cast<StoredClickData>()))
-        .map((doc) => {
-          const data = doc.key("data").cast<StoredClickData>();
-          return {
-            at: doc.key("timestamp").epoch(),
-            data,
-            fits: hasClickBounds(data),
-          };
-        })
-        .filter((click) => click.key("fits"));
-    const [documents, anchored] = await Promise.all([
-      clicks()
-        .filter((click) => isAnchored(click.key("data")).not())
-        .map((click) => {
-          const point = documentPoint(click.key("data"));
-          return {
-            cell: { gx: gridIndex(point.x), gy: gridIndex(point.y) },
-            at: click.key("at"),
-          };
-        })
-        .group("cell", (stream, cell) => ({
-          cell,
-          weight: stream.count(),
-          firstAt: stream.min("at"),
-        }))
-        .run(),
-      clicks()
-        .filter((click) => isAnchored(click.key("data")))
-        .map((click) => {
-          const data = click.key("data");
-          return {
-            cell: {
-              selector: data.key("selector"),
-              nth: data.key("nth").default(0),
-              gx: gridIndex(data.key("ox")),
-              gy: gridIndex(data.key("oy")),
-            },
-            first: { at: click.key("at"), ...documentPoint(data) },
-          };
-        })
-        .group("cell", (stream, cell) => ({
-          cell,
-          weight: stream.count(),
-          first: stream.min("first"),
-        }))
-        .run(),
-    ]);
-    return {
-      documents: documents.map(({ cell, weight, firstAt }) => ({
-        ...cell,
-        weight,
-        firstAt,
-      })),
-      anchored: anchored.map(({ cell, weight, first }) => ({
-        ...cell,
-        weight,
-        first: firstClickSchema.parse(first),
-      })),
-    };
   }
 
   /**
    * Pageviews of the window by the sampling rate their tracker declared, one
-   * row per rate. Same range guard as the depths: only numbers in [0, 1]
-   * pass, and pageviews stored before trackers declared one are left out.
+   * row per rate. Pageviews stored before trackers declared one are left out.
    */
   async countDeclaredSampleRates(
-    query: SampleRateQuery,
+    query: WebsitesWindow,
   ): Promise<SampleRateBucket[]> {
-    if (query.websiteIds.length === 0) {
-      return [];
-    }
-    return this.table
-      .getAll(query.websiteIds, "websiteId")
-      .filter((doc) => doc.key("timestamp").ge(query.since))
-      .filter((doc) => doc.key("timestamp").le(query.until))
-      .filter((doc) => doc.key("kind").eq(PAGEVIEW_KIND))
-      .filter((doc) => {
-        const sample = doc.key("data").cast<{ sample: number }>().key("sample");
-        return sample.ge(0).and(sample.le(1));
-      })
-      .map((doc) => ({
-        sample: doc.key("data").cast<{ sample: number }>().key("sample"),
-      }))
-      .group("sample", (stream, sample) => ({
-        sample,
-        views: stream.count(),
-      }))
-      .run();
+    const buckets = await this.events.aggregate({
+      ...within(
+        query,
+        ofKind("pageview"),
+        { field: "data.sample", op: "gte", value: 0 },
+        { field: "data.sample", op: "lte", value: 1 },
+      ),
+      groupBy: { sample: "data.sample" },
+      measures: { views: "count" },
+    });
+    return buckets.map(({ sample, views }) => ({
+      sample: Number(sample),
+      views,
+    }));
+  }
+
+  /** Events of one kind per path of the window. */
+  async countByUrl(
+    query: WebsitesWindow,
+    kind: EventKind,
+  ): Promise<Map<string, number>> {
+    const rows = await this.events.aggregate({
+      ...within(query, ofKind(kind)),
+      groupBy: { url: "url" },
+      measures: { events: "count" },
+    });
+    return new Map(rows.map(({ url, events }) => [url ?? "", events]));
   }
 
   /**
-   * Events of one kind per hour of the window, counted where the rows live:
-   * one row per hour that saw any comes back, whatever the traffic. A
-   * session-wise count first folds each session to its earliest hour.
-   *
-   * The hour is computed from the epoch brought back to whole milliseconds
-   * before dividing: epochs in seconds carry float noise that would floor an
-   * event on the hour into the previous one.
+   * Events of one kind per hour of the window that saw any. Counted once per
+   * session, each session gives a bucket of its own, in its first hour.
    */
   async countHourly(query: HourlyCountQuery): Promise<HourlyCountBucket[]> {
-    if (query.websiteIds.length === 0) {
-      return [];
-    }
-    const sinceSeconds = query.since.getTime() / MS_PER_SECOND;
-    const hours = this.table
-      .getAll(query.websiteIds, "websiteId")
-      .filter((doc) => doc.key("timestamp").ge(query.since))
-      .filter((doc) => doc.key("timestamp").le(query.until))
-      .filter((doc) => doc.key("kind").eq(query.kind))
-      .map((doc) => ({
-        sessionId: doc.key("sessionId"),
-        hour: doc
-          .key("timestamp")
-          .epoch()
-          .sub(sinceSeconds)
-          .mul(MS_PER_SECOND)
-          .round()
-          .div(MS_PER_HOUR)
-          .floor(),
+    const { since, kind, perSession } = query;
+    const match = within(query, ofKind(kind));
+    const hourOf = (instant: Date) =>
+      Math.floor((instant.getTime() - since.getTime()) / MS_PER_HOUR);
+    if (perSession) {
+      const sessions = await this.events.aggregate({
+        ...match,
+        groupBy: { session: "sessionId" },
+        measures: { first: { min: "timestamp" } },
+      });
+      return sessions.map(({ first }) => ({
+        hour: hourOf(first ?? since),
+        count: 1,
       }));
-    const counted = query.perSession
-      ? hours.group("sessionId", (stream) => ({ hour: stream.min("hour") }))
-      : hours;
-    return counted
-      .group("hour", (stream, hour) => ({ hour, count: stream.count() }))
-      .run();
-  }
-
-  /**
-   * Documents are built server-side from an already zod-validated payload,
-   * so skipping the per-document wrapper validation is safe. Resolves to the
-   * ids of the inserted events, in the order of `events`.
-   */
-  async insertMany(events: NewMarketingEvent[]): Promise<string[]> {
-    if (events.length === 0) {
-      return [];
     }
-    return this.table.insert(events).run();
+    const hours = await this.events.aggregate({
+      ...match,
+      groupBy: { start: { every: "hour", origin: since } },
+      measures: { count: "count" },
+    });
+    return hours.map(({ start, count }) => ({ hour: hourOf(start), count }));
   }
 
   /**
    * Heatmap reset: clicks and scroll depths are the only kinds the heatmap
-   * surface reads, and deleting them touches nothing else — funnels read
+   * surface reads, and deleting them touches nothing else: funnels read
    * pageview/custom, rollups are written at ingestion. No time bound on
    * purpose: a reset discards the page's whole capture history, not the
    * window being looked at.
    */
   async deleteHeatmapEvents(websiteId: string, url?: string): Promise<number> {
-    return this.heatmapEvents(websiteId, url).delete().run();
+    return this.deleteCounted(heatmapEvents(websiteId, url));
   }
 
   /** What {@link deleteHeatmapEvents} would delete, for its confirmation. */
   async countHeatmapEvents(websiteId: string, url?: string): Promise<number> {
-    return this.heatmapEvents(websiteId, url).count().run();
+    return this.events.count(heatmapEvents(websiteId, url));
   }
 
-  /** The rows a heatmap reset covers: one query, so count and delete agree. */
-  private heatmapEvents(websiteId: string, url?: string) {
-    const events = this.table
-      .getAll([websiteId], "websiteId")
-      .filter((doc) =>
-        ValueProxy.constant(HEATMAP_EVENT_KINDS).includes(doc.key("kind")),
-      );
-    return url ? events.filter((doc) => doc.key("url").eq(url)) : events;
-  }
-
-  async deleteOlderThan(cutoff: Date): Promise<number> {
-    return this.table
-      .between("timestamp", EPOCH_LOWER_BOUND, cutoff)
-      .delete()
-      .run();
+  async countOlderThan(cutoff: Date): Promise<number> {
+    return this.events.count({ to: cutoff });
   }
 
   async deleteByWebsite(websiteId: string): Promise<number> {
-    return this.table.getAll([websiteId], "websiteId").delete().run();
+    return this.deleteCounted({ filter: [ofWebsite(websiteId)] });
+  }
+
+  /** A purge does not tell what it deleted, so the same match is counted first. */
+  private async deleteCounted(
+    match: EventMatch<MarketingEvent>,
+  ): Promise<number> {
+    const covered = await this.events.count(match);
+    await this.events.purge(match);
+    return covered;
+  }
+
+  /** What the window holds for a funnel, counted in one pass. */
+  async countFunnelTraffic(query: WebsitesWindow): Promise<FunnelTraffic> {
+    const rows = await this.events.aggregate({
+      ...within(query, {
+        field: "kind",
+        op: "in",
+        value: ["pageview", "custom"] satisfies EventKind[],
+      }),
+      groupBy: { url: "url" },
+      measures: { events: "count" },
+    });
+    return {
+      events: rows.reduce((total, row) => total + row.events, 0),
+      paths: rows.map(({ url }) => url ?? ""),
+    };
   }
 
   /**
-   * One website's pageviews, custom events and exposures, newest first, from
-   * `below` down to `floor` (both included, each open when null), streamed
-   * through the cursor with no cap: the funnel trail backfill's read. Only
-   * what a trail keeps comes back, `data` narrowed to an exposure's
-   * variation.
-   *
-   * Rows sharing a timestamp come back in the reverse of their insertion order.
+   * The events a funnel reads, oldest first, page by page with no cap. Events
+   * that share a timestamp follow their ids: for those of one batch, the order
+   * of the batch.
    */
-  walkFunnelEvents(
-    query: FunnelEventWalk,
-  ): AsyncGenerator<TrailedEvent & Pick<MarketingEvent, "sessionId">> {
-    let events = this.table
-      .getAll([query.websiteId], "websiteId")
-      .filter((doc) =>
-        ValueProxy.constant(FUNNEL_EVENT_KINDS).includes(doc.key("kind")),
-      );
-    const { below, floor } = query;
-    if (below) {
-      events = events.filter((doc) => doc.key("timestamp").le(below));
+  async *funnelEvents(query: FunnelEventQuery): AsyncGenerator<FunnelEvent> {
+    const { paths, names, withExposures } = query;
+    const pages = this.events.export({
+      ...within(query, {
+        any: [
+          ofKindAnd("pageview", "url", paths),
+          ofKindAnd("custom", "name", names),
+          ...(withExposures ? [ofKind("exposure")] : []),
+        ],
+      }),
+      fields: [
+        "sessionId",
+        "timestamp",
+        "kind",
+        "url",
+        "name",
+        ...(withExposures ? ["data.variation" as const] : []),
+      ],
+      pageSize: FUNNEL_PAGE_SIZE,
+    });
+    for await (const page of pages) {
+      for (const { sessionId, timestamp, kind, url, name, data } of page) {
+        const base = { sessionId, at: timestamp.getTime() };
+        if (kind === "pageview") {
+          yield { ...base, kind, path: url };
+        } else if (kind === "custom") {
+          yield { ...base, kind, name: name ?? null };
+        } else if (kind === "exposure") {
+          yield {
+            ...base,
+            kind,
+            experiment: name ?? null,
+            variation: exposureSchema.safeParse(data).data?.variation ?? null,
+          };
+        }
+      }
     }
-    if (floor) {
-      events = events.filter((doc) => doc.key("timestamp").ge(floor));
-    }
-    return events
-      .orderBy("timestamp", "desc")
-      .map((doc) => ({
-        _id: doc.key("_id"),
-        sessionId: doc.key("sessionId"),
-        kind: doc.key("kind"),
-        timestamp: doc.key("timestamp"),
-        url: doc.key("url"),
-        name: doc.key("name"),
-        data: {
-          variation: doc
-            .key("data")
-            .cast<{ variation?: unknown }>()
-            .key("variation"),
-        },
-      }))
-      .cursor();
   }
 
-  /** Every event an import wrote. Only read to resume a stopped import. */
+  /** Where an import's events landed. Only read to resume a stopped import. */
   async listImported(
     websiteId: string,
     importId: string,
-  ): Promise<MarketingEvent[]> {
-    return this.table
-      .getAll([websiteId], "websiteId")
-      .filter((doc) => doc.key("importId").eq(importId))
-      .run();
+  ): Promise<Pick<MarketingEvent, "_id" | "sessionId" | "day">[]> {
+    return Array.fromAsync(
+      this.events.export({
+        filter: [
+          ofWebsite(websiteId),
+          { field: "importId", op: "eq", value: importId },
+        ],
+        fields: ["sessionId", "day"],
+        pageSize: EXPORT_PAGE_SIZE,
+      }),
+    ).then((pages) => pages.flat());
   }
 
   /** The events of one session, oldest first: what its counters derive from. */
   async listBySession(
     websiteId: string,
     sessionId: string,
-  ): Promise<MarketingEvent[]> {
-    return this.table
-      .getAll([websiteId], "websiteId")
-      .filter((doc) => doc.key("sessionId").eq(sessionId))
-      .orderBy("timestamp", "asc")
-      .run();
+  ): Promise<Pick<MarketingEvent, "kind" | "url" | "timestamp" | "day">[]> {
+    return Array.fromAsync(
+      this.events.export({
+        filter: [
+          ofWebsite(websiteId),
+          { field: "sessionId", op: "eq", value: sessionId },
+        ],
+        fields: ["timestamp", "kind", "url", "day"],
+      }),
+    ).then((pages) => pages.flat());
   }
 
+  /** Every event of the workspace, for its data export. */
+  async listAll(): Promise<MarketingEvent[]> {
+    const pages = await Array.fromAsync(
+      this.events.export({ pageSize: EXPORT_PAGE_SIZE }),
+    );
+    return pages.flat();
+  }
+
+  /** @param day Midnight UTC of the day (ms) */
   async deleteImportedOnDay(
     websiteId: string,
     importId: string,
     day: number,
-  ): Promise<number> {
-    return this.table
-      .getAll([websiteId], "websiteId")
-      .filter((doc) => doc.key("importId").eq(importId))
-      .filter((doc) => doc.key("day").eq(day))
-      .delete()
-      .run();
+  ): Promise<void> {
+    await this.events.purge({
+      from: new Date(day),
+      to: new Date(day + MS_PER_DAY),
+      filter: [
+        ofWebsite(websiteId),
+        { field: "importId", op: "eq", value: importId },
+      ],
+    });
+  }
+
+  /** When the first event of a website at or after `since` happened. */
+  async getOldestTime(
+    websiteId: string,
+    since: Date,
+  ): Promise<Date | undefined> {
+    const { events } = await this.events.read({
+      from: since,
+      filter: [ofWebsite(websiteId)],
+      sort: { direction: "asc" },
+      limit: 1,
+      fields: ["timestamp"],
+    });
+    return events[0]?.timestamp;
   }
 
   /** The install check: the newest pageview stored at or after `since`. */
   async getLatestPageview(
     websiteId: string,
     since: Date,
-  ): Promise<PageviewRow | undefined> {
-    const rows = await this.table
-      .getAll([websiteId], "websiteId")
-      .filter((doc) => doc.key("timestamp").ge(since))
-      .filter((doc) => doc.key("kind").eq(PAGEVIEW_KIND))
-      .orderBy("timestamp", "desc")
-      .slice(0, 1)
-      .pluck("timestamp", "url", "sessionId")
-      .run();
-    return rows[0];
+  ): Promise<
+    Pick<MarketingEvent, "timestamp" | "url" | "sessionId"> | undefined
+  > {
+    const { events } = await this.events.read({
+      from: since,
+      filter: [ofWebsite(websiteId), ofKind("pageview")],
+      limit: 1,
+      fields: ["timestamp", "url", "sessionId"],
+    });
+    return events[0];
   }
 }

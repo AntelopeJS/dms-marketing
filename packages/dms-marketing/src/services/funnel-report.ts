@@ -1,4 +1,3 @@
-import { GetModel } from "@antelopejs/interface-database-decorators";
 import { getConfig } from "@/config";
 import { MarketingEventsModel } from "@/db";
 import type { Funnel, FunnelStep } from "@/db/tables/funnels.table";
@@ -89,12 +88,11 @@ function conversionOf(results: FunnelResults | null): number | null {
 /**
  * The first step no event of the window matched, while the site did send
  * something: an event nobody tracks yet, or a path that matches no page. A
- * site that sent nothing at all has no traffic, not a broken step, and an
- * incomplete read may be missing the step's first event.
+ * site that sent nothing at all has no traffic, not a broken step.
  */
 export function unseenStepOf(results: FunnelResults): string | null {
   const computation = results.computation;
-  if (computation.events === 0 || results.incomplete) {
+  if (computation.events === 0) {
     return null;
   }
   return (
@@ -123,7 +121,7 @@ function pickLeader(arms: ArmResult[]): number {
 
 /**
  * What a started test says: `withheld` when a warning voids the reading
- * (incomplete read, sample ratio mismatch, no challenger scored), `flat`
+ * (sample ratio mismatch, no challenger scored), `flat`
  * when the leader is not significant, `early` when it is but the decision
  * rule (a week, a conversions floor) is not met yet.
  */
@@ -153,7 +151,7 @@ export function experimentVerdict(
   const unscored = arms.slice(1).every((arm) => arm.significant === null);
   const best = leader === null ? undefined : arms[leader];
   let kind: ExperimentVerdictKind;
-  if (results.incomplete || read.srm.mismatch || unscored || !best) {
+  if (read.srm.mismatch || unscored || !best) {
     kind = "withheld";
   } else if (!best.significant) {
     kind = "flat";
@@ -241,14 +239,11 @@ export async function rawCoverageStart(
     return hit.value;
   }
   const now = Date.now();
-  const [first] = await GetModel(MarketingEventsModel, tenantId).queryRange({
-    websiteIds: [websiteId],
-    since: new Date(now - getConfig().rawEventsRetention),
-    until: new Date(now),
-    limit: 1,
-    fields: [],
-  });
-  const start = first ? first.timestamp.getTime() : null;
+  const oldest = await new MarketingEventsModel(tenantId).getOldestTime(
+    websiteId,
+    new Date(now - getConfig().rawEventsRetention),
+  );
+  const start = oldest?.getTime() ?? null;
   coverageCache.set(key, start);
   return start;
 }
@@ -364,7 +359,7 @@ export async function funnelSuggestions(
   website: Website,
   window: QueryWindow,
 ): Promise<FunnelSuggestions> {
-  const rows = await readRollups(website, window);
+  const rows = await readRollups(website, window, ["topPages", "topEvents"]);
   const toSuggestion = ({ key, value }: RankedEntry): FunnelSuggestion => ({
     value: key,
     count: value,

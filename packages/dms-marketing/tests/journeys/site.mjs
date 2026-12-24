@@ -1,4 +1,5 @@
 import { BROWSER_UA, check, fixture, mkt, num, pick, raw, text } from "./marketing.mjs";
+import { count } from "./store.mjs";
 
 /**
  * @typedef {import("./marketing.mjs").Ctx} Ctx
@@ -70,6 +71,8 @@ export function click(site, path, data) {
  * a `text/plain` JSON body, the site's origin and a browser user agent. Every default can be overridden, and a
  * header set to `null` is left out.
  *
+ * The collector answers before the event store holds the batch, so this waits for the events it accepted.
+ *
  * @param {Ctx} ctx The journey
  * @param {string} label What the batch does
  * @param {Site | { id: string, domain: string }} site The website
@@ -87,9 +90,14 @@ export async function collect(ctx, label, site, events, options = {}) {
   if (ua !== null) headers["user-agent"] = ua;
   if (options.forwardedFor) headers["x-forwarded-for"] = options.forwardedFor;
   Object.assign(headers, options.headers);
-  const body = options.body ?? JSON.stringify({ website: options.website ?? site.id, events });
+  const website = options.website ?? site.id;
+  const body = options.body ?? JSON.stringify({ website, events });
+  const stored = () => count(ctx, "marketing_events", { websiteId: website });
+  const before = await stored();
   const answer = await raw(ctx, label, { path: "/api/marketing/collect", method: "POST", headers, body });
-  return { ...answer, accepted: num(answer.json, "accepted"), dropped: num(answer.json, "dropped") };
+  const accepted = num(answer.json, "accepted");
+  if (accepted > 0) await eventually(stored, (after) => after >= before + accepted);
+  return { ...answer, accepted, dropped: num(answer.json, "dropped") };
 }
 
 /**

@@ -18,15 +18,17 @@ First-party marketing analytics for the AntelopeJS DMS: traffic, funnels, A/B sp
 - Shows pageviews, sessions, new visitors and custom events against the previous period, with acquisition channels and UTM campaigns.
 - Draws clicks and scroll depth over a snapshot of any tracked page, even on sites that refuse framing.
 - Measures ordered conversion funnels with per-step drop-off, optionally split into server-assigned A/B variations.
-- Stays first-party and cookieless. It calls no external service, stores no IP address or user agent, and keeps the data in the project's MongoDB.
+- Stays first-party and cookieless. It calls no external service, stores no IP address or user agent, and keeps the data in the project's own database.
 
 ## Install
 
 Run the AntelopeJS CLI from the root of a project that already loads `@antelopejs/dms`:
 
 ```bash
-ajs project modules add @antelopejs/dms-marketing
+ajs project modules add @antelopejs/dms-marketing @antelopejs/event-store-database
 ```
+
+`@antelopejs/event-store-database` keeps the raw events in the project's database. [Where the raw events live](https://dms.antelopejs.com/docs/modules/marketing/configuration#where-the-raw-events-live) shows how to keep them in ClickHouse instead.
 
 ## Quick start
 
@@ -51,8 +53,9 @@ Behind a reverse proxy, set the DMS `auth.trustedProxies` option. See [Installat
 | `@antelopejs/interface-data-api`            | `~0.9.2`  | `0.9.2`     |
 | `@antelopejs/interface-database`            | `~0.4.6`  | `0.4.6`     |
 | `@antelopejs/interface-database-decorators` | `~0.6.0`  | `0.6.0`     |
-| `@antelopejs/interface-dms`                 | `~0.21.0` | `0.21.7`    |
+| `@antelopejs/interface-dms`                 | `~0.22.0` | `0.22.0`    |
 | `@antelopejs/interface-dms-marketing`       | `~0.9.4`  | `0.9.4`     |
+| `@antelopejs/interface-event-store`         | `~0.1.0`  | `0.1.0`     |
 
 <!-- antelopejs-docs-compat:end -->
 
@@ -77,3 +80,10 @@ This package lives in the [`AntelopeJS/dms-marketing`](https://github.com/Antelo
 ## License
 
 [Apache-2.0](./LICENSE)
+
+## Requirements
+
+<!-- antelopejs-docs-node:start -->
+
+This package requires Node.js `>=24`.
+<!-- antelopejs-docs-node:end -->

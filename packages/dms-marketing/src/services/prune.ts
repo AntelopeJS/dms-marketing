@@ -2,17 +2,17 @@ import { GetModel } from "@antelopejs/interface-database-decorators";
 import { getConfig } from "@/config";
 import {
   FunnelTrailsModel,
+  MarketingCountsModel,
   MarketingEventsModel,
   MarketingSessionsModel,
   PageSnapshotsModel,
-  WebsiteStatisticsModel,
   WebsitesModel,
 } from "@/db";
-import { MS_PER_DAY, TOP_MAPS_RETENTION_DAYS } from "@/types/constants";
+import { getUtcMidnight } from "./counts";
 import { forgetCaptureTimes } from "./snapshots";
 
 /** The oldest instant the raw events' retention keeps, as of now. */
-export function rawEventsCutoff(): Date {
+function rawEventsCutoff(): Date {
   return new Date(Date.now() - getConfig().rawEventsRetention);
 }
 
@@ -26,27 +26,6 @@ export async function pruneSessions(
 ): Promise<number> {
   const cutoff = new Date(Date.now() - getConfig().statisticsRetention);
   return model.deleteOlderThan(cutoff);
-}
-
-export async function pruneStatistics(
-  model: WebsiteStatisticsModel,
-): Promise<number> {
-  const cutoff = Date.now() - getConfig().statisticsRetention;
-  return model.deleteDaysBefore(cutoff);
-}
-
-/**
- * Top maps live shorter than their row: past the oldest day a read or its
- * comparison reaches (`TOP_MAPS_RETENTION_DAYS`, a year plus
- * `MAX_QUERY_PERIOD_DAYS`) the maps are emptied and the scalar counters keep the full
- * statistics retention. One functional update bounded on the day index; rows
- * already emptied come back unmodified, so the pass stays cheap.
- */
-export async function pruneStatisticsTops(
-  model: WebsiteStatisticsModel,
-): Promise<number> {
-  const cutoff = Date.now() - TOP_MAPS_RETENTION_DAYS * MS_PER_DAY;
-  return model.emptyTopsBefore(cutoff);
 }
 
 /** Never past the raw events: a backdrop outliving every click it could
@@ -85,10 +64,7 @@ async function countAcrossTenants(
  */
 export function countRawEventsBefore(cutoff: Date): Promise<number> {
   return countAcrossTenants((id) =>
-    GetModel(MarketingEventsModel, id)
-      .table.between("timestamp", EPOCH_LOWER_BOUND, cutoff)
-      .count()
-      .run(),
+    new MarketingEventsModel(id).countOlderThan(cutoff),
   );
 }
 
@@ -111,11 +87,9 @@ export async function countStatisticsBefore(
       .count()
       .run(),
   );
+  const firstDayKept = getUtcMidnight(cutoff);
   const days = await countAcrossTenants((id) =>
-    GetModel(WebsiteStatisticsModel, id)
-      .table.between("day", 0, cutoff.getTime())
-      .count()
-      .run(),
+    new MarketingCountsModel(id).countDaysBefore(firstDayKept),
   );
   return { sessions, days };
 }
@@ -123,20 +97,17 @@ export async function countStatisticsBefore(
 type TenantPrune = (tenantId: string, rawCutoff: Date) => Promise<number>;
 
 const TENANT_PRUNES: TenantPrune[] = [
-  (id, rawCutoff) =>
-    GetModel(MarketingEventsModel, id).deleteOlderThan(rawCutoff),
   (id, rawCutoff) => GetModel(FunnelTrailsModel, id).deleteOlderThan(rawCutoff),
   (id) => pruneSnapshots(GetModel(PageSnapshotsModel, id)),
   (id) => pruneSessions(GetModel(MarketingSessionsModel, id)),
-  (id) => pruneStatistics(GetModel(WebsiteStatisticsModel, id)),
-  (id) => pruneStatisticsTops(GetModel(WebsiteStatisticsModel, id)),
 ];
 
 /**
- * One retention pass over every tenant instance. The tenant set comes from
- * the global websites table — a tenant with no site never collected anything.
- * Failures are per prune AND per tenant: one broken instance must not shield
- * the others from their retention.
+ * One retention pass over every tenant instance. The raw events and the daily
+ * statistics are not part of it: the event store applies their retentions. The
+ * tenant set comes from the global websites table — a tenant with no site never
+ * collected anything. Failures are per prune AND per tenant: one broken
+ * instance must not shield the others from their retention.
  */
 export async function pruneAllTenants(
   onError: (failure: Error) => void,

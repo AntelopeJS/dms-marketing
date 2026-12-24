@@ -4,6 +4,7 @@ import {
   Hook,
   type TenantExportArchive,
 } from "@antelopejs/interface-dms/hooks";
+import { PurgeWorkspace } from "@antelopejs/interface-event-store";
 import { z } from "zod";
 
 const tenantSchema = z.object({ tenantId: z.string() });
@@ -32,7 +33,7 @@ function memoryArchive(entries: ArchiveEntry[]): TenantExportArchive {
 /**
  * The tenant lifecycle hooks as the DMS core fires them: the workspace export
  * calls every `TENANT_DATA_EXPORT` contributor, the workspace deletion every
- * `TENANT_DELETED` handler. Only the verification playground serves them,
+ * `TENANT_DELETED` handler, then purges the event streams. Only the verification playground serves them,
  * because the DMS core of a run has no route that exports or deletes a tenant.
  */
 export class VerifyTenantHooksController extends Controller(
@@ -67,6 +68,7 @@ export class VerifyTenantHooksController extends Controller(
         !hook.moduleId.includes("verify"),
     );
     for (const hook of handlers) await hook.handler(tenantId);
+    await PurgeWorkspace(tenantId);
     return { ran: handlers.map((hook) => hook.moduleId) };
   }
 }

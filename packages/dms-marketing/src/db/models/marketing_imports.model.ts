@@ -11,6 +11,7 @@ type FencedField =
   | "sessions"
   | "events"
   | "dropped"
+  | "countedDays"
   | "importedThrough"
   | "finishedAt";
 

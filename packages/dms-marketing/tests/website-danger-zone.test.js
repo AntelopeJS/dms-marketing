@@ -9,6 +9,7 @@ const {
   FunnelTrailBackfillsModel,
   FunnelTrailsModel,
   FunnelsModel,
+  MarketingCountsModel,
   MarketingEventsModel,
   MarketingImportsModel,
   MarketingSessionsModel,
@@ -27,6 +28,11 @@ const {
   purgeWebsiteCollectedData,
 } = require("../dist/services/tenant-website");
 const { websiteDeletionImpact } = require("../dist/services/website-report");
+const {
+  eventStream,
+  ofWebsite,
+  storedEvents,
+} = require("./helpers/marketing-events");
 
 /** Read while the files load, before any test has mocked it. */
 const realGetModel = models.GetModel;
@@ -89,14 +95,10 @@ function fakeStore() {
   );
   /** @type {Map<ModelClass, FakeTable | FakeWebsitesTable>} */
   const byModel = new Map([
-    [MarketingEventsModel, table("events")],
     [FunnelTrailsModel, table("trails")],
-    [
-      FunnelTrailBackfillsModel,
-      { ...table("coverage"), async purged() {}, async fence() {} },
-    ],
+    [FunnelTrailBackfillsModel, table("coverage")],
     [MarketingSessionsModel, table("sessions")],
-    [WebsiteStatisticsModel, table("days")],
+    [WebsiteStatisticsModel, table("oldDays")],
     [PageSnapshotsModel, table("snapshots")],
     [MarketingImportsModel, table("imports")],
     [FunnelsModel, table("funnels")],
@@ -113,6 +115,12 @@ function fakeStore() {
   /** @param {ModelClass} model */
   const fakeGetModel = (model) => byModel.get(model);
   mock.method(models, "GetModel", fakeGetModel);
+  mock.method(MarketingEventsModel.prototype, "deleteByWebsite", () =>
+    table("events").deleteByWebsite(),
+  );
+  mock.method(MarketingCountsModel.prototype, "deleteByWebsite", () =>
+    table("days").deleteByWebsite(),
+  );
   return { rows, websites };
 }
 
@@ -230,8 +238,8 @@ function event(websiteId, kind, url, at) {
 
 /**
  * A site with traffic on two pages: pageviews, clicks, scrolls, an A/B
- * exposure, a session, a day of statistics, a snapshot, an import claim and
- * a funnel.
+ * exposure, a session, a day of statistics, a snapshot, an import claim, a
+ * funnel, and the rows 0.16.0 left in the tables nothing writes any more.
  * @param {string} id
  */
 async function seededSite(id) {
@@ -243,7 +251,7 @@ async function seededSite(id) {
   });
   const now = Date.now() - 60_000;
   const day = Math.floor(now / DAY_MS) * DAY_MS;
-  await realGetModel(MarketingEventsModel, TENANT).insertMany([
+  await eventStream(TENANT).append([
     event(id, "pageview", "/", now),
     event(id, "pageview", "/pricing", now),
     event(id, "click", "/", now),
@@ -265,12 +273,34 @@ async function seededSite(id) {
     pageviewsCount: 2,
     eventsCount: 8,
   });
+  await new MarketingCountsModel(TENANT).append([
+    {
+      websiteId: id,
+      origin: "live",
+      at: new Date(now),
+      sessions: 1,
+      pageviews: 2,
+    },
+  ]);
   await realGetModel(WebsiteStatisticsModel, TENANT).insert({
     _id: `${id}:${day}`,
     websiteId: id,
     day,
-    sessions: 1,
-    pageviews: 2,
+  });
+  await realGetModel(FunnelTrailsModel, TENANT).insert({
+    _id: `${id}-session`,
+    websiteId: id,
+    firstAt: now,
+    lastAt: now,
+    events: [],
+  });
+  await realGetModel(FunnelTrailBackfillsModel, TENANT).insert({
+    _id: id,
+    version: 1,
+    through: null,
+    done: true,
+    reconcileStartedAt: null,
+    generation: 0,
   });
   await realGetModel(PageSnapshotsModel, TENANT).insert({
     _id: `${id}-snapshot`,
@@ -299,10 +329,11 @@ const clicksOf = async (id) =>
 
 /** @param {string} id */
 async function eventKinds(id) {
-  const rows = await realGetModel(MarketingEventsModel, TENANT)
-    .table.getAll([id], "websiteId")
-    .run();
-  return rows.map((row) => row.kind).sort((a, b) => a.localeCompare(b));
+  const events = await storedEvents(TENANT, {
+    filter: [ofWebsite(id)],
+    fields: ["kind"],
+  });
+  return events.map((stored) => stored.kind).sort((a, b) => a.localeCompare(b));
 }
 
 describe("purging a website's data", () => {
@@ -375,6 +406,16 @@ describe("purging a website's data", () => {
       "purge-all",
     );
     assert.equal(funnels.length, 1);
+    for (const [model, id] of [
+      [FunnelTrailsModel, "purge-all-session"],
+      [FunnelTrailBackfillsModel, "purge-all"],
+      [
+        WebsiteStatisticsModel,
+        `purge-all:${Math.floor(Date.now() / DAY_MS) * DAY_MS}`,
+      ],
+    ]) {
+      assert.equal(await realGetModel(model, TENANT).get(id), undefined);
+    }
     assert.deepEqual(
       await realGetModel(MarketingImportsModel, TENANT).listByWebsite(
         "purge-all",

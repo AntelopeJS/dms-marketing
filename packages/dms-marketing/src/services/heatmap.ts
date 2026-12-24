@@ -10,7 +10,7 @@ import {
   type ScrollDepthBucket,
   WebsitesModel,
 } from "@/db";
-import type { EventKind } from "@/types";
+import type { StoredClickData } from "@/types";
 import {
   HEATMAP_DIVISIONS_PER_AXIS,
   MAX_ANCHORED_HEATMAP_CELLS,
@@ -44,8 +44,8 @@ export interface MarketingScrollDepthPayload {
   reached: number[];
   /**
    * Kept in the payload for the consumers that read it, always false: the
-   * distribution is counted in the database over the whole window, so there
-   * is no event cap left to bust.
+   * distribution is counted in the event store over the whole window, so
+   * there is no event cap left to bust.
    */
   truncated: boolean;
 }
@@ -64,9 +64,8 @@ function toGridIndex(normalized: number): number {
   );
 }
 
-/** Grid index → normalized coordinate of its division. */
-function toFraction(index: number): number {
-  return index / HEATMAP_DIVISIONS_PER_AXIS;
+function onGrid(normalized: number): number {
+  return toGridIndex(normalized) / HEATMAP_DIVISIONS_PER_AXIS;
 }
 
 /** Add weight to the document-grid cell containing the normalized point. */
@@ -76,14 +75,9 @@ function addToDocumentCell(
   y: number,
   weight: number,
 ): void {
-  const gx = toGridIndex(x);
-  const gy = toGridIndex(y);
-  const key = `d:${gx}:${gy}`;
-  const cell = cells.get(key) ?? {
-    x: toFraction(gx),
-    y: toFraction(gy),
-    weight: 0,
-  };
+  const place = { x: onGrid(x), y: onGrid(y), weight: 0 };
+  const key = cellKey(place);
+  const cell = cells.get(key) ?? place;
   cell.weight += weight;
   cells.set(key, cell);
 }
@@ -164,11 +158,30 @@ export function mergeClickHeatmaps(
   return heatmapOf(cells, totalClicks, truncated);
 }
 
+/** The cell a click falls in, still at weight 0. Page coordinates win over
+ * viewport ones; a click with an empty selector, or without an offset in its
+ * element, falls to the document grid. */
+function cellOf(click: StoredClickData): MarketingHeatmapPoint {
+  const { selector, ox, oy } = click;
+  const x = click.dx ?? click.x;
+  const y = click.dy ?? click.y;
+  if (!selector || ox === undefined || oy === undefined) {
+    return { x: onGrid(x), y: onGrid(y), weight: 0 };
+  }
+  return {
+    x,
+    y,
+    weight: 0,
+    anchor: { selector, ox: onGrid(ox), oy: onGrid(oy), nth: click.nth ?? 0 },
+  };
+}
+
 /**
  * Click heatmap of one path over an explicit, already-authorized website set.
- * The clicks are counted per cell in the database. The cells are laid out in
- * the order of their earliest click, the order the anchored cap breaks
- * weight ties in.
+ * The clicks are read oldest first and counted here, so memory holds the cells
+ * and one page of clicks. An anchored cell keeps the document point of its
+ * earliest click, and the cells stay in the order of theirs, the order the
+ * anchored cap breaks weight ties in.
  */
 export async function computeClickHeatmap(
   tenantId: string,
@@ -179,46 +192,22 @@ export async function computeClickHeatmap(
   if (websiteIds.length === 0) {
     return EMPTY_HEATMAP;
   }
-  const { documents, anchored } = await GetModel(
-    MarketingEventsModel,
-    tenantId,
-  ).countClickCells({
+  const clicks = new MarketingEventsModel(tenantId).clicks({
     websiteIds,
     since: window.since,
     until: window.until,
     url: path,
   });
-  const placed = [
-    ...documents.map((cell) => ({
-      firstAt: cell.firstAt,
-      point: {
-        x: toFraction(cell.gx),
-        y: toFraction(cell.gy),
-        weight: cell.weight,
-      },
-    })),
-    ...anchored.map((cell) => ({
-      firstAt: cell.first.at,
-      point: {
-        x: cell.first.x,
-        y: cell.first.y,
-        weight: cell.weight,
-        anchor: {
-          selector: cell.selector,
-          ox: toFraction(cell.gx),
-          oy: toFraction(cell.gy),
-          nth: cell.nth,
-        },
-      },
-    })),
-  ].sort((a, b) => a.firstAt - b.firstAt);
-  const cells = new Map(
-    placed.map(({ point }): [string, MarketingHeatmapPoint] => [
-      cellKey(point),
-      point,
-    ]),
-  );
-  const totalClicks = placed.reduce((sum, { point }) => sum + point.weight, 0);
+  const cells = new Map<string, MarketingHeatmapPoint>();
+  let totalClicks = 0;
+  for await (const click of clicks) {
+    const place = cellOf(click);
+    const key = cellKey(place);
+    const cell = cells.get(key) ?? place;
+    cell.weight += 1;
+    cells.set(key, cell);
+    totalClicks += 1;
+  }
   return heatmapOf(cells, totalClicks, false);
 }
 
@@ -249,8 +238,8 @@ function cumulativeReach(
 
 /**
  * Scroll-depth read of one path — same scope and window as the clicks, but
- * counted in the database: what comes back is one row per reached depth
- * (101 at most), never the underlying events.
+ * counted in the event store: what comes back is one row per stored depth,
+ * never the underlying events.
  */
 export async function computeScrollDepth(
   tenantId: string,
@@ -261,10 +250,7 @@ export async function computeScrollDepth(
   if (websiteIds.length === 0) {
     return EMPTY_SCROLL_DEPTH;
   }
-  const buckets = await GetModel(
-    MarketingEventsModel,
-    tenantId,
-  ).countScrollDepths({
+  const buckets = await new MarketingEventsModel(tenantId).countScrollDepths({
     websiteIds,
     since: window.since,
     until: window.until,
@@ -306,23 +292,6 @@ export interface PageActivity {
   sampleRate: number | null;
 }
 
-/** Events of one kind per path, counted where the rows live. */
-async function countByPath(
-  tenantId: string,
-  websiteId: string,
-  window: QueryWindow,
-  kind: EventKind,
-): Promise<Map<string, number>> {
-  const rows = await GetModel(MarketingEventsModel, tenantId)
-    .table.getAll([websiteId], "websiteId")
-    .filter((doc) => doc.key("timestamp").ge(window.since))
-    .filter((doc) => doc.key("timestamp").le(window.until))
-    .filter((doc) => doc.key("kind").eq(kind))
-    .group("url", (stream, url) => ({ url, count: stream.count() }))
-    .run();
-  return new Map(rows.map((row) => [row.url, row.count]));
-}
-
 /** One site's activity before its sampling share is settled: the parts
  * that add up across sites. */
 interface PageActivityCounts {
@@ -338,14 +307,16 @@ async function countPageActivity(
   websiteId: string,
   window: QueryWindow,
 ): Promise<PageActivityCounts> {
+  const events = new MarketingEventsModel(tenantId);
+  const query = {
+    websiteIds: [websiteId],
+    since: window.since,
+    until: window.until,
+  };
   const [clicks, sampled, declared] = await Promise.all([
-    countByPath(tenantId, websiteId, window, "click"),
-    countByPath(tenantId, websiteId, window, "scroll"),
-    GetModel(MarketingEventsModel, tenantId).countDeclaredSampleRates({
-      websiteIds: [websiteId],
-      since: window.since,
-      until: window.until,
-    }),
+    events.countByUrl(query, "click"),
+    events.countByUrl(query, "scroll"),
+    events.countDeclaredSampleRates(query),
   ]);
   let declaredViews = 0;
   let sampledShare = 0;
@@ -419,10 +390,7 @@ export async function countHeatmapData(
   path?: string,
 ): Promise<HeatmapData> {
   const [events, snapshots] = await Promise.all([
-    GetModel(MarketingEventsModel, tenantId).countHeatmapEvents(
-      websiteId,
-      path,
-    ),
+    new MarketingEventsModel(tenantId).countHeatmapEvents(websiteId, path),
     GetModel(PageSnapshotsModel, tenantId).countByWebsite(websiteId, path),
   ]);
   return { events, snapshots };
@@ -440,10 +408,10 @@ export async function resetHeatmap(
   path?: string,
 ): Promise<HeatmapData> {
   const snapshots = await deleteSnapshots(tenantId, websiteId, path);
-  const events = await GetModel(
-    MarketingEventsModel,
-    tenantId,
-  ).deleteHeatmapEvents(websiteId, path);
+  const events = await new MarketingEventsModel(tenantId).deleteHeatmapEvents(
+    websiteId,
+    path,
+  );
   return { events, snapshots };
 }
 

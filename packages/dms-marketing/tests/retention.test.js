@@ -4,31 +4,33 @@ const test = it;
 const { Schema } = require("@antelopejs/interface-database/schema");
 const databaseQuery = require("@antelopejs/interface-database/query");
 const models = require("@antelopejs/interface-database-decorators/model");
+const { ApplyEventRetention } = require("@antelopejs/interface-event-store");
 const { internal } = require("@antelopejs/interface-mongodb");
 const { MongoClient } = require("mongodb");
 const { GetAtomicCollection } = require("@antelopejs/mongodb/dist/connection");
 const {
-  MarketingEventsModel,
-} = require("../dist/db/models/marketing_events.model");
+  FunnelTrailsModel,
+  MarketingCountsModel,
+  MarketingSettingsModel,
+  WebsitesModel,
+} = require("../dist/db");
 const {
   MarketingSessionsModel,
 } = require("../dist/db/models/marketing_sessions.model");
 const {
   PageSnapshotsModel,
 } = require("../dist/db/models/page_snapshots.model");
-const {
-  WebsiteStatisticsModel,
-} = require("../dist/db/models/website_statistics.model");
 const { setConfig } = require("../dist/config");
 const {
   pruneSessions,
   pruneSnapshots,
-  pruneStatistics,
-  pruneStatisticsTops,
+  countStatisticsBefore,
   pruneAllTenants,
-  rawEventsCutoff,
 } = require("../dist/services/prune");
+const { applySettingsForm } = require("../dist/services/settings");
+const { byDimension } = require("../dist/types");
 const { TOP_MAPS_RETENTION_DAYS } = require("../dist/types/constants");
+const { eventStream, storedEvents } = require("./helpers/marketing-events");
 
 const SCHEMA = "retention_test";
 const TENANT = "tenant-a";
@@ -40,7 +42,7 @@ const CUTOFF = new Date(NOW - 5 * DAY);
 /**
  * @typedef {import("mongodb").Document} Document
  * @typedef {Parameters<typeof databaseQuery.RunQuery>[0]} QueryStages
- * @typedef {typeof MarketingEventsModel | typeof MarketingSessionsModel | typeof PageSnapshotsModel} RetainedModel
+ * @typedef {typeof MarketingSessionsModel | typeof PageSnapshotsModel} RetainedModel
  * @typedef {abstract new (...args: never[]) => unknown} ModelClass
  */
 
@@ -55,7 +57,7 @@ const commands = [];
 
 /**
  * @template Instance
- * @param {new (instance: ConstructorParameters<typeof MarketingEventsModel>[0]) => Instance} Model
+ * @param {new (instance: ConstructorParameters<typeof MarketingSessionsModel>[0]) => Instance} Model
  * @returns {Instance}
  */
 function modelFor(Model) {
@@ -70,22 +72,6 @@ function collectionFor(table) {
 /** @param {import("mongodb").CommandStartedEvent} event */
 function recordCommand(event) {
   commands.push(event.command);
-}
-
-/**
- * @param {unknown} value
- * @returns {value is object}
- */
-function isObject(value) {
-  return typeof value === "object" && value !== null;
-}
-
-/**
- * @param {unknown} value
- * @returns {value is Record<string, object>}
- */
-function isMapOfMaps(value) {
-  return isObject(value) && Object.values(value).every(isObject);
 }
 
 before(async () => {
@@ -125,7 +111,6 @@ after(async () => {
 
 /** @type {[RetainedModel, string, string][]} */
 const DELETIONS = [
-  [MarketingEventsModel, "marketing_events", "timestamp"],
   [MarketingSessionsModel, "marketing_sessions", "lastSeenAt"],
   [PageSnapshotsModel, "marketing_page_snapshots", "capturedAt"],
 ];
@@ -158,7 +143,7 @@ for (const [Model, table, field] of DELETIONS) {
   });
 }
 
-for (const [Model, table, field] of DELETIONS.slice(1)) {
+for (const [Model, table, field] of DELETIONS) {
   test(`${table}: a refresh after candidate selection survives atomic deletion`, async () => {
     const collection = collectionFor(table);
     await collection.insertOne({
@@ -268,48 +253,52 @@ test("unsupported atomic deletion fails without a generic-write fallback", async
   assert.deepEqual(stagesSeen, ["pluck", "atomicMutation"]);
 });
 
-test("rollup replay empties only expired maps, preserves scalars and tenant boundaries", async () => {
-  const collection = collectionFor("marketing_website_statistics");
-  const rows = [
-    { _id: "expired", _instance: TENANT, day: +CUTOFF - 1 },
-    { _id: "boundary", _instance: TENANT, day: +CUTOFF },
-    { _id: "other", _instance: OTHER_TENANT, day: 1 },
-  ].map((row) => ({
-    ...row,
-    pageviews: 17,
-    sessions: 3,
-    tops: { pages: { "/": 7 } },
-  }));
-  await collection.insertMany(rows);
-  const model = modelFor(WebsiteStatisticsModel);
-  await Promise.all([
-    model.emptyTopsBefore(+CUTOFF),
-    model.emptyTopsBefore(+CUTOFF),
-  ]);
-  assert.equal(await model.emptyTopsBefore(+CUTOFF), 0);
-  const expired = await collection.findOne({ _id: "expired" });
-  assert.equal(expired.pageviews, 17);
-  assert.equal(expired.sessions, 3);
-  assert.ok(isMapOfMaps(expired.tops));
-  assert.ok(
-    Object.values(expired.tops).every((map) => Object.keys(map).length === 0),
-  );
-  for (const row of rows.slice(1)) {
-    assert.deepEqual(await collection.findOne({ _id: row._id }), row);
+test("the statistics stay as long as the saved setting says, their lists at most as long as a read reaches", async () => {
+  const settings = models.GetModel(MarketingSettingsModel);
+  const tenant = "retention-counts";
+  const counts = new MarketingCountsModel(tenant);
+  mock.method(WebsitesModel.prototype, "listTenantIds", async () => [tenant]);
+  const websiteId = "retention-counts-site";
+  const today = Math.floor(Date.now() / DAY) * DAY;
+  /** @param {number} age */
+  const aged = (age) => ({
+    day: today - age * DAY,
+    pageviews: age,
+    sessions: 1,
+    newVisitors: 0,
+    customEvents: 0,
+    bouncedSessions: 0,
+    sessionDurationMs: 0,
+    tops: { ...byDimension(() => ({})), topPages: { "/": age } },
+  });
+  /** @param {import("../dist/types/settings").SettingsFormValues} values */
+  const keptUnder = async (values) => {
+    await applySettingsForm(settings, values);
+    await ApplyEventRetention();
+    const days = await counts.getDays({ websiteId });
+    return days.map((day) => [day.pageviews, Object.keys(day.tops.topPages)]);
+  };
+  const pastLists = TOP_MAPS_RETENTION_DAYS + 1;
+  try {
+    await applySettingsForm(settings, { statisticsRetentionDays: 600 });
+    await counts.storeDays(
+      websiteId,
+      "statistics",
+      [pastLists, 400, 10].map(aged),
+    );
+    assert.deepEqual(await keptUnder({ statisticsRetentionDays: 600 }), [
+      [pastLists, []],
+      [400, ["/"]],
+      [10, ["/"]],
+    ]);
+    const cutoff = new Date(Date.now() - 395 * DAY);
+    assert.equal((await countStatisticsBefore(cutoff)).days, 2);
+    assert.deepEqual(await keptUnder({ statisticsRetentionDays: 395 }), [
+      [10, ["/"]],
+    ]);
+  } finally {
+    await applySettingsForm(settings, { statisticsRetentionDays: null });
   }
-  const counts = await Promise.all([
-    model.deleteDaysBefore(+CUTOFF),
-    model.deleteDaysBefore(+CUTOFF),
-  ]);
-  assert.equal(
-    counts.reduce((sum, count) => sum + count, 0),
-    1,
-  );
-  assert.equal(await model.deleteDaysBefore(+CUTOFF), 0);
-  assert.deepEqual(
-    (await collection.find().sort({ _id: 1 }).toArray()).map((row) => row._id),
-    ["boundary", "other"],
-  );
 });
 
 test("retention services keep their separate windows and snapshot minimum", async () => {
@@ -327,36 +316,62 @@ test("retention services keep their separate windows and snapshot minimum", asyn
       cutoffs.push(+cutoff);
       return 0;
     },
-    /** @param {number} cutoff */
-    async deleteDaysBefore(cutoff) {
-      cutoffs.push(cutoff);
-      return 0;
-    },
-    /** @param {number} cutoff */
-    async emptyTopsBefore(cutoff) {
-      cutoffs.push(cutoff);
-      return 0;
-    },
   };
-  cutoffs.push(+rawEventsCutoff());
   await pruneSnapshots(model);
   await pruneSessions(model);
-  await pruneStatistics(model);
-  await pruneStatisticsTops(model);
   setConfig({ rawEventsRetention: 5 * DAY, snapshotRetention: 2 * DAY });
   await pruneSnapshots(model);
-  assert.deepEqual(cutoffs, [
-    NOW - 5 * DAY,
-    NOW - 5 * DAY,
-    NOW - 180 * DAY,
-    NOW - 180 * DAY,
-    NOW - TOP_MAPS_RETENTION_DAYS * DAY,
-    NOW - 2 * DAY,
-  ]);
+  assert.deepEqual(cutoffs, [NOW - 5 * DAY, NOW - 180 * DAY, NOW - 2 * DAY]);
   setConfig();
 });
 
-test("one pass cuts the raw events and their funnel trails at one instant", async () => {
+test("the raw events stay as long as the saved setting says, read at each purge", async () => {
+  const settings = models.GetModel(MarketingSettingsModel);
+  const tenant = "retention-stream";
+  /** @param {number} days */
+  const aged = (days) => {
+    const timestamp = new Date(Date.now() - days * DAY);
+    return {
+      websiteId: "retention-stream-site",
+      timestamp,
+      day: Math.floor(+timestamp / DAY) * DAY,
+      kind: "pageview",
+      sessionId: "retention-stream-session",
+      visitorId: "retention-stream-visitor",
+      url: `/${days}-days-old`,
+    };
+  };
+  /** @param {import("../dist/types/settings").SettingsFormValues} values */
+  const keptUnder = async (values) => {
+    await applySettingsForm(settings, values);
+    await ApplyEventRetention();
+    const events = await storedEvents(tenant, { fields: ["url"] });
+    return events.map((event) => event.url);
+  };
+  await eventStream(tenant).append([91, 89, 6, 4, 2].map(aged));
+  try {
+    assert.deepEqual(await keptUnder({ rawEventsRetentionDays: null }), [
+      "/89-days-old",
+      "/6-days-old",
+      "/4-days-old",
+      "/2-days-old",
+    ]);
+    assert.deepEqual(
+      await keptUnder({ rawEventsRetentionDays: 5, snapshotRetentionDays: 1 }),
+      ["/4-days-old", "/2-days-old"],
+    );
+    assert.deepEqual(await keptUnder({ rawEventsRetentionDays: 3 }), [
+      "/2-days-old",
+    ]);
+  } finally {
+    await applySettingsForm(settings, {
+      rawEventsRetentionDays: null,
+      snapshotRetentionDays: null,
+    });
+  }
+});
+
+test("one pass cuts the funnel trails of every tenant at one instant", async () => {
   let clock = NOW;
   mock.method(Date, "now", () => (clock += 1));
   /** @type {Map<string, number>} */
@@ -374,26 +389,19 @@ test("one pass cuts the raw events and their funnel trails at one instant", asyn
       cutoffs.set(`${tenantId} ${Model.name}`, +cutoff);
       return 0;
     };
-    return {
-      deleteOlderThan: prune,
-      deleteDaysBefore: prune,
-      emptyTopsBefore: prune,
-    };
+    return { deleteOlderThan: prune };
   };
   mock.method(models, "GetModel", fakeGetModel);
   await pruneAllTenants((error) => assert.fail(error));
-  const events = cutoffs.get(`${TENANT} MarketingEventsModel`);
-  assert.ok(events !== undefined);
-  for (const tenantId of [TENANT, OTHER_TENANT]) {
-    assert.equal(cutoffs.get(`${tenantId} MarketingEventsModel`), events);
-    assert.equal(cutoffs.get(`${tenantId} FunnelTrailsModel`), events);
-  }
+  const trails = cutoffs.get(`${TENANT} FunnelTrailsModel`);
+  assert.ok(trails !== undefined);
+  assert.equal(cutoffs.get(`${OTHER_TENANT} FunnelTrailsModel`), trails);
 });
 
 test("a failed cleanup does not skip other retention effects or tenants", async () => {
   /** @type {[string, string][]} */
   const calls = [];
-  const failure = new Error("event retention failed");
+  const failure = new Error("trail retention failed");
   /**
    * @param {ModelClass} Model
    * @param {string} [tenantId]
@@ -404,16 +412,12 @@ test("a failed cleanup does not skip other retention effects or tenants", async 
     }
     const prune = async () => {
       calls.push([tenantId, Model.name]);
-      if (tenantId === TENANT && Model === MarketingEventsModel) {
+      if (tenantId === TENANT && Model === FunnelTrailsModel) {
         throw failure;
       }
       return 0;
     };
-    return {
-      deleteOlderThan: prune,
-      deleteDaysBefore: prune,
-      emptyTopsBefore: prune,
-    };
+    return { deleteOlderThan: prune };
   };
   mock.method(models, "GetModel", fakeGetModel);
   /** @type {unknown[]} */
@@ -423,14 +427,9 @@ test("a failed cleanup does not skip other retention effects or tenants", async 
   assert.deepEqual(
     calls,
     [TENANT, OTHER_TENANT].flatMap((tenantId) =>
-      [
-        "MarketingEventsModel",
-        "FunnelTrailsModel",
-        "PageSnapshotsModel",
-        "MarketingSessionsModel",
-        "WebsiteStatisticsModel",
-        "WebsiteStatisticsModel",
-      ].map((name) => [tenantId, name]),
+      ["FunnelTrailsModel", "PageSnapshotsModel", "MarketingSessionsModel"].map(
+        (name) => [tenantId, name],
+      ),
     ),
   );
 });

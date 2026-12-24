@@ -6,6 +6,7 @@ const { createUserInviteToken } = require("@antelopejs/interface-dms");
 const { RoleModel } = require("@antelopejs/interface-dms/db");
 const { GetRegisteredHooks, Hook } = require("@antelopejs/interface-dms/hooks");
 const marketing = require("@antelopejs/interface-dms-marketing");
+const { PurgeWorkspace } = require("@antelopejs/interface-event-store");
 
 /** The clock before any journey moved it. */
 const realNow = Date.now.bind(Date);
@@ -135,6 +136,7 @@ async function fixture(method, path, body) {
       (hook) => hook.moduleId?.includes("marketing") === true,
     );
     for (const hook of handlers) await hook.handler(tenantId);
+    await PurgeWorkspace(tenantId);
     return { ran: handlers.map((hook) => hook.moduleId) };
   }
   if (path === "/clock") {

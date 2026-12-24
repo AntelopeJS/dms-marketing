@@ -3,8 +3,6 @@ const { DuplicateKeyError } = require("@antelopejs/interface-database");
 const models = require("@antelopejs/interface-database-decorators/model");
 const { setConfig } = require("../../dist/config");
 const {
-  FunnelTrailBackfillsModel,
-  FunnelTrailsModel,
   FunnelsModel,
   MarketingEventsModel,
   MarketingImportsModel,
@@ -12,6 +10,7 @@ const {
   WebsiteStatisticsModel,
   WebsitesModel,
 } = require("../../dist/db");
+const { fakeCounts } = require("./counts-fake");
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
@@ -35,12 +34,11 @@ const DAY_ONE = Math.floor((NOW - 3 * DAY) / DAY) * DAY;
 /** @typedef {Pick<import("../../dist/db").Funnel, "websiteId"> & { experiment: Pick<FunnelExperiment, "key" | "status"> }} ExperimentFunnel The fields the fake funnels carry. */
 /** @typedef {import("../../dist/db").NewMarketingEvent} NewMarketingEvent */
 /** @typedef {import("../../dist/db").MarketingSession} MarketingSession */
-/** @typedef {import("../../dist/db").WebsiteStatistics} WebsiteStatistics */
 /** @typedef {import("../../dist/db").MarketingImport} MarketingImport */
 /** @typedef {Pick<MarketingImport, keyof MarketingImport>} ImportRow A stored claim: plain data, not a model instance. */
 /** @typedef {InstanceType<typeof MarketingSessionsModel>} SessionsModel */
 /** @typedef {InstanceType<typeof MarketingEventsModel>} EventsModel */
-/** @typedef {InstanceType<typeof WebsiteStatisticsModel>} StatisticsModel */
+/** @typedef {import("../../dist/db").ImportedDay} ImportedDay */
 
 /**
  * @typedef {object} Store
@@ -48,19 +46,11 @@ const DAY_ONE = Math.floor((NOW - 3 * DAY) / DAY) * DAY;
  * @property {ExperimentFunnel[]} funnels
  * @property {NewMarketingEvent[]} events
  * @property {MarketingSession[]} sessions
- * @property {Map<string, WebsiteStatistics>} stats
+ * @property {ReturnType<typeof fakeCounts>} counts
+ * @property {ImportedDay[]} importedBefore The days 0.16.0 counted of the import
  * @property {Map<string, ImportRow>} imports
  */
 
-/** @type {Array<Exclude<keyof Parameters<StatisticsModel["addDelta"]>[1], "tops" | "drops">>} */
-const COUNTERS = [
-  "pageviews",
-  "sessions",
-  "newVisitors",
-  "customEvents",
-  "bouncedSessions",
-  "sessionDurationMs",
-];
 let runCount = 0;
 let claimSwaps = 0;
 let eventCount = 0;
@@ -123,21 +113,27 @@ function fakeSessions() {
 }
 
 /**
+ * Stores an event sent again under its id once, as an event store does.
  * @param {NewMarketingEvent[]} docs
  */
 function storeEvents(docs) {
-  store.events.push(...docs);
-  return docs.map(() => {
-    eventCount += 1;
-    return `event-${eventCount}`;
+  return docs.map((doc) => {
+    const id = doc._id ?? `event-${(eventCount += 1)}`;
+    if (!store.events.some((event) => event._id === id)) {
+      store.events.push({ ...doc, _id: id });
+    }
+    return id;
   });
 }
+
+/** What the fake event store does with a batch, for a test to replace. */
+const eventWrites = { append: storeEvents };
 
 function fakeEvents() {
   return {
     /** @param {NewMarketingEvent[]} docs */
-    async insertMany(docs) {
-      return storeEvents(docs);
+    async append(docs) {
+      return eventWrites.append(docs);
     },
     /**
      * @param {string} websiteId
@@ -167,40 +163,6 @@ function fakeEvents() {
         (e) =>
           e.websiteId !== websiteId || e.importId !== importId || e.day !== day,
       );
-    },
-  };
-}
-
-function fakeStatistics() {
-  return {
-    /** @param {string} id */
-    async get(id) {
-      const row = store.stats.get(id);
-      return row && structuredClone(row);
-    },
-    /** @param {WebsiteStatistics} row */
-    async insert(row) {
-      store.stats.set(row._id, structuredClone(row));
-    },
-    /** @param {string} websiteId */
-    async getDaysSince(websiteId) {
-      return [...store.stats.values()]
-        .filter((row) => row.websiteId === websiteId)
-        .map((row) => structuredClone(row));
-    },
-    /**
-     * @param {string} id
-     * @param {Parameters<StatisticsModel["addDelta"]>[1]} delta
-     * @param {Parameters<StatisticsModel["addDelta"]>[2]} tops
-     * @param {Parameters<StatisticsModel["addDelta"]>[3]} appliedImports
-     */
-    async addDelta(id, delta, tops, appliedImports) {
-      const row = store.stats.get(id);
-      if (appliedImports) row.appliedImports = structuredClone(appliedImports);
-      for (const field of COUNTERS) {
-        row[field] = (row[field] ?? 0) + delta[field];
-      }
-      row.tops = structuredClone(tops);
     },
   };
 }
@@ -263,8 +225,8 @@ function fakeImports() {
 
 /**
  * In-memory stand-ins for every model collect and the import touch. The
- * statistics fake applies deltas as the database's increments do, so two
- * runs can be compared row for row.
+ * statistics fake adds up as the rollups do, so two runs can be compared day
+ * for day.
  */
 function fakeModels() {
   store = {
@@ -272,15 +234,23 @@ function fakeModels() {
     funnels: [],
     events: [],
     sessions: [],
-    stats: new Map(),
+    counts: fakeCounts(),
+    importedBefore: [],
     imports: new Map(),
   };
+  for (const [name, fake] of Object.entries(fakeEvents())) {
+    mock.method(MarketingEventsModel.prototype, name, fake);
+  }
   const byModel = new Map([
     [MarketingSessionsModel, fakeSessions()],
-    [MarketingEventsModel, fakeEvents()],
-    [FunnelTrailsModel, { async record() {}, async forgetEvents() {} }],
-    [FunnelTrailBackfillsModel, { async fence() {} }],
-    [WebsiteStatisticsModel, fakeStatistics()],
+    [
+      WebsiteStatisticsModel,
+      {
+        async listImportedDays() {
+          return store.importedBefore;
+        },
+      },
+    ],
     [MarketingImportsModel, fakeImports()],
     [
       WebsitesModel,
@@ -393,15 +363,9 @@ async function drain() {
   }
 }
 
-/**
- * The rows of a site, without what names the site.
- * @param {string} siteId
- */
+/** @param {string} siteId */
 function dayRows(siteId) {
-  return [...store.stats.values()]
-    .filter((row) => row.websiteId === siteId)
-    .sort((x, y) => x.day - y.day)
-    .map(({ _id, websiteId, appliedImports, ...row }) => row);
+  return store.counts.daysOf(siteId);
 }
 
 /** Fakes the timers too, with the clock still held at NOW: ticks then move both. */
@@ -445,8 +409,8 @@ function eventsOf(site) {
 /** Replaces the events' write with `write`, or restores the fake's own. */
 function interceptWrites(write) {
   return mock.method(
-    models.GetModel(MarketingEventsModel),
-    "insertMany",
+    eventWrites,
+    "append",
     /** @param {NewMarketingEvent[]} docs */ async (docs) => {
       await write(docs);
       return storeEvents(docs);
@@ -464,6 +428,7 @@ module.exports = {
   batchFor,
   dayRows,
   drain,
+  eventWrites,
   eventsOf,
   fakeTimers,
   interceptWrites,

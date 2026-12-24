@@ -11,6 +11,7 @@ import type { BannerContent } from "@antelopejs/interface-dms/base/banner";
 import { AuthTenantMember } from "@antelopejs/interface-dms/guards";
 import type { Website } from "@/db/tables/websites.table";
 import {
+  ACQUISITION_LISTS,
   campaignNotice,
   campaignTablePayload,
   channelsPayload,
@@ -30,6 +31,7 @@ import {
   isKpiMetric,
   isTopGroup,
   kpiPayload,
+  OVERVIEW_LISTS,
   qualityItems,
   topGroupPayload,
   trafficPayload,
@@ -61,24 +63,26 @@ import {
 
 const INVALID_METRIC_MESSAGE = "$page.marketing.errors.invalid_metric";
 
-interface ScopedRead {
+interface ScopedRead<List extends TopDimension> {
   website: Website;
-  read: RollupRead;
+  read: RollupRead<List>;
   /** What the changes are measured against, as their labels name it. */
   comparison: ComparisonKind;
 }
 
-async function readScope(
+async function readScope<List extends TopDimension = never>(
   context: RequestContext,
   user: User,
   website: QueryParameter,
-): Promise<ScopedRead> {
+  lists: readonly List[] = [],
+): Promise<ScopedRead<List>> {
   const resolved = await resolveContextWebsite(context, user, website);
   const query = periodQueryOf(context.url);
   const read = await readRollupsWithComparison(
     resolved,
     resolveQueryWindow(query),
     resolveCompareWindow(query),
+    lists,
   );
   return { website: resolved, read, comparison: comparisonKindOf(query) };
 }
@@ -158,7 +162,7 @@ export class BlocksController extends Controller(`${API_BASE_PATH}/blocks`) {
     @Context() context: RequestContext,
     @Parameter("website", "query") website?: QueryParameter,
   ) {
-    const { read } = await readScope(context, user, website);
+    const { read } = await readScope(context, user, website, OVERVIEW_LISTS);
     return { items: devicesPayload(read) };
   }
 
@@ -172,7 +176,12 @@ export class BlocksController extends Controller(`${API_BASE_PATH}/blocks`) {
     if (!isTopGroup(group)) {
       throw new HTTPResult(HTTP_BAD_REQUEST, INVALID_METRIC_MESSAGE);
     }
-    const { website: site, read } = await readScope(context, user, website);
+    const { website: site, read } = await readScope(
+      context,
+      user,
+      website,
+      OVERVIEW_LISTS,
+    );
     const tabs = topGroupPayload(read, group);
     const goals = group === "events" ? await goalEventNames(site) : new Set();
     for (const item of tabs.flatMap((tab) => tab.items)) {
@@ -200,7 +209,9 @@ export class BlocksController extends Controller(`${API_BASE_PATH}/blocks`) {
     if (!isTopDimension(dimension) || !TOP_LIST_DIMENSIONS.has(dimension)) {
       throw new HTTPResult(HTTP_BAD_REQUEST, INVALID_METRIC_MESSAGE);
     }
-    const { read } = await readScope(context, user, website);
+    const { read } = await readScope(context, user, website, [
+      ...new Set([...ACQUISITION_LISTS, dimension]),
+    ]);
     const merged = mergeDimension(read.rows, dimension);
     const previous =
       read.compare && compareHasTops(read)
@@ -225,7 +236,7 @@ export class BlocksController extends Controller(`${API_BASE_PATH}/blocks`) {
     @Context() context: RequestContext,
     @Parameter("website", "query") website?: QueryParameter,
   ) {
-    const { read } = await readScope(context, user, website);
+    const { read } = await readScope(context, user, website, ACQUISITION_LISTS);
     return channelsPayload(read);
   }
 

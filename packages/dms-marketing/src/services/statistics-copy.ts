@@ -1,0 +1,85 @@
+import { GetModel } from "@antelopejs/interface-database-decorators";
+import { getConfig } from "@/config";
+import {
+  MarketingCountsModel,
+  type WebsiteDay,
+  type WebsiteStatistics,
+  WebsiteStatisticsModel,
+  WebsitesModel,
+} from "@/db";
+import { byDimension, type TopEntries } from "@/types";
+import { MS_PER_DAY } from "@/types/constants";
+import { getUtcMidnight } from "./counts";
+import { isModulesStopping } from "./modules-stopping";
+
+const DAYS_PER_WRITE = 10;
+
+function dayOf(row: WebsiteStatistics): WebsiteDay {
+  return {
+    day: row.day,
+    pageviews: row.pageviews,
+    sessions: row.sessions,
+    newVisitors: row.newVisitors,
+    customEvents: row.customEvents,
+    bouncedSessions: row.bouncedSessions ?? 0,
+    sessionDurationMs: row.sessionDurationMs ?? 0,
+    tops: byDimension<TopEntries>((list) => row.tops?.[list] ?? {}),
+  };
+}
+
+async function copyWebsite(tenantId: string, websiteId: string) {
+  const old = GetModel(WebsiteStatisticsModel, tenantId);
+  const newest = await old.getNewestDay(websiteId);
+  if (newest === undefined) return;
+  const counts = new MarketingCountsModel(tenantId);
+  const copied = await counts.getNewestDay(websiteId, "statistics");
+  const now = Date.now();
+  const today = getUtcMidnight(new Date(now));
+  const yesterday = today - MS_PER_DAY;
+  if (copied !== undefined && copied >= newest && newest < yesterday) return;
+  const oldestKept = getUtcMidnight(
+    new Date(now - getConfig().statisticsRetention),
+  );
+  const rows = await old.getDaysFrom(
+    websiteId,
+    copied === undefined
+      ? oldestKept
+      : Math.max(Math.min(copied, yesterday), oldestKept),
+  );
+  const days = rows.filter(({ day }) => day < today || day !== copied);
+  for (let start = 0; start < days.length; start += DAYS_PER_WRITE) {
+    if (isModulesStopping()) return;
+    await counts.storeDays(
+      websiteId,
+      "statistics",
+      days.slice(start, start + DAYS_PER_WRITE).map(dayOf),
+    );
+  }
+}
+
+/**
+ * Copies the statistics that releases up to 0.16.0 kept in a table of their own
+ * into the rollups, for every website of every tenant. The copy has an origin of
+ * its own there, so it can run again, on any instance, and count no day twice.
+ *
+ * A pass goes on from the newest day copied before, and copies yesterday again:
+ * an instance of 0.16.0 may still count there while a deployment replaces it.
+ * Today goes in once, then again after it has ended. Failures are per website.
+ */
+export async function copyOldStatistics(
+  onError: (failure: Error) => void,
+): Promise<void> {
+  const websites = GetModel(WebsitesModel);
+  for (const tenantId of await websites.listTenantIds()) {
+    for (const websiteId of await websites.listIdsByTenant(tenantId)) {
+      if (isModulesStopping()) return;
+      await copyWebsite(tenantId, websiteId).catch((cause: unknown) => {
+        onError(
+          new Error(`copying the statistics of website '${websiteId}' failed`, {
+            cause,
+          }),
+        );
+      });
+    }
+  }
+}

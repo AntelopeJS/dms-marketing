@@ -1,80 +1,87 @@
-import {
-  Field,
-  Index,
-  RegisterTable,
-  Table,
-} from "@antelopejs/interface-database-decorators";
 import { TENANT_SCHEMA_NAME } from "@antelopejs/interface-dms/constants";
+import {
+  EventField,
+  type EventRetention,
+  Filterable,
+  type NewEvent,
+  RegisterEventStream,
+  TimeField,
+  WorkspaceEvent,
+} from "@antelopejs/interface-event-store";
 import type { EventKind } from "@/types";
 import type { TrackedEventInput } from "@/types/events";
+import { retentionInForce } from "./event-retention";
 
-export const marketingEventsTableName = "marketing_events";
-
-/**
- * Compound index backing every read path: `queryRange` narrows a website set
- * first, then a time window, then sorts on that same window. Equality field
- * before range field, so the sort is served by the index instead of being a
- * blocking in-memory pass. Field order follows declaration order below.
- */
-const WEBSITE_TIMESTAMP_INDEX = "websiteId_timestamp";
+function rawEventsRetention(): Promise<EventRetention> {
+  return retentionInForce("rawEventsRetention");
+}
 
 /**
- * Raw event stream — the source funnels, retention cohorts and heatmaps are
+ * Raw event stream: the source funnels, retention cohorts and heatmaps are
  * computed from. Deliberately thin (no headers, no IP, no user agent:
- * identity is the anonymous visitor hash) and short-lived:
- * `rawEventsRetention` prunes it hourly, dashboards read the daily rollup.
+ * identity is the anonymous visitor hash) and short-lived: the event store
+ * purges it once a day by `rawEventsRetention`, dashboards read the daily
+ * rollup.
+ *
+ * `storedIn` names the schema of a table called like the stream, which can hold
+ * rows older than the stream: every column it has is declared here, with its
+ * type, or reads would leave it out.
+ *
+ * `websiteId` is the one field with an index. Reads that filter start from a
+ * website, and the other fields only sift its events: an index on each would
+ * tax the module's heaviest write path.
  */
-@RegisterTable(marketingEventsTableName, TENANT_SCHEMA_NAME)
-export class MarketingEvent extends Table {
-  @Index({ group: WEBSITE_TIMESTAMP_INDEX })
-  @Field("string")
+@RegisterEventStream("marketing_events", {
+  retention: rawEventsRetention,
+  storedIn: { schema: TENANT_SCHEMA_NAME },
+})
+export class MarketingEvent extends WorkspaceEvent {
+  @Filterable()
+  @EventField("string")
   declare websiteId: string;
 
-  /** Standalone index as well: `deleteOlderThan` bounds on time alone. */
-  @Index({ group: WEBSITE_TIMESTAMP_INDEX })
-  @Index()
-  @Field("date")
+  @TimeField()
   declare timestamp: Date;
 
-  /** Timestamp at midnight UTC (ms), denormalized for grouping. Not indexed:
-   * every query bounds time through `timestamp`, never through this field. */
-  @Field("number")
+  /** Timestamp at midnight UTC (ms). */
+  @EventField("number")
   declare day: number;
 
-  /** Not indexed, like the two fields below: every kind predicate is a
-   * residual filter over rows the compound index already narrowed. */
-  @Field("string")
+  @Filterable({ index: false })
+  @EventField("string")
   declare kind: EventKind;
 
-  /** Funnel computation groups by session in memory, over rows already
-   * narrowed by the compound index — neither field is ever a query filter,
-   * so indexing them would only tax the module's heaviest write path. */
-  @Field("string")
+  @Filterable({ index: false })
+  @EventField("string")
   declare sessionId: string;
 
-  @Field("string")
+  @EventField("string")
   declare visitorId: string;
 
-  /** Path only — query strings are dropped at ingestion so stray PII in URLs
+  /** Path only: query strings are dropped at ingestion so stray PII in URLs
    * never reaches storage (UTM fields are extracted onto the session). */
-  @Field("string")
+  @Filterable({ index: false })
+  @EventField("string")
   declare url: string;
 
-  @Field("string")
+  @EventField("string")
   declare referrerDomain?: string;
 
   /** Custom event name, or experiment key for "exposure" events. */
-  @Field("string")
+  @Filterable({ index: false })
+  @EventField("string")
   declare name?: string;
 
   /** The import that wrote this event; absent on live traffic. */
-  @Field("string")
+  @Filterable({ index: false })
+  @EventField("string")
   declare importId?: string;
 
-  /** Kind-specific payload: StoredClickData, ScrollEventData, an exposure's experiment and variation, or custom. */
-  @Field("any")
+  /** Kind-specific payload: a click's, a scroll's or a pageview's, an exposure's experiment and variation, or custom. */
+  @Filterable()
+  @EventField("json")
   declare data?: TrackedEventInput["data"];
 }
 
-/** An event as built before the database assigns its id. */
-export type NewMarketingEvent = Omit<MarketingEvent, "_id">;
+/** An event to append: only an import gives it its `_id`. */
+export type NewMarketingEvent = NewEvent<MarketingEvent>;

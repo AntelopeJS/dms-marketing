@@ -2,26 +2,11 @@ const assert = require("node:assert/strict");
 const { mock } = require("node:test");
 const { gzipSync } = require("node:zlib");
 const test = it;
-const { Schema } = require("@antelopejs/interface-database/schema");
-const {
-  DatumStaticMetadata,
-  getMetadata,
-} = require("@antelopejs/interface-database-decorators/common");
-const {
-  DrainSchemaInitializations,
-} = require("@antelopejs/mongodb/dist/schema-initialization");
 const models = require("@antelopejs/interface-database-decorators/model");
 const { MongoClient } = require("mongodb");
 const {
-  MarketingEventsModel,
-} = require("../dist/db/models/marketing_events.model");
-const {
   PageSnapshotsModel,
 } = require("../dist/db/models/page_snapshots.model");
-const {
-  MarketingEvent,
-  marketingEventsTableName,
-} = require("../dist/db/tables/marketing_events.table");
 const { dashboardWebsiteId } = require("../dist/services/dashboard-tracking");
 const {
   computeClickHeatmap,
@@ -40,13 +25,14 @@ const {
   listDashboardWorkspaces,
   resolveWorkspaceScope,
 } = require("../dist/services/workspace-scope");
+const { EVENTS_COLLECTION } = require("./helpers/marketing-events");
 
 /**
+ * @typedef {import("../dist/db").MarketingEvent} MarketingEvent
  * @typedef {import("@antelopejs/interface-api").HTTPResult} HTTPResult
  * @typedef {import("@antelopejs/interface-dms/db").Tenant} Tenant
  */
 
-const SCHEMA = "workspace_scope_test";
 const TENANT_A = "tenant-a";
 const TENANT_B = "tenant-b";
 const SITE_A = dashboardWebsiteId(TENANT_A);
@@ -217,16 +203,6 @@ describe("workspace scope guard", () => {
   });
 });
 
-/** @param {typeof MarketingEvent} Table */
-function declared(Table) {
-  const indexes = Object.fromEntries(
-    Object.entries(getMetadata(Table, DatumStaticMetadata).indexes).map(
-      ([group, fields]) => [group, { fields }],
-    ),
-  );
-  return { fields: {}, indexes };
-}
-
 /**
  * @param {string} id
  * @param {string} tenant
@@ -261,26 +237,19 @@ const anchored = (dy) => ({
 describe("combined heatmaps", () => {
   /** @type {MongoClient | undefined} */
   let client;
-  /** @type {ReturnType<MongoClient["db"]>} */
-  let db;
-  /** @type {Record<string, ReturnType<Schema["instance"]>>} */
-  const instances = {};
+  /** @type {import("mongodb").Collection} */
+  let events;
+  const deleteEvents = () =>
+    events.deleteMany({ _instance: { $in: [TENANT_A, TENANT_B] } });
 
   before(async () => {
     client = new MongoClient(process.env.TEST_MONGO_URL);
     await client.connect();
-    db = client.db("marketing_retention");
-    const schema = new Schema(SCHEMA, {
-      [marketingEventsTableName]: declared(MarketingEvent),
-    });
-    await DrainSchemaInitializations();
-    instances[TENANT_A] = schema.instance(TENANT_A);
-    instances[TENANT_B] = schema.instance(TENANT_B);
+    events = client.db("marketing_retention").collection(EVENTS_COLLECTION);
   });
 
   beforeEach(async () => {
-    const events = db.collection(`${SCHEMA}__marketing_events`);
-    await events.deleteMany({});
+    await deleteEvents();
     const rows = [
       event("c1", TENANT_A, "click", "/orders", anchored(0.2)),
       event("c2", TENANT_A, "click", "/orders", { x: 0.1, y: 0.9 }),
@@ -298,20 +267,10 @@ describe("combined heatmaps", () => {
       );
     }
     await events.insertMany(rows);
-    mock.method(
-      models,
-      "GetModel",
-      /**
-       * @param {Parameters<typeof models.GetModel>[0]} Model
-       * @param {string} tenantId
-       */
-      (Model, tenantId) => new MarketingEventsModel(instances[tenantId]),
-    );
   });
 
-  afterEach(() => mock.restoreAll());
-
   after(async () => {
+    await deleteEvents();
     await client?.close();
   });
 

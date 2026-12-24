@@ -55,7 +55,7 @@
     "@antelopejs/interface-data-api": "~0.9.2",
     "@antelopejs/interface-database": "~0.4.6",
     "@antelopejs/interface-database-decorators": "~0.6.0",
-    "@antelopejs/interface-dms": "~0.21.0",
+    "@antelopejs/interface-dms": "~0.22.0",
     "@antelopejs/interface-file-storage": "~0.1.10",
     "@types/node": "22.20.8",
     "release-it": "19.2.4",
@@ -65,6 +65,9 @@
   },
   "peerDependencies": {
     "@antelopejs/interface-core": "~0.5.2"
+  },
+  "engines": {
+    "node": ">=24"
   },
   "packageManager": "pnpm@10.34.10",
   "antelopeJs": {}

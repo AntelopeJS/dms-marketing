@@ -26,7 +26,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/dms",
-        version: "0.31.16",
+        version: "0.32.0",
       },
       config: {
         homepage: "/modules/marketing/overview",
@@ -41,11 +41,19 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/mongodb",
-        version: "1.9.2",
+        version: "1.9.4",
       },
       config: {
         url: process.env.MONGO_URL ?? "mongodb://localhost:27017",
         database: "playground-dms-marketing",
+      },
+      importOverrides: [],
+      disabledExports: [],
+    },
+    "event-store-database": {
+      source: {
+        type: "local",
+        path: "../node_modules/@antelopejs/event-store-database",
       },
       importOverrides: [],
       disabledExports: [],
@@ -92,7 +100,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/api",
-        version: "1.8.1",
+        version: "1.9.0",
       },
       config: {
         servers: [
