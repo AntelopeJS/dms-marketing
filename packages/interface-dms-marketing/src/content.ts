@@ -275,9 +275,8 @@ export interface MarketingAnalyticsImport {
    * Stable id of this import, chosen by the caller: an import id is applied
    * once per website, and once it completed every later call with it is not
    * replayed whatever its payload (see {@link MarketingImportResult.status}).
-   * History cannot be imported twice or replaced: a corrected history takes a
-   * new id, after the website is deleted when the old history must go. Same
-   * shape as a website id.
+   * To correct a history, purge all the data of the website, which also clears
+   * its import ids, then import again. Same shape as a website id.
    */
   importId: string;
   /** Explicit authorized tenant of the website, nonempty without surrounding whitespace. */
