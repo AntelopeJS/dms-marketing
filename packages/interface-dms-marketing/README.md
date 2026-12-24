@@ -86,8 +86,8 @@ A `@antelopejs/dms-marketing` release implements one minor line of this interfac
 
 ## Documentation
 
-- [Consumer reference](./docs/1.index.md): the heatmap query, its results, limits and tenant boundaries, the content declarations and the analytics import
-- [Extending the marketing module](https://dms.antelopejs.com/docs/modules/marketing/extending): the interface, the tracker's JavaScript API and the HTTP API
+- [Extending and HTTP API](https://dms.antelopejs.com/docs/modules/marketing/extending): how to read a heatmap, ship content as code and import past traffic
+- The TSDoc of each export, in `dist/*.d.ts`: every field, limit and refusal
 - [Marketing module guide](https://dms.antelopejs.com/docs/modules/marketing)
 
 ## Contributing

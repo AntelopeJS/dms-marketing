@@ -4,7 +4,7 @@ import { shop } from "../../../packages/dms-marketing/tests/journeys/parts/overv
 
 /** @typedef {import("../../../packages/dms-marketing/tests/journeys/marketing.mjs").Ctx} Ctx */
 
-/** The Overview page in the browser (4.usage/1.overview.md). */
+/** The Overview page in the browser (4.traffic.md). */
 export const journeys = [
   {
     id: "the-overview-page-shows-the-kpis-and-the-top-pages-and-opens-a-page",

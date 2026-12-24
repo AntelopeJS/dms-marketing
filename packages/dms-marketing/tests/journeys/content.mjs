@@ -18,7 +18,7 @@ async function ship(ctx, call, body) {
 
 const WEBSITE = { tenantId: "default", id: "shop-site", name: "Shop", domain: "shop.example.com" };
 
-/** Content from code through the interface (5.extending.md, 7.architecture/7.interface.md). */
+/** Content from code through the interface (10.extending.md, design/interface.md). */
 export const journeys = [
   {
     id: "a-declared-website-is-written-once-by-its-id",

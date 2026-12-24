@@ -26,7 +26,7 @@ function fieldsOf(answer) {
   return list(answer.body).map((issue) => (Array.isArray(issue.path) ? issue.path.join(".") : ""));
 }
 
-/** The Settings page's routes (4.usage/8.settings.md, 3.configuration.md, 7.architecture/3.http-api.md). */
+/** The Settings page's routes (3.configuration.md, design/http-api.md). */
 export const journeys = [
   ...cuts,
   {

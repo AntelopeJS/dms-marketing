@@ -10,7 +10,11 @@
  * start that creates it, once `Hook.DATABASE_INITIALIZED` has settled), so the
  * marketing tables and settings are ready and nothing waits.
  * These are trusted backend calls, not authorization. Every call requires an
- * explicit nonempty tenantId, without surrounding whitespace.
+ * explicit nonempty tenantId, without surrounding whitespace: nothing falls
+ * back to `"default"`, and an explicit `"default"` is valid.
+ * A refusal rejects with a `MarketingDeclarationError` whose message names the
+ * call, the id and the field, such as
+ * `[dms-marketing] EnsureWebsite("shop-site"): domain: not a hostname, an IP address or localhost`.
  *
  * @packageDocumentation
  */
@@ -24,7 +28,8 @@ import { InterfaceFunction } from "@antelopejs/interface-core";
  *
  * - `created`: no record had this id, so it was created from the declaration.
  * - `kept`: a record already has this id, so it is left as it is and the
- *   declaration is ignored.
+ *   declaration is ignored. A declaration changed in code never reaches it:
+ *   delete the record in the dashboard to have the next call create it again.
  */
 export type MarketingDeclarationStatus = "created" | "kept";
 
@@ -66,6 +71,10 @@ export interface MarketingWebsiteDeclaration {
 /** One funnel step: a page path (`url`) or a custom event name (`custom`). */
 export interface MarketingFunnelStep {
   kind: "url" | "custom";
+  /**
+   * 1-500 characters. A final `*` on a page path matches every path that
+   * starts with the rest (`/blog/*`).
+   */
   value: string;
 }
 
@@ -73,19 +82,26 @@ export type MarketingExperimentStatus = "draft" | "running" | "stopped";
 
 /** One arm of an A/B split; weights are relative. The first is the control. */
 export interface MarketingExperimentVariation {
+  /** Same shape as the experiment's key. */
   key: string;
+  /** 0 or more; relative to the other arms. */
   weight: number;
 }
 
 /** The A/B split of a declared funnel. */
 export interface MarketingExperimentDeclaration {
-  /** What page code passes to `dmsMarketing.variation(…)`; unique per website. */
+  /**
+   * What page code passes to `dmsMarketing.variation(…)`; unique per website.
+   * 1-64 lowercase letters, digits, `-` or `_`, starting with a letter or a
+   * digit.
+   */
   key: string;
   /** 2-8 arms with distinct keys, at least one weight above 0. */
   variations: MarketingExperimentVariation[];
   /**
-   * Default `"draft"`. `"running"` opens a run, `"stopped"` records one
-   * closed run (a finished test shipped with its history).
+   * The state at creation, `"draft"` by default. `"running"` opens a run,
+   * `"stopped"` records one closed run (a finished test shipped with its
+   * history). From then on, the dashboard moves it.
    */
   status?: MarketingExperimentStatus;
   /**
@@ -95,7 +111,10 @@ export interface MarketingExperimentDeclaration {
    * instant that history starts.
    */
   startedAt?: number | string;
-  /** When the run of a split created stopped ended; defaults to now. */
+  /**
+   * When the run of a split created stopped ended, not in the future and not
+   * before `startedAt`; defaults to now.
+   */
   stoppedAt?: number | string;
 }
 
@@ -133,16 +152,19 @@ export interface MarketingPageSnapshotDeclaration {
   websiteId: string;
   /**
    * The page, absolute, on a host the website accepts
-   * (`https://shop.example.com/pricing`). Stored as its path, like a capture;
-   * the origin is what the dashboard's "open in a new tab" targets.
+   * (`https://shop.example.com/pricing`), at most 500 characters. Stored as
+   * its path, like a capture; the origin is what the dashboard's "open in a
+   * new tab" targets.
    */
   url: string;
   /**
-   * The serialized document, at most 1 MiB, as the capture script sends it:
-   * styles inline or absolute, images by absolute URL. Sanitized like a
-   * capture (scripts, frames, handlers and form values stripped). Stored as
-   * given otherwise: the website's `snapshotMaskText` is applied by the
-   * capture script, not here.
+   * The serialized document, at most 1,048,576 characters, as the capture
+   * script sends it: styles inline or absolute, images by absolute URL.
+   * Sanitized like a capture: scripts, frames, plugins, handlers, script URLs
+   * and form values are stripped, and so is a `<style>` that holds a `<` before
+   * a letter, `!`, `/` or `?` (write that character as a CSS escape). Stored as
+   * given otherwise: the website's `snapshotMaskText` is applied by the capture
+   * script, not here, so send a document already masked for such a website.
    */
   html: string;
   /**
@@ -188,8 +210,9 @@ export type MarketingImportEventKind =
   | "scroll";
 
 /**
- * One historical event. The fields and their limits are the tracker's: see
- * the tracker contract in the module's architecture docs.
+ * One historical event. The fields and their limits are those of the collect
+ * endpoint: an event it would refuse is dropped and counted, and the call goes
+ * on.
  */
 export interface MarketingImportEvent {
   kind: MarketingImportEventKind;
@@ -209,21 +232,32 @@ export interface MarketingImportEvent {
   data?: JsonObject;
 }
 
-/** The events of one visitor, as one visit or several. */
+/**
+ * The events of one visitor, as one visit or several: the replay derives the
+ * visits again, with the idle timeout. A field past its limit rejects the whole
+ * call before anything is written.
+ */
 export interface MarketingImportSession {
   /**
    * Opaque visitor key from the source (an analytics client id, a row
-   * number): sessions sharing it are one returning visitor. It is hashed,
+   * number), 1-200 characters: sessions sharing it within one UTC calendar
+   * month, in this import or another, are one returning visitor. It is hashed,
    * never stored, and imported visitors never merge with live ones.
    */
   visitor: string;
-  /** Parsed into browser, OS and device type, then discarded, as live collection does. */
+  /**
+   * At most 1,000 characters. Parsed into browser, OS and device type, then
+   * discarded, as live collection does. Every event of a session whose user
+   * agent is a bot's is dropped.
+   */
   userAgent?: string;
   /** ISO 3166-1 alpha-2 country code (`"BE"`): what live collection derives from the IP. */
   country?: string;
-  /** `"1280x800"`, as the tracker reports it. */
+  /** `"1280x800"`, as the tracker reports it, at most 16 characters. */
   screen?: string;
+  /** `"fr-BE"`, at most 16 characters. */
   language?: string;
+  /** At most 1,000 events. */
   events: MarketingImportEvent[];
 }
 
@@ -233,19 +267,24 @@ export interface MarketingImportSession {
  * equal, but never precede, the previous completed import's latest timestamp.
  * Different import ids cannot write the same website concurrently. Retry a
  * busy refusal after completion; a replay that stopped resumes when its import
- * id is called again.
+ * id is called again, and until then the website refuses other import ids.
+ * The collection switches of the module and of the website do not apply.
  */
 export interface MarketingAnalyticsImport {
   /**
    * Stable id of this import, chosen by the caller: an import id is applied
    * once per website, and once it completed every later call with it is not
    * replayed whatever its payload (see {@link MarketingImportResult.status}).
-   * History cannot be imported twice or replaced.
+   * History cannot be imported twice or replaced: a corrected history takes a
+   * new id, after the website is deleted when the old history must go. Same
+   * shape as a website id.
    */
   importId: string;
   /** Explicit authorized tenant of the website, nonempty without surrounding whitespace. */
   tenantId: string;
+  /** A website of the same tenant. */
   websiteId: string;
+  /** At most 10,000 sessions: split a larger history over several import ids. */
   sessions: MarketingImportSession[];
 }
 
@@ -264,7 +303,9 @@ export interface MarketingImportResult {
    *   is still replaying: nothing was written, the counts are not final yet.
    *   Call again later to read them. A call that stopped part-way, because it
    *   failed or its process died, is resumed by a later call, which answers
-   *   `"imported"` with the counts of the whole import.
+   *   `"imported"` with the counts of the whole import. A dead process is
+   *   noticed once its claim has not moved for 30 seconds. The days already
+   *   counted are not replayed, so each UTC day counts once.
    * - `"skipped"`: it was applied by an earlier call, whose counts these are.
    * - `"failed"`: an import that does not name the days it counted failed; it is
    *   never replayed and its counts are not authoritative.
@@ -276,8 +317,8 @@ export interface MarketingImportResult {
   events: number;
   /**
    * Events refused: invalid, in the future, older than the statistics
-   * retention, an interaction without a session, or an exposure of an
-   * experiment that never left draft.
+   * retention, from a bot, an interaction without a session, or an exposure
+   * of an experiment that never left draft.
    */
   dropped: number;
 }
@@ -287,7 +328,7 @@ export interface MarketingImportResult {
  * exists, declared before or made in the dashboard, is `"kept"` and nothing
  * is written, whatever the new declaration says. Rejects on invalid input, on
  * an id taken by another tenant, and on a host another website of the tenant
- * already declares.
+ * already declares, the dashboard's own website aside.
  */
 export const EnsureWebsite =
   InterfaceFunction<
@@ -299,9 +340,7 @@ export const EnsureWebsite =
 /**
  * Creates a funnel, and its A/B split, from its declaration. Same
  * written-once rule as {@link EnsureWebsite}. Rejects on invalid input, an
- * unknown website, an experiment key another funnel of the website uses, a
- * status move the lifecycle refuses, or a change to the arms of a split that
- * left draft.
+ * unknown website, or an experiment key another funnel of the website uses.
  */
 export const EnsureFunnel =
   InterfaceFunction<
@@ -316,8 +355,9 @@ export const EnsureFunnel =
  * that page and layout, captured or declared, is `"kept"`. The tracker
  * recaptures a page once its snapshot is older than the refresh age (a day),
  * so a declared backdrop gives way to the real page once it is online and
- * sampled; the snapshot retention prunes it like a capture. Rejects on
- * invalid input, an unknown website, a website with snapshots off, a page
+ * sampled; the snapshot retention prunes it like a capture. A change to the
+ * website's page snapshots or text masking deletes its snapshots, declared
+ * ones included. Rejects on invalid input, an unknown website, a website with snapshots off, a page
  * on a host the website does not accept, and a new page past the website's
  * snapshot cap (1,000).
  */
@@ -331,9 +371,10 @@ export const EnsurePageSnapshot =
 /**
  * Replays historical sessions and events through the live collection
  * pipeline with their own timestamps — sessions, raw events and the daily
- * statistics come out as if the tracker had sent them then. Distinct from the
- * declarations: it adds data, once per import id, and nothing can undo it
- * but deleting the website.
+ * statistics come out as if the tracker had sent them then. The retentions
+ * apply: raw events, which funnels, A/B results and heatmaps read, go within a
+ * day once past theirs. Distinct from the declarations: it adds data, once per
+ * import id, and only purging or deleting the website undoes it.
  */
 export const ImportAnalytics =
   InterfaceFunction<

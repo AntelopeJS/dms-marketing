@@ -7,7 +7,7 @@ import { journeys as window } from "./parts/funnels-window.mjs";
 
 const PRICING_THEN_SIGNUP = [{ kind: "url", value: "/pricing" }, { kind: "custom", value: "signup" }];
 
-/** Funnels: how steps match, the list, the report and the builder's rules (4.usage/5.funnels.md). */
+/** Funnels: how steps match, the list, the report and the builder's rules (6.funnels.md). */
 export const journeys = [
   {
     id: "steps-match-in-order-within-a-session",

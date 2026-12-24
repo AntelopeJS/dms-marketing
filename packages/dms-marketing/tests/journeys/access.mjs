@@ -3,7 +3,7 @@ import { createSite, member } from "./site.mjs";
 
 /** @typedef {import("./marketing.mjs").Ctx} Ctx */
 
-/** @type {Record<string, readonly string[]>} In a single-tenant DMS the owner of the default tenant is the platform owner, so the two top levels meet. Who may call a route of each level (7.architecture/3.http-api.md, Auth column). */
+/** @type {Record<string, readonly string[]>} In a single-tenant DMS the owner of the default tenant is the platform owner, so the two top levels meet. Who may call a route of each level (design/http-api.md, Auth column). */
 const ALLOWED = {
   public: ["anon", "member", "towner", "admin"],
   member: ["member", "towner", "admin"],
@@ -70,7 +70,7 @@ function surface(site, funnel) {
   ];
 }
 
-/** Who may call what (7.architecture/2.tenancy-and-access.md, 7.architecture/3.http-api.md). */
+/** Who may call what (design/tenancy-and-access.md, design/http-api.md). */
 export const journeys = [
   {
     id: "every-route-answers-only-the-roles-its-level-names",

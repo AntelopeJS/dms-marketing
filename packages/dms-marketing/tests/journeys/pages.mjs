@@ -27,7 +27,7 @@ const click = (target, path, data) => ({ kind: "click", url: `https://${target.d
 
 const BUY = { x: 0.2, y: 0.3, dx: 0.2, dy: 0.1, selector: "#buy", ox: 0.5, oy: 0.5, nth: 0 };
 
-/** Pages and heatmaps: the inventory, the click and scroll reads and the reset (4.usage/3.pages-and-heatmaps.md, 7.architecture/3.http-api.md). */
+/** Pages and heatmaps: the inventory, the click and scroll reads and the reset (5.heatmaps.md, design/http-api.md). */
 export const journeys = [
   {
     id: "the-pages-list-gives-views-clicks-and-sorts",

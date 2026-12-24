@@ -3,7 +3,7 @@ import { shop, visit } from "../../../packages/dms-marketing/tests/journeys/part
 
 /** @typedef {import("../../../packages/dms-marketing/tests/journeys/marketing.mjs").Ctx} Ctx */
 
-/** The Acquisition page in the browser (4.usage/2.acquisition.md). */
+/** The Acquisition page in the browser (4.traffic.md). */
 export const journeys = [
   {
     id: "the-acquisition-page-splits-the-channels-and-filters-the-campaigns-by-channel",

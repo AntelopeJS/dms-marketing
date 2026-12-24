@@ -36,7 +36,7 @@ function postWithoutFetchMetadata(ctx, origin, body) {
   });
 }
 
-/** Websites: registration, rules, state, purges and deletion (4.usage/7.websites.md, 7.architecture/3.http-api.md). */
+/** Websites: registration, rules, state, purges and deletion (8.websites.md, design/http-api.md). */
 export const journeys = [
   {
     id: "a-website-is-registered-with-normalised-hosts",
