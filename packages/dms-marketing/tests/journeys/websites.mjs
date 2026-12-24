@@ -3,6 +3,7 @@ import { byText, check, list, mkt, num, pick, same, text } from "./marketing.mjs
 import { collect, collected, createSite, custom, eventually, pageview } from "./site.mjs";
 import { rows } from "./store.mjs";
 import { declare } from "./parts/funnels-helpers.mjs";
+import { tablesReadOnlyKeptRows } from "./parts/websites-tables.mjs";
 
 /** @typedef {import("./marketing.mjs").Ctx} Ctx */
 
@@ -220,4 +221,5 @@ export const journeys = [
       ]);
     },
   },
+  tablesReadOnlyKeptRows,
 ];
