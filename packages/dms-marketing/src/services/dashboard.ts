@@ -1,9 +1,9 @@
 import type { StatGroupItem } from "@antelopejs/interface-dms/base/stat-group";
 import type { BlockText } from "@antelopejs/interface-dms/base/types/composed-text";
 import { GetModel } from "@antelopejs/interface-database-decorators";
-import { FunnelsModel, type WebsiteDay } from "@/db";
+import { FunnelsModel } from "@/db";
 import type { Website } from "@/db/tables/websites.table";
-import type { TopDimension } from "@/types";
+import type { MarketingDayCounters, TopDimension } from "@/types";
 import {
   MARKETING_MODULE_PATH,
   MS_PER_DAY,
@@ -41,7 +41,7 @@ const KPI_METRICS = {
 
 export type KpiMetric = keyof typeof KPI_METRICS;
 
-const ROW_METRICS: Record<KpiMetric, (row: WebsiteDay) => number> = {
+const ROW_METRICS: Record<KpiMetric, (row: MarketingDayCounters) => number> = {
   pageviews: (row) => row.pageviews,
   sessions: (row) => row.sessions,
   "new-visitors": (row) => row.newVisitors,
@@ -132,7 +132,7 @@ interface Curves {
  * current one: the dashed line reads "the same point of the last period".
  */
 function dayPoints(
-  rows: readonly WebsiteDay[],
+  rows: readonly MarketingDayCounters[],
   window: QueryWindow,
   axis: QueryWindow,
   metric: KpiMetric,
@@ -354,13 +354,29 @@ export interface TopRow {
   tag?: string;
 }
 
+export const OVERVIEW_LISTS = [
+  "topPages",
+  "topEntryPages",
+  "topExitPages",
+  "topChannels",
+  "topUtmCampaigns",
+  "topReferrers",
+  "topCountries",
+  "topLanguages",
+  "topBrowsers",
+  "topEvents",
+  "topDevices",
+] as const satisfies TopDimension[];
+
+type OverviewList = (typeof OVERVIEW_LISTS)[number];
+
 /** How a tab names its keys: as stored, as an i18n key, or for `Intl` on the client. */
 type TopLabelKind = "raw" | "channel" | "country" | "language" | "device";
 
 interface TopTabDefinition {
   id: string;
   label: string;
-  dimension: TopDimension;
+  dimension: OverviewList;
   labelKind?: TopLabelKind;
   link?: (key: string) => string;
 }
@@ -395,7 +411,10 @@ function eventFunnelLink(name: string): string {
   return `${MARKETING_MODULE_PATH}/funnel-builder?steps=${encodeURIComponent(steps)}`;
 }
 
-function topTab(read: RollupRead, tab: TopTabDefinition): TopTabPayload {
+function topTab(
+  read: RollupRead<OverviewList>,
+  tab: TopTabDefinition,
+): TopTabPayload {
   const merged = mergeDimension(read.rows, tab.dimension);
   const previous = read.compare
     ? mergeDimension(read.compareRows, tab.dimension)
@@ -428,7 +447,7 @@ const GROUP_PREFIX = "$page.marketing.overview.groups.";
  * lookup stamped them, but also when an import declared it, so a deployment
  * without a GeoIP database still lists what it has.
  */
-function hasCountries(read: RollupRead): boolean {
+function hasCountries(read: RollupRead<"topCountries">): boolean {
   const rows = [...read.rows, ...read.compareRows];
   return Object.keys(mergeDimension(rows, "topCountries")).length > 0;
 }
@@ -506,7 +525,10 @@ const TOP_GROUPS = {
       link: eventFunnelLink,
     },
   ],
-} satisfies Record<string, (read: RollupRead) => TopTabDefinition[]>;
+} satisfies Record<
+  string,
+  (read: RollupRead<OverviewList>) => TopTabDefinition[]
+>;
 
 /** A group of top lists the overview and the acquisition page draw as tabs. */
 export type TopGroup = keyof typeof TOP_GROUPS;
@@ -516,7 +538,7 @@ export function isTopGroup(value: unknown): value is TopGroup {
 }
 
 export function topGroupPayload(
-  read: RollupRead,
+  read: RollupRead<OverviewList>,
   group: TopGroup,
 ): TopTabPayload[] {
   const build = new Map(Object.entries(TOP_GROUPS)).get(group);
@@ -546,7 +568,7 @@ const DEVICE_ICONS = new Map([
 
 const DEFAULT_DEVICE_ICON = "i-ph-devices";
 
-export function devicesPayload(read: RollupRead): TopRow[] {
+export function devicesPayload(read: RollupRead<"topDevices">): TopRow[] {
   const merged = mergeDimension(read.rows, "topDevices");
   const previous = read.compare
     ? mergeDimension(read.compareRows, "topDevices")

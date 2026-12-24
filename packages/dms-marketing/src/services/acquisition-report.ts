@@ -3,7 +3,11 @@ import type { ComposedText } from "@antelopejs/interface-dms/base/types/composed
 import type { Website } from "@/db/tables/websites.table";
 import { BoundedCache } from "./bounded-cache";
 import { percentOf, percentText } from "./composed";
-import { MARKETING_CHANNELS, type MarketingChannel } from "@/types";
+import {
+  MARKETING_CHANNELS,
+  type MarketingChannel,
+  type TopDimension,
+} from "@/types";
 import { splitCampaignKey } from "./acquisition";
 import {
   compareKeys,
@@ -46,14 +50,16 @@ export interface ChannelsPayload {
  * new session counts its channel, so a day with sessions and no channel map
  * had its maps emptied: comparing a top list with it would read as growth.
  */
-export function compareHasTops(read: RollupRead): boolean {
+export function compareHasTops(read: RollupRead<"topChannels">): boolean {
   return read.compareRows.every(
     (row) => row.sessions <= 0 || Object.keys(row.tops.topChannels).length > 0,
   );
 }
 
 /** Every channel, in display order, even at zero: the split is exhaustive. */
-export function channelsPayload(read: RollupRead): ChannelsPayload {
+export function channelsPayload(
+  read: RollupRead<"topChannels">,
+): ChannelsPayload {
   const current = mergeDimension(read.rows, "topChannels");
   const comparable = read.compare !== null && compareHasTops(read);
   const previous = comparable
@@ -102,7 +108,7 @@ export interface CampaignsReport {
  * the channel its sessions were counted under.
  */
 export function campaignsReport(
-  read: Pick<RollupRead, "rows" | "window">,
+  read: Pick<RollupRead<"topCampaigns">, "rows" | "window">,
 ): CampaignsReport {
   const totalSessions = sumRollups(read.rows).sessions;
   const days = windowDays(read.window);
@@ -137,6 +143,14 @@ export function campaignsReport(
   return { rows, totalSessions };
 }
 
+export const ACQUISITION_LISTS = [
+  "topChannels",
+  "topReferrers",
+  "topUtmContents",
+  "topUtmTerms",
+  "topCampaigns",
+] as const satisfies TopDimension[];
+
 /**
  * One page load reads the report once per table list, tab counter and
  * notice: they share it for a few seconds instead of reading the window's
@@ -155,7 +169,7 @@ export function readCampaignsReport(
   if (hit) {
     return hit.value;
   }
-  const report = readRollups(website, window).then((rows) =>
+  const report = readRollups(website, window, ACQUISITION_LISTS).then((rows) =>
     campaignsReport({ rows, window }),
   );
   reports.set(key, report);

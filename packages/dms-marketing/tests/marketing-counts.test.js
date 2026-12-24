@@ -1,7 +1,10 @@
 const assert = require("node:assert/strict");
 const { mock } = require("node:test");
 const test = it;
+const { EnsureWebsite } = require("@antelopejs/interface-dms-marketing");
 const { MarketingCountsModel } = require("../dist/db");
+const { BlocksController } = require("../dist/routes/blocks");
+const { campaignKey } = require("../dist/services/acquisition");
 const { readRollups } = require("../dist/services/rollups");
 const { byDimension } = require("../dist/types");
 const { MAX_ENTRIES_PER_TOP_MAP } = require("../dist/types/constants");
@@ -171,25 +174,94 @@ describe("the statistics kept as counts", () => {
 });
 
 describe("the reads of one page", () => {
-  test("blocks that ask for a window at once share one read, and the next read counts again", async () => {
+  test("blocks that ask for a window at once share one read of its counters and one of its lists, and the next read counts again", async () => {
     const website = { _id: WEBSITE, tenantId: "counts-shared-read" };
     const counts = new MarketingCountsModel(website.tenantId);
     const window = { firstDay: TODAY - DAY, lastDay: TODAY };
-    const views = async () =>
-      (await readRollups(website, window)).map((day) => day.pageviews);
+    const readCounters = () => readRollups(website, window);
+    const readPages = () => readRollups(website, window, ["topPages"]);
     await counts.append([count(TODAY - DAY, { pageviews: 2 })]);
-    const getDays = mock.method(MarketingCountsModel.prototype, "getDays");
+    const getCounters = mock.method(
+      MarketingCountsModel.prototype,
+      "getCounters",
+    );
+    const getTops = mock.method(MarketingCountsModel.prototype, "getTops");
     try {
-      assert.deepEqual(await Promise.all([views(), views(), views()]), [
-        [2],
-        [2],
-        [2],
+      const reads = await Promise.all([
+        readCounters(),
+        readPages(),
+        readCounters(),
+        readPages(),
       ]);
-      assert.equal(getDays.mock.callCount(), 1);
+      assert.deepEqual(
+        reads.map((days) => days.map((day) => day.pageviews)),
+        [[2], [2], [2], [2]],
+      );
+      assert.equal(getCounters.mock.callCount(), 1);
+      assert.equal(getTops.mock.callCount(), 1);
       await counts.append([count(TODAY - DAY, { pageviews: 3 })]);
-      assert.deepEqual(await views(), [5]);
+      const [day] = await readCounters();
+      assert.equal(day?.pageviews, 5);
     } finally {
-      getDays.mock.restore();
+      getCounters.mock.restore();
+      getTops.mock.restore();
     }
+  });
+
+  test("the campaigns table and a card of its page asked for at once read the lists once", async () => {
+    const websiteId = "counts-acquisition";
+    await EnsureWebsite({
+      id: websiteId,
+      tenantId: "default",
+      name: "Acquisition",
+      domain: "counts-acquisition.example.com",
+    });
+    const campaign = campaignKey({ utmMedium: "email", utmCampaign: "autumn" });
+    await new MarketingCountsModel("default").append(
+      [
+        { list: "topCampaigns", key: campaign, count: 2 },
+        { list: "topChannels", key: "email", count: 2 },
+        { sessions: 2 },
+      ].map((change) => ({ ...count(TODAY - DAY, change), websiteId })),
+    );
+    const blocks = new BlocksController();
+    const member = { owner: false };
+    const request = {
+      rawRequest: { headers: {} },
+      url: new URL("http://dms.test/api/marketing/blocks"),
+    };
+    const getTops = mock.method(MarketingCountsModel.prototype, "getTops");
+    try {
+      const [table, card] = await Promise.all([
+        blocks.campaignRows(member, request, websiteId),
+        blocks.channels(member, request, websiteId),
+      ]);
+      assert.deepEqual([table.total, card.total], [1, 2]);
+      assert.equal(getTops.mock.callCount(), 1);
+    } finally {
+      getTops.mock.restore();
+    }
+  });
+
+  test("blocks that ask for other lists of a window at once each get theirs", async () => {
+    const website = { _id: WEBSITE, tenantId: "counts-other-lists" };
+    const day = TODAY - DAY;
+    await new MarketingCountsModel(website.tenantId).append([
+      count(day, { list: "topPages", key: "/a", count: 1 }),
+      count(day, { list: "topCountries", key: "FR", count: 1 }),
+      count(day, { pageviews: 1 }),
+    ]);
+    const window = { firstDay: day, lastDay: day };
+    const [[counters], [pages], [countries]] = await Promise.all([
+      readRollups(website, window),
+      readRollups(website, window, ["topPages"]),
+      readRollups(website, window, ["topCountries"]),
+    ]);
+    assert.deepEqual(
+      [counters, pages, countries].map((read) => read.pageviews),
+      [1, 1, 1],
+    );
+    assert.deepEqual(pages.tops.topPages, { "/a": 1 });
+    assert.deepEqual(countries.tops.topCountries, { FR: 1 });
   });
 });
