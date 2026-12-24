@@ -1,3 +1,4 @@
+import { setImmediate } from "node:timers/promises";
 import {
   type EventCondition,
   type EventMatch,
@@ -22,6 +23,7 @@ const EXPORT_PAGE_SIZE = 5000;
 const FUNNEL_PAGE_SIZE = 20_000;
 const CLICK_PAGE_SIZE = 10_000;
 const JOURNEY_READS = 4;
+const JOURNEY_PAGE_SIZE = 5000;
 const NEXT_MILLISECOND = 1;
 const exposureSchema = z.object({ variation: z.string() });
 
@@ -62,6 +64,8 @@ interface FunnelEventQuery extends WebsitesWindow {
   /** The custom events to read, by name. Every one when left out. */
   names?: readonly string[];
   withExposures: boolean;
+  /** Events per page, {@link FUNNEL_PAGE_SIZE} when left out. */
+  pageSize?: number;
 }
 
 interface FunnelTraffic {
@@ -332,7 +336,7 @@ export class MarketingEventsModel {
    * of the batch.
    */
   async *funnelEvents(query: FunnelEventQuery): AsyncGenerator<FunnelEvent> {
-    const { paths, names, withExposures } = query;
+    const { paths, names, withExposures, pageSize = FUNNEL_PAGE_SIZE } = query;
     const pages = this.events.export({
       ...within(query, {
         any: [
@@ -349,7 +353,7 @@ export class MarketingEventsModel {
         "name",
         ...(withExposures ? ["data.variation" as const] : []),
       ],
-      pageSize: FUNNEL_PAGE_SIZE,
+      pageSize,
     });
     for await (const page of pages) {
       for (const { sessionId, timestamp, kind, url, name, data } of page) {
@@ -372,15 +376,26 @@ export class MarketingEventsModel {
 
   /**
    * Every pageview and custom event of the window, oldest first, read in
-   * {@link JOURNEY_READS} parts at once.
+   * {@link JOURNEY_READS} parts at once. The small pages, and the pause before
+   * each one given, let the other requests of the process through.
    */
-  async listJourneyEvents(query: WebsitesWindow): Promise<FunnelEvent[]> {
+  async *journeyEvents(query: WebsitesWindow): AsyncGenerator<FunnelEvent[]> {
     const parts = await Promise.all(
       partsOf(query, JOURNEY_READS).map((part) =>
-        Array.fromAsync(this.funnelEvents({ ...part, withExposures: false })),
+        Array.fromAsync(
+          this.funnelEvents({
+            ...part,
+            withExposures: false,
+            pageSize: JOURNEY_PAGE_SIZE,
+          }),
+        ),
       ),
     );
-    return parts.flat();
+    const events = parts.flat();
+    for (let start = 0; start < events.length; start += JOURNEY_PAGE_SIZE) {
+      await setImmediate();
+      yield events.slice(start, start + JOURNEY_PAGE_SIZE);
+    }
   }
 
   /** Where an import's events landed. Only read to resume a stopped import. */
