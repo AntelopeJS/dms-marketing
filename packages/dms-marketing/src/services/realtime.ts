@@ -1,6 +1,6 @@
 import { Logging } from "@antelopejs/interface-core/logging";
 import { PublishMessage } from "@antelopejs/interface-dms/realtime";
-import { MS_PER_SECOND } from "@/types/constants";
+import { MS_PER_SECOND as PUBLISH_INTERVAL_MS } from "@/types/constants";
 
 /**
  * The topic the analytics pages read again on: events, sessions or a page
@@ -13,14 +13,11 @@ export const MARKETING_EVENTS_TOPIC = "marketing.events";
 const COLLECTED_TYPE = "collected";
 
 /**
- * Arrivals are batched into one message per interval and instance: a busy
- * site sends a beacon per pageview, and the pages read at most once per their
- * `maxRate` anyway. The message carries `{ count }`, which a paused page adds
- * to its "N new".
+ * The arrivals waiting to be published, per tenant. They are batched into one
+ * message per interval and instance: a busy site sends a beacon per pageview,
+ * and the pages read at most once per their `maxRate` anyway. The message
+ * carries `{ count }`, which a paused page adds to its "N new".
  */
-const PUBLISH_INTERVAL_MS = MS_PER_SECOND;
-
-/** The arrivals waiting to be published, per tenant. */
 const pending = new Map<string, number>();
 let timer: NodeJS.Timeout | null = null;
 

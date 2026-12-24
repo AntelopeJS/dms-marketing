@@ -1,4 +1,7 @@
-import type { JsonObject, JsonValue } from "@/types/json";
+import type {
+  JsonObject,
+  JsonValue,
+} from "@antelopejs/interface-dms-marketing";
 
 /** Whether `value` is a string. */
 export function isString(value: unknown): value is string {
