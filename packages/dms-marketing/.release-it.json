@@ -4,6 +4,9 @@
     "tagName": "v${version}",
     "requireCommits": true
   },
+  "hooks": {
+    "after:bump": "pnpm exec antelopejs-check-docs-version --write"
+  },
   "github": {
     "release": true,
     "releaseName": "@antelopejs/dms-marketing v${version}"
