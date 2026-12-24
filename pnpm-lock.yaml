@@ -42,8 +42,8 @@ importers:
         specifier: ~1.9.4
         version: 1.9.4
       '@antelopejs/tooling-configs':
-        specifier: ~0.12.0
-        version: 0.12.2(knip@6.56.2(@clack/prompts@1.9.0))(mongodb-memory-server@11.5.0(bare-buffer@3.7.4))(oxfmt@0.84.0)(oxlint@1.99.0(oxlint-tsgolint@7.1.2000))(pixelmatch@8.0.0)(playwright-core@1.66.1)(sharp@0.35.6(@types/node@22.20.8))
+        specifier: https://pkg.pr.new/@antelopejs/tooling-configs@7ebc352
+        version: https://pkg.pr.new/@antelopejs/tooling-configs@7ebc352(knip@6.56.2(@clack/prompts@1.9.0))(mongodb-memory-server@11.5.0(bare-buffer@3.7.4))(oxfmt@0.84.0)(oxlint@1.99.0(oxlint-tsgolint@7.1.2000))(pixelmatch@8.0.0)(playwright-core@1.66.1)(sharp@0.35.6(@types/node@22.20.8))
       '@playwright/test':
         specifier: ~1.66.0
         version: 1.66.1
@@ -225,8 +225,9 @@ packages:
     resolution: {integrity: sha512-Tp08PR/D/2tlI4RfgKJELsL3g9MtZVCTWPE6PSUoN3g/KAZM50c+LONRTyclNeRcyswkCY/0sM7dATqx6cW7HA==}
     engines: {node: '>=20.19.0'}
 
-  '@antelopejs/tooling-configs@0.12.2':
-    resolution: {integrity: sha512-CutgzDAAFqZZF/5TgdActYSPyui4GY3VzHodPvooaTOHfowL5573mR1Ok4NXF6J3hZc2e92iP1ppDDY1kw8Wew==}
+  '@antelopejs/tooling-configs@https://pkg.pr.new/@antelopejs/tooling-configs@7ebc352':
+    resolution: {integrity: sha512-mtcYp9R9CoCFI9ftwzuSRIuukMUWuA6bJtlJwVP+ssErGAEVNIbgP/h7m9sJRTxJfnxdkrHKnqRgEwzh3ctoSg==, tarball: https://pkg.pr.new/@antelopejs/tooling-configs@7ebc352}
+    version: 0.0.0-pr.675.659.g7ebc352
     engines: {node: '>=24'}
     hasBin: true
     peerDependencies:
@@ -509,8 +510,16 @@ packages:
     resolution: {integrity: sha512-BMTdf0GF4pqjqfyjWbJCP5SqzjYMy0XEjXgWYt6jboihuAU+RF0ZoUFWSYwsbeLBDPxVSM54w5PEVhHZGvcPVA==}
     engines: {node: '>= 22'}
 
+  '@intlify/message-compiler@11.5.3':
+    resolution: {integrity: sha512-atE/3oXG86d8VVZHeD/8X9mFH2uGxxQ8vqIXmTtVvK1ywrvcWzzlobOHO6cA8SoqBDbvp3d0buqjJk1Wk9d2jw==}
+    engines: {node: '>= 22'}
+
   '@intlify/shared@11.4.29':
     resolution: {integrity: sha512-pEwiLJe6Toh/XL3i+wShojmqFq24y8nSLcMe5pI49vr+oJXu16lnHqyOzBuJQeRwl6iTJ5j0fkluSCV5n/Vtiw==}
+    engines: {node: '>= 22'}
+
+  '@intlify/shared@11.5.3':
+    resolution: {integrity: sha512-SrbscWWaJmviEOh1jl9o3OruOPp8ywg5RlYOghN4bgliZuvNj88HFYFXgLPe3XcIU5C52fqFE86uAi8X6GwfIg==}
     engines: {node: '>= 22'}
 
   '@ioredis/commands@2.4.0':
@@ -2407,8 +2416,9 @@ snapshots:
       - snappy
       - socks
 
-  '@antelopejs/tooling-configs@0.12.2(knip@6.56.2(@clack/prompts@1.9.0))(mongodb-memory-server@11.5.0(bare-buffer@3.7.4))(oxfmt@0.84.0)(oxlint@1.99.0(oxlint-tsgolint@7.1.2000))(pixelmatch@8.0.0)(playwright-core@1.66.1)(sharp@0.35.6(@types/node@22.20.8))':
+  '@antelopejs/tooling-configs@https://pkg.pr.new/@antelopejs/tooling-configs@7ebc352(knip@6.56.2(@clack/prompts@1.9.0))(mongodb-memory-server@11.5.0(bare-buffer@3.7.4))(oxfmt@0.84.0)(oxlint@1.99.0(oxlint-tsgolint@7.1.2000))(pixelmatch@8.0.0)(playwright-core@1.66.1)(sharp@0.35.6(@types/node@22.20.8))':
     dependencies:
+      '@intlify/message-compiler': 11.5.3
       '@oxlint/plugins': 1.98.0
       dts-bundle-generator: 9.5.1
       minimatch: 10.2.6
@@ -2640,7 +2650,14 @@ snapshots:
       '@intlify/shared': 11.4.29
       source-map-js: 1.3.0
 
+  '@intlify/message-compiler@11.5.3':
+    dependencies:
+      '@intlify/shared': 11.5.3
+      source-map-js: 1.3.0
+
   '@intlify/shared@11.4.29': {}
+
+  '@intlify/shared@11.5.3': {}
 
   '@ioredis/commands@2.4.0':
     optional: true

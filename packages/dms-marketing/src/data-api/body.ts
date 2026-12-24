@@ -1,6 +1,6 @@
 import { HTTPResult } from "@antelopejs/interface-api";
 import { HTTP_BAD_REQUEST } from "@/types/constants";
-import type { JsonObject } from "@/types/json";
+import type { JsonObject } from "@antelopejs/interface-dms-marketing";
 import { isJsonObject, isString } from "@/utils/guards";
 
 const INVALID_BODY_MESSAGE = "$page.marketing.errors.invalid_body";

@@ -55,7 +55,7 @@ import {
   experimentInputSchema,
 } from "@/utils/experiment-type";
 import { FunnelStepsType, funnelStepsSchema } from "@/utils/funnel-steps-type";
-import type { JsonObject } from "@/types/json";
+import type { JsonObject } from "@antelopejs/interface-dms-marketing";
 import { parseBody } from "./body";
 import { HiddenStringFilter } from "./hidden-filter";
 import { websitesDataAPI } from "./websites";
