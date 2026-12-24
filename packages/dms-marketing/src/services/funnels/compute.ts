@@ -67,14 +67,21 @@ export class FunnelTally {
     this.#matches = funnel.steps.map(() => 0);
   }
 
-  /** Counts one event, no older than the ones before it in its session. */
-  add(event: FunnelEvent): void {
-    this.#matchers.forEach((matches, i) => {
-      if (matches(event)) this.#matches[i]++;
-    });
+  /** The steps an event matches: the same for all those of a path or a name. */
+  stepsMatching(event: FunnelEvent): number[] {
+    return this.#matchers.flatMap((matches, i) => (matches(event) ? [i] : []));
+  }
+
+  /**
+   * Counts one event, no older than the ones before it in its session.
+   *
+   * @param steps What {@link stepsMatching} says of the event
+   */
+  add(event: FunnelEvent, steps = this.stepsMatching(event)): void {
+    for (const step of steps) this.#matches[step]++;
     const session = this.#sessions.get(event.sessionId);
     if (!session) {
-      if (this.#matchers[0]?.(event)) {
+      if (steps.includes(0)) {
         this.#sessions.set(event.sessionId, {
           reached: 1,
           enteredAt: event.at,
@@ -84,7 +91,7 @@ export class FunnelTally {
     }
     const inTime =
       event.at - session.enteredAt <= this.#funnel.conversionWindowMs;
-    if (inTime && this.#matchers[session.reached]?.(event)) session.reached++;
+    if (inTime && steps.includes(session.reached)) session.reached++;
   }
 
   /** The progress of the sessions of `ids`, each once. */

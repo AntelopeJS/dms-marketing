@@ -94,26 +94,28 @@ async function readJourneys(
   window: QueryWindow,
 ): Promise<SessionJourney[]> {
   const journeys = new Map<string, SessionJourney>();
-  const events = new MarketingEventsModel(website.tenantId).funnelEvents({
+  const pages = new MarketingEventsModel(website.tenantId).funnelEvents({
     websiteIds: [website._id],
     since: window.since,
     until: window.until,
     withExposures: false,
   });
-  for await (const event of events) {
-    let journey = journeys.get(event.sessionId);
-    if (!journey) {
-      journey = {
-        sessionId: event.sessionId,
-        startedAt: event.at,
-        pages: new Map(),
-        names: new Map(),
-        pageviews: 0,
-        customEvents: 0,
-      };
-      journeys.set(event.sessionId, journey);
+  for await (const page of pages) {
+    for (const event of page) {
+      let journey = journeys.get(event.sessionId);
+      if (!journey) {
+        journey = {
+          sessionId: event.sessionId,
+          startedAt: event.at,
+          pages: new Map(),
+          names: new Map(),
+          pageviews: 0,
+          customEvents: 0,
+        };
+        journeys.set(event.sessionId, journey);
+      }
+      addToJourney(journey, event);
     }
-    addToJourney(journey, event);
   }
   return [...journeys.values()];
 }

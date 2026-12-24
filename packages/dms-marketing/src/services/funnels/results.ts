@@ -109,6 +109,127 @@ function pathsToRead(
   return paths.length > MAX_FILTERED_PATHS ? undefined : paths;
 }
 
+/** One export of the period, and the funnels it feeds. */
+interface SharedRead {
+  tallies: FunnelTally[];
+  /** The pageviews to read, by path. Every one when undefined. */
+  paths: ReadonlySet<string> | undefined;
+  names: ReadonlySet<string>;
+}
+
+function namesToRead(steps: Funnel["steps"]): string[] {
+  return steps.flatMap((step) => (step.kind === "custom" ? [step.value] : []));
+}
+
+function joined(a: SharedRead, b: SharedRead): SharedRead {
+  return {
+    tallies: [...a.tallies, ...b.tallies],
+    paths: a.paths && b.paths ? a.paths.union(b.paths) : undefined,
+    names: a.names.union(b.names),
+  };
+}
+
+/**
+ * Joins the reads of a period, so that the store goes through it once. Two that
+ * would filter on more than {@link MAX_FILTERED_PATHS} paths together stay
+ * apart.
+ */
+function sharedReads(reads: readonly SharedRead[]): SharedRead[] {
+  return reads.reduce<SharedRead[]>((shared, read) => {
+    const index = shared.findIndex(
+      (other) => (joined(other, read).paths?.size ?? 0) <= MAX_FILTERED_PATHS,
+    );
+    return index === -1
+      ? [...shared, read]
+      : shared.with(index, joined(shared[index], read));
+  }, []);
+}
+
+interface CountedSteps {
+  tally: FunnelTally;
+  steps: number[];
+}
+
+type ExposureEvent = Extract<FunnelEvent, { kind: "exposure" }>;
+
+/**
+ * Adds each event to the tallies that count it. The steps it matches are found
+ * once per path and event name, so a funnel costs nothing on the events of the
+ * others.
+ */
+async function tallyEvents(
+  pages: AsyncIterable<Iterable<FunnelEvent>>,
+  tallies: readonly FunnelTally[],
+  onExposure?: (event: ExposureEvent) => void,
+): Promise<void> {
+  const byPath = new Map<string, CountedSteps[]>();
+  const byName = new Map<string | null, CountedSteps[]>();
+  const stepsCounting = (event: FunnelEvent) =>
+    tallies
+      .map((tally) => ({ tally, steps: tally.stepsMatching(event) }))
+      .filter(({ steps }) => steps.length > 0);
+  for await (const page of pages) {
+    for (const event of page) {
+      if (event.kind === "exposure") {
+        onExposure?.(event);
+        continue;
+      }
+      const [known, value] =
+        event.kind === "pageview" ? [byPath, event.path] : [byName, event.name];
+      let counted = known.get(value);
+      if (!counted) {
+        counted = stepsCounting(event);
+        known.set(value, counted);
+      }
+      for (const { tally, steps } of counted) tally.add(event, steps);
+    }
+  }
+}
+
+/**
+ * The results of funnels of one website over one period, in their order. They
+ * share the exports of its events. Pass no started split:
+ * {@link funnelResultsIn} reads it over its own runs.
+ */
+export async function periodResults(
+  funnels: readonly ReadableFunnel[],
+  tenantId: string,
+  { since, until }: Pick<QueryWindow, "since" | "until">,
+): Promise<FunnelResults[]> {
+  const [first] = funnels;
+  if (!first) return [];
+  const events = new MarketingEventsModel(tenantId);
+  const query = { websiteIds: [first.websiteId], since, until };
+  const traffic = await events.countFunnelTraffic(query);
+  const tallies = funnels.map((funnel) => new FunnelTally(funnel));
+  const reads = funnels.map(({ steps }, index): SharedRead => {
+    const paths = pathsToRead(steps, traffic.paths);
+    return {
+      tallies: [tallies[index]],
+      paths: paths && new Set(paths),
+      names: new Set(namesToRead(steps)),
+    };
+  });
+  await Promise.all(
+    sharedReads(reads).map(({ tallies, paths, names }) =>
+      tallyEvents(
+        events.funnelEvents({
+          ...query,
+          paths: paths && [...paths],
+          names: [...names],
+          withExposures: false,
+        }),
+        tallies,
+      ),
+    ),
+  );
+  return tallies.map((tally) => ({
+    computation: tally.result(traffic.events),
+    experiment: undefined,
+    window: { since: since.getTime(), until: until.getTime() },
+  }));
+}
+
 /**
  * Read-time computation over the raw events of the period, so a definition
  * change re-reads history: precomputed counters could not. It counts what the
@@ -127,9 +248,11 @@ export async function funnelResultsIn(
   const until = window.until.getTime();
   const experiment = funnel.experiment;
   const runs = experiment ? runWindows(experiment, until) : null;
-  const read = runs
-    ? readWindow(runs, funnel, until)
-    : { since: window.since.getTime(), until };
+  if (!experiment || !runs) {
+    const [results] = await periodResults([funnel], tenantId, window);
+    return results;
+  }
+  const read = readWindow(runs, funnel, until);
   const events = new MarketingEventsModel(tenantId);
   const query = {
     websiteIds: [funnel.websiteId],
@@ -138,26 +261,25 @@ export async function funnelResultsIn(
   };
   const traffic = await events.countFunnelTraffic(query);
   const plain = new FunnelTally(funnel);
-  const arms = runs && experiment ? new ExperimentTally(experiment) : null;
+  const arms = new ExperimentTally(experiment);
   let exposures = 0;
-  for await (const event of events.funnelEvents({
-    ...query,
-    paths: pathsToRead(funnel.steps, traffic.paths),
-    names: funnel.steps.flatMap((step) =>
-      step.kind === "custom" ? [step.value] : [],
-    ),
-    withExposures: runs !== null,
-  })) {
-    if (event.kind !== "exposure") {
-      plain.add(event);
-    } else if (runs && isWithinRuns(event, runs)) {
-      arms?.add(event);
+  await tallyEvents(
+    events.funnelEvents({
+      ...query,
+      paths: pathsToRead(funnel.steps, traffic.paths),
+      names: namesToRead(funnel.steps),
+      withExposures: true,
+    }),
+    [plain],
+    (event) => {
+      if (!isWithinRuns(event, runs)) return;
+      arms.add(event);
       exposures++;
-    }
-  }
+    },
+  );
   return {
     computation: plain.result(traffic.events + exposures),
-    experiment: runs && arms ? arms.result(plain, servedMs(runs)) : undefined,
-    window: runs ? coveredWindow(runs) : read,
+    experiment: arms.result(plain, servedMs(runs)),
+    window: coveredWindow(runs),
   };
 }
