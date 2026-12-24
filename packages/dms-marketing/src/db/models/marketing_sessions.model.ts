@@ -97,13 +97,24 @@ export class MarketingSessionsModel extends BasicDataModel(
     return rows[0];
   }
 
-  async deleteOlderThan(cutoff: Date): Promise<number> {
-    return deleteExpiredRows(
+  /**
+   * Deletes the sessions last seen before `cutoff`: in one statement up to
+   * `renewableFrom`, one by one after it. A database may delete the rows of a
+   * selection by the date they had when the statement started, so only sessions
+   * that no renewal brings past `cutoff` meanwhile are deleted that way.
+   */
+  async deleteOlderThan(cutoff: Date, renewableFrom: Date): Promise<number> {
+    const longExpired = await this.table
+      .between("lastSeenAt", EPOCH_LOWER_BOUND, renewableFrom)
+      .delete()
+      .run();
+    const justExpired = await deleteExpiredRows(
       this.table,
       "lastSeenAt",
       EPOCH_LOWER_BOUND,
       cutoff,
     );
+    return longExpired + justExpired;
   }
 
   async deleteByWebsite(websiteId: string): Promise<number> {
