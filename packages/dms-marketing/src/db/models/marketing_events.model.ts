@@ -64,20 +64,6 @@ interface FunnelEventQuery extends WebsitesWindow {
   withExposures: boolean;
 }
 
-/** A page a session viewed, or a custom event it sent. */
-export interface JourneyEvent {
-  id: string;
-  sessionId: string;
-  at: number;
-  /** The path of the page, or the name of the event. */
-  value: string;
-}
-
-interface JourneyEvents {
-  pageviews: JourneyEvent[];
-  customEvents: JourneyEvent[];
-}
-
 interface FunnelTraffic {
   /** Pageviews and custom events. */
   events: number;
@@ -341,42 +327,6 @@ export class MarketingEventsModel {
   }
 
   /**
-   * Every pageview and custom event of the window, in no order. An export would
-   * sort them page after page. One group per event reads them unsorted, in
-   * {@link JOURNEY_READS} parts of the window at once.
-   */
-  async listJourneyEvents(query: WebsitesWindow): Promise<JourneyEvents> {
-    const parts = await Promise.all(
-      partsOf(query, JOURNEY_READS).map(async (part) => ({
-        customEvents: await this.journeyEventsOf(part, "custom", "name"),
-        pageviews: await this.journeyEventsOf(part, "pageview", "url"),
-      })),
-    );
-    return {
-      customEvents: parts.flatMap(({ customEvents }) => customEvents),
-      pageviews: parts.flatMap(({ pageviews }) => pageviews),
-    };
-  }
-
-  private async journeyEventsOf(
-    query: WebsitesWindow,
-    kind: EventKind,
-    value: "url" | "name",
-  ): Promise<JourneyEvent[]> {
-    const rows = await this.events.aggregate({
-      ...within(query, ofKind(kind)),
-      groupBy: { id: "_id", sessionId: "sessionId", at: "timestamp", value },
-      measures: {},
-    });
-    return rows.map(({ id, sessionId, value, at }) => ({
-      id: id ?? "",
-      sessionId: sessionId ?? "",
-      value: value ?? "",
-      at: (at ?? query.since).getTime(),
-    }));
-  }
-
-  /**
    * The events a funnel reads, oldest first, page by page with no cap. Events
    * that share a timestamp follow their ids: for those of one batch, the order
    * of the batch.
@@ -418,6 +368,19 @@ export class MarketingEventsModel {
         }
       }
     }
+  }
+
+  /**
+   * Every pageview and custom event of the window, oldest first, read in
+   * {@link JOURNEY_READS} parts at once.
+   */
+  async listJourneyEvents(query: WebsitesWindow): Promise<FunnelEvent[]> {
+    const parts = await Promise.all(
+      partsOf(query, JOURNEY_READS).map((part) =>
+        Array.fromAsync(this.funnelEvents({ ...part, withExposures: false })),
+      ),
+    );
+    return parts.flat();
   }
 
   /** Where an import's events landed. Only read to resume a stopped import. */

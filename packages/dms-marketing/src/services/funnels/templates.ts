@@ -1,4 +1,4 @@
-import { type JourneyEvent, MarketingEventsModel } from "@/db";
+import { type FunnelEvent, MarketingEventsModel } from "@/db";
 import type { FunnelStep } from "@/db/tables/funnels.table";
 import type { Website } from "@/db/tables/websites.table";
 import type { QueryWindow } from "@/services/period";
@@ -12,29 +12,20 @@ export interface FunnelTemplate {
 
 const MAX_TEMPLATES = 2;
 
-/** The first event of each session that holds a value, by session. */
-type FirstEvents = Map<string, JourneyEvent>;
-
-interface Journeys {
-  pages: Map<string, FirstEvents>;
-  names: Map<string, FirstEvents>;
-  /** When each session that sent a custom event started. */
-  starts: Map<string, number>;
-}
-
-interface SeenEvent {
-  event: JourneyEvent;
-  /** When its session started. */
+interface SessionJourney {
+  sessionId: string;
   startedAt: number;
+  pages: Map<string, { position: number }>;
+  names: Map<string, { position: number; pagesBefore: number }>;
+  pageviews: number;
+  customEvents: number;
 }
 
-interface Contender {
-  value: string;
-  /** Sessions that hold it. */
-  count: number;
-  /** Its event in the session that started first. */
-  earliest: SeenEvent;
-}
+type FirstSeen = readonly [
+  sessionAt: number,
+  sessionId: string,
+  position: number,
+];
 
 function compareText(a: string, b: string): number {
   if (a === b) {
@@ -43,100 +34,103 @@ function compareText(a: string, b: string): number {
   return a < b ? -1 : 1;
 }
 
-/** The order of an `asc` read: events that share an instant follow their ids. */
-function compareEvents(a: JourneyEvent, b: JourneyEvent): number {
-  return a.at - b.at || compareText(a.id, b.id);
+function compareFirstSeen(a: FirstSeen, b: FirstSeen): number {
+  return a[0] - b[0] || compareText(a[1], b[1]) || a[2] - b[2];
 }
 
-function compareSeen(a: SeenEvent, b: SeenEvent): number {
-  return (
-    a.startedAt - b.startedAt ||
-    compareText(a.event.sessionId, b.event.sessionId) ||
-    compareEvents(a.event, b.event)
-  );
-}
+class SessionCounts {
+  readonly #counts = new Map<string, { count: number; first: FirstSeen }>();
 
-/** The value of the most sessions first, then the one seen first. */
-function compareContenders(a: Contender, b: Contender): number {
-  return b.count - a.count || compareSeen(a.earliest, b.earliest);
-}
-
-function firstEventsOf(
-  events: readonly JourneyEvent[],
-): Map<string, FirstEvents> {
-  const values = new Map<string, FirstEvents>();
-  for (const event of events) {
-    const sessions = values.get(event.value);
-    if (!sessions) {
-      values.set(event.value, new Map([[event.sessionId, event]]));
-      continue;
+  add(
+    { startedAt, sessionId }: SessionJourney,
+    value: string,
+    position: number,
+  ): void {
+    const first: FirstSeen = [startedAt, sessionId, position];
+    const entry = this.#counts.get(value);
+    if (!entry) {
+      this.#counts.set(value, { count: 1, first });
+      return;
     }
-    const first = sessions.get(event.sessionId);
-    if (!first || compareEvents(event, first) < 0) {
-      sessions.set(event.sessionId, event);
+    entry.count++;
+    if (compareFirstSeen(first, entry.first) < 0) {
+      entry.first = first;
     }
   }
-  return values;
+
+  count(value: string): number {
+    return this.#counts.get(value)?.count ?? 0;
+  }
+
+  ranked(): string[] {
+    return [...this.#counts.entries()]
+      .sort(
+        ([, a], [, b]) =>
+          b.count - a.count || compareFirstSeen(a.first, b.first),
+      )
+      .map(([value]) => value);
+  }
+}
+
+function addToJourney(journey: SessionJourney, event: FunnelEvent): void {
+  if (event.kind === "pageview") {
+    if (!journey.pages.has(event.path)) {
+      journey.pages.set(event.path, { position: journey.pageviews });
+    }
+    journey.pageviews++;
+  } else if (event.kind === "custom" && event.name) {
+    if (!journey.names.has(event.name)) {
+      journey.names.set(event.name, {
+        position: journey.customEvents,
+        pagesBefore: journey.pages.size,
+      });
+    }
+    journey.customEvents++;
+  }
 }
 
 async function readJourneys(
   website: Website,
-  { since, until }: QueryWindow,
-): Promise<Journeys> {
-  const { pageviews, customEvents } = await new MarketingEventsModel(
+  window: QueryWindow,
+): Promise<SessionJourney[]> {
+  const journeys = new Map<string, SessionJourney>();
+  const events = await new MarketingEventsModel(
     website.tenantId,
-  ).listJourneyEvents({ websiteIds: [website._id], since, until });
-  const starts = new Map(
-    customEvents.map(({ sessionId, at }) => [sessionId, at]),
-  );
-  for (const events of [customEvents, pageviews]) {
-    for (const { sessionId, at } of events) {
-      const start = starts.get(sessionId);
-      if (start !== undefined && at < start) starts.set(sessionId, at);
+  ).listJourneyEvents({
+    websiteIds: [website._id],
+    since: window.since,
+    until: window.until,
+  });
+  for (const event of events) {
+    let journey = journeys.get(event.sessionId);
+    if (!journey) {
+      journey = {
+        sessionId: event.sessionId,
+        startedAt: event.at,
+        pages: new Map(),
+        names: new Map(),
+        pageviews: 0,
+        customEvents: 0,
+      };
+      journeys.set(event.sessionId, journey);
+    }
+    addToJourney(journey, event);
+  }
+  return [...journeys.values()];
+}
+
+function pagesBefore(
+  name: string,
+  journeys: readonly SessionJourney[],
+): SessionCounts {
+  const pages = new SessionCounts();
+  for (const journey of journeys) {
+    const seen = journey.names.get(name)?.pagesBefore ?? 0;
+    for (const [page, { position }] of [...journey.pages].slice(0, seen)) {
+      pages.add(journey, page, position);
     }
   }
-  return {
-    pages: firstEventsOf(pageviews),
-    names: firstEventsOf(customEvents.filter(({ value }) => value !== "")),
-    starts,
-  };
-}
-
-function contenderOf(
-  value: string,
-  events: Iterable<JourneyEvent>,
-  starts: Journeys["starts"],
-): Contender | undefined {
-  let count = 0;
-  let earliest: SeenEvent | undefined;
-  for (const event of events) {
-    count++;
-    const seen = { event, startedAt: starts.get(event.sessionId) ?? event.at };
-    if (!earliest || compareSeen(seen, earliest) < 0) earliest = seen;
-  }
-  return earliest && { value, count, earliest };
-}
-
-/**
- * The page the most sessions viewed before they sent the event. Pages come from
- * the most viewed to the least, until one has too few sessions to win.
- */
-function leadPage(
-  sent: FirstEvents,
-  { pages, starts }: Journeys,
-): string | undefined {
-  let lead: Contender | undefined;
-  const mostViewed = [...pages].sort(([, a], [, b]) => b.size - a.size);
-  for (const [path, views] of mostViewed) {
-    if (lead && views.size < lead.count) break;
-    const before = views.values().filter((view) => {
-      const event = sent.get(view.sessionId);
-      return event !== undefined && compareEvents(view, event) < 0;
-    });
-    const page = contenderOf(path, before, starts);
-    if (page && (!lead || compareContenders(page, lead) < 0)) lead = page;
-  }
-  return lead?.value;
+  return pages;
 }
 
 /**
@@ -145,28 +139,39 @@ function leadPage(
  * viewed most often before it. `entering` counts the sessions that viewed
  * that page, the ones the funnel would see enter.
  *
- * Memory holds every pageview and custom event of the window.
+ * Memory holds the pageviews and custom events of the window.
  */
 export async function funnelTemplates(
   website: Website,
   window: QueryWindow,
 ): Promise<FunnelTemplate[]> {
   const journeys = await readJourneys(website, window);
-  return [...journeys.names]
-    .flatMap(([name, sent]) => {
-      const event = contenderOf(name, sent.values(), journeys.starts);
-      return event ? [{ ...event, sent }] : [];
-    })
-    .sort(compareContenders)
+  const names = new SessionCounts();
+  const pages = new SessionCounts();
+  for (const journey of journeys) {
+    for (const [name, { position }] of journey.names) {
+      names.add(journey, name, position);
+    }
+    for (const [page, { position }] of journey.pages) {
+      pages.add(journey, page, position);
+    }
+  }
+  return names
+    .ranked()
     .slice(0, MAX_TEMPLATES)
-    .map(({ value, count, sent }) => {
-      const page = leadPage(sent, journeys);
-      const event: FunnelStep = { kind: "custom", value };
+    .map((name) => {
+      const [page] = pagesBefore(name, journeys).ranked();
       return page === undefined
-        ? { steps: [event], entering: count }
+        ? {
+            steps: [{ kind: "custom", value: name }],
+            entering: names.count(name),
+          }
         : {
-            steps: [{ kind: "url", value: page }, event],
-            entering: journeys.pages.get(page)?.size ?? 0,
+            steps: [
+              { kind: "url", value: page },
+              { kind: "custom", value: name },
+            ],
+            entering: pages.count(page),
           };
     });
 }

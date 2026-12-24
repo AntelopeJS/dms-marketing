@@ -294,7 +294,7 @@ describe("a step that matches more paths than one read filters on", () => {
 describe("templates of sessions that come back to a page hours later", () => {
   useRealModels();
 
-  test("take the first view of a page, and rank a tie by the session that started first", async () => {
+  test("rank a tie by the session that started first, not by the one that came back first", async () => {
     const websiteId = "funnel-results-returning";
     /**
      * @param {string} sessionId
@@ -315,8 +315,8 @@ describe("templates of sessions that come back to a page hours later", () => {
       stored("second", 10, guide),
       stored("second", 20, { kind: "custom", url: "/", name: "sent-first" }),
       stored("first", 30, { kind: "custom", url: "/", name: "sent-second" }),
-      stored("first", 400, guide),
-      stored("second", 410, guide),
+      stored("second", 400, guide),
+      stored("first", 410, guide),
     ]);
     assert.deepEqual(
       await funnelTemplates({ _id: websiteId, tenantId: TENANT }, WINDOWS[0]),
