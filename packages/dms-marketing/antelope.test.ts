@@ -71,7 +71,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/dms",
-        version: "0.32.0",
+        version: "0.32.1",
       },
       config: {
         clientBaseUrl: "http://127.0.0.1",
@@ -112,7 +112,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/file-storage-local",
-        version: "0.3.0",
+        version: "0.3.1",
       },
     },
     nodemailer: {
