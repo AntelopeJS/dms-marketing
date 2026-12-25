@@ -22,6 +22,7 @@ const { eventStream, storedEvents } = require("./helpers/marketing-events");
  */
 const CONTRACT_TIMEOUT_MS = 120_000;
 const DAY_MS = 86_400_000;
+const PICKED_WEBSITE = "user-data-contract-website";
 /**
  * The export holds the daily statistics of this stream, not its events: they
  * are kept 2 days and the statistics hold what they add.
@@ -64,11 +65,9 @@ describe("the user data contract", () => {
       userData: "erased",
       tables: ERASED,
       unexportedStreams: UNEXPORTED_STREAMS,
-      async store(subject) {
-        await GetModel(
-          MarketingPreferencesModel,
-          subject.tenantId,
-        ).setWebsiteId(subject.userId, "user-data-contract-website");
+      async store({ tenantId, userId }) {
+        const preferences = GetModel(MarketingPreferencesModel, tenantId);
+        await preferences.setWebsiteId(tenantId, userId, PICKED_WEBSITE);
       },
     });
   });
