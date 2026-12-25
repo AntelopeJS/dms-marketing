@@ -221,9 +221,10 @@ function overflowStrip(options: PreviewStatusOptions): StatusStrip | null {
  * One strip says what needs attention, highest priority first, instead of every
  * applicable alert stacked above the page; the numbers in the header stay exact
  * whatever it says. The real page is opened, never framed, on the origin the
- * snapshot was captured from, else on the site's declared domain. The site's
- * snapshot switch lives on the Websites page's settings, which the strip links
- * to; the menu's toggles are only a shortcut to it.
+ * snapshot was captured from, else on the site's declared domain. A path that
+ * is not one of that origin has no link. The site's snapshot switch lives on
+ * the Websites page's settings, which the strip links to; the menu's toggles
+ * are only a shortcut to it.
  */
 export function usePreviewStatus(options: PreviewStatusOptions) {
   const { props, snapshot, foreign, t, truncatedState, locale } = options
@@ -236,14 +237,12 @@ export function usePreviewStatus(options: PreviewStatusOptions) {
       (domain
         ? `${LOCAL_HOST.test(domain) ? 'http' : 'https'}://${domain}`
         : null)
-    if (!origin || !props.path) {
+    if (!origin || !props.path.startsWith('/') || !URL.canParse(origin)) {
       return ''
     }
-    try {
-      return new URL(props.path, origin).toString()
-    } catch {
-      return ''
-    }
+    const url = new URL(origin)
+    url.pathname = props.path
+    return url.toString()
   })
 
   const snapshotSettingsLink = computed(() =>
