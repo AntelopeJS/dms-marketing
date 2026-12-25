@@ -20,6 +20,7 @@ import {
   type ImportClaim,
   ImportRow,
   acquireClaim,
+  isRemovalClaim,
 } from "./analytics-import-claim";
 import { replayAll, type VisitorEvent } from "./analytics-import-replay";
 import { prepareEvents } from "./collect";
@@ -258,6 +259,9 @@ function claimRefusal(
   websiteId: string,
   tenantId: string,
 ): string {
+  if (attempt.kind === "owned" && isRemovalClaim(attempt.owner)) {
+    return `the website "${websiteId}" is being purged or deleted; retry after that completes, or purge it again if it stopped`;
+  }
   return attempt.kind === "owned"
     ? `another import ("${attempt.owner.importId}") owns this website; retry after it completes, or call it again if it stopped`
     : `the website "${websiteId}" is claimed by an import outside the tenant "${tenantId}"; remove that tenant's import rows for this website before importing`;
@@ -376,7 +380,8 @@ async function writeImportRow(
  * The events are prepared before the claim, so a validation failure has written
  * no analytics. The claim is a row under the empty import id, which no caller
  * can declare, so it cannot collide with a caller's id; its plain insert gives
- * one writer per website across instances.
+ * one writer per website across instances. The website is read again under the
+ * claim: a deletion holds the claim until the website is gone.
  */
 export async function importAnalytics(
   batch: MarketingAnalyticsImport,
@@ -434,6 +439,7 @@ export async function importAnalytics(
   let importedThrough: number;
   let resumed: MarketingImport | undefined;
   try {
+    await requireWebsite(importId, websiteId, tenantId);
     resumed = await imports.get(rowId);
     if (resumed && !isResumable(resumed)) {
       await claim.release().catch(() => {});

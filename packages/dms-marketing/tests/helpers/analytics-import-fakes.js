@@ -383,8 +383,7 @@ function useFakeModels() {
   });
 
   afterEach(() => {
-    mock.restoreAll();
-    mock.timers.reset();
+    mock.reset();
     setConfig();
   });
 }

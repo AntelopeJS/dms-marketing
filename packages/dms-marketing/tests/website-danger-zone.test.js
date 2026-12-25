@@ -60,7 +60,11 @@ const status = (code) => (error) => error.getStatus() === code;
 
 /**
  * @typedef {abstract new (...args: never[]) => unknown} ModelClass
- * @typedef {{ deleteByWebsite(): Promise<number> }} FakeTable
+ * @typedef {{
+ *   deleteByWebsite(): Promise<number>,
+ *   insert?(): Promise<void>,
+ *   releaseClaim?(): Promise<void>,
+ * }} FakeTable
  * @typedef {{ _id: string, tenantId: string, name: string }} FakeSite
  * @typedef {{
  *   get(id: string): Promise<FakeSite | undefined>,
@@ -100,7 +104,14 @@ function fakeStore() {
     [MarketingSessionsModel, table("sessions")],
     [WebsiteStatisticsModel, table("oldDays")],
     [PageSnapshotsModel, table("snapshots")],
-    [MarketingImportsModel, table("imports")],
+    [
+      MarketingImportsModel,
+      {
+        ...table("imports"),
+        insert: async () => {},
+        releaseClaim: async () => {},
+      },
+    ],
     [FunnelsModel, table("funnels")],
     [
       WebsitesModel,

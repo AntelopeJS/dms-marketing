@@ -38,6 +38,15 @@ The module registers three hooks in `construct()`, as `dms-saas` does (`src/hook
 
 `POST /websites/:id/purge` with `scope: "all"` runs the same purge but keeps the row and the funnels (`purgeWebsiteCollectedData`). With `scope: "heatmaps"` it deletes only clicks, scroll depths and page snapshots. A purge also drops the site's cached sessions, so a returning visitor opens a new one.
 
+Both routes hold the website's import claim while they delete, the row `<websiteId>:` that `ImportAnalytics` also takes (`withoutImports`), so an import and a purge or deletion never run together:
+
+- While an import runs, they answer 409 and delete nothing. The holder of the claim replaces its token every 5 seconds, and the route answers as soon as it sees a new one.
+- A claim whose token stays the same for 30 seconds belongs to an import that stopped. The route deletes that claim and goes on, so such a request takes 30 seconds longer. A proxy in front of the API must allow for it.
+- An import that starts while they delete rejects. It reads the website again once it holds the claim, so it also rejects when the website was deleted in between.
+- If the process dies during a purge, its claim stays, and imports into the website reject until someone runs the purge or the deletion again.
+
+The deletion of a workspace and the retention pass do not take the claim, and run during an import. An import that runs while its workspace is deleted stops at its next claim renewal or at the end of the UTC day it replays, whichever comes first. The sessions and raw events it wrote in between stay.
+
 The dashboard's own site is never deleted, and a delete answers 409. Provisioning would only create it again.
 
 ## Retention runs every hour

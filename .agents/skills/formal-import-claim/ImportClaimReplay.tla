@@ -116,7 +116,7 @@ StorageFails(c) ==
   /\ UNCHANGED <<claim, row, named, namings, raw, everDone, holds, seen, moved,
                  resuming, counted, day, answer, crashes, lost, fence, fenceOf>>
 
-(* The import row is set done under the call's fence (import.ts:467-473).*)
+(* The import row is set done under the call's fence (import.ts:473-479).*)
 MarkDone(c) ==
   /\ pc[c] = "markDone"
   /\ IF Fenced(c)
@@ -129,7 +129,7 @@ MarkDone(c) ==
 
 (* release(), its error ignored, then "imported": another call's         *)
 (* ownerFinished may have deleted the claim of this done import          *)
-(* (import.ts:474-475, claim.ts:181-182).                                *)
+(* (import.ts:480-481, claim.ts:185-186).                                *)
 Release(c) ==
   /\ pc[c] = "release"
   /\ ReleaseApplies(c)
@@ -139,8 +139,8 @@ Release(c) ==
 
 (* The catch of a call whose renewal saw another token leaves the row to *)
 (* the taker: release() has no token to delete, and the call answers     *)
-(* "in_progress" (import.ts:477-480). Otherwise it sets the import row   *)
-(* failed under its fence (import.ts:481-487).                           *)
+(* "in_progress" (import.ts:483-486). Otherwise it sets the import row   *)
+(* failed under its fence (import.ts:487-493).                           *)
 MarkFailed(c) ==
   /\ pc[c] = "markFailed"
   /\ IF ~holds[c]
@@ -153,7 +153,7 @@ MarkFailed(c) ==
                  failed, failures, crashes, lost>>
   /\ UNCHANGED data
 
-(* then releases, errors ignored, and rejects (import.ts:488-492).       *)
+(* then releases, errors ignored, and rejects (import.ts:494-498).       *)
 ReleaseFailed(c) ==
   /\ pc[c] = "releaseFailed"
   /\ ReleaseApplies(c)

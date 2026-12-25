@@ -33,6 +33,7 @@ import {
   purgeWebsiteTrackingData,
   requireTenantWebsite,
   WEBSITE_PURGE_SCOPES,
+  withoutImports,
 } from "@/services/tenant-website";
 import { invalidateWebsiteCache } from "@/services/website-cache";
 import { forgetAcceptedSources } from "@/services/origin-guard";
@@ -278,6 +279,7 @@ export class WebsitesController extends Controller(
    * alone — `{ scope: "heatmaps" }` — and keeps the site, its settings and
    * its funnels, whose results start again from zero. The scope is never
    * implied. Idempotent: a second call deletes nothing and answers zeros.
+   * 409 while an analytics import runs for the site, with nothing deleted.
    */
   @Post("/:id/purge")
   async purge(
@@ -288,10 +290,8 @@ export class WebsitesController extends Controller(
   ) {
     const website = await requireTenantWebsite(context, id);
     const { scope } = validated(body, purgeSchema);
-    const deleted = await purgeWebsiteCollectedData(
-      website.tenantId,
-      id,
-      scope,
+    const deleted = await withoutImports(website, () =>
+      purgeWebsiteCollectedData(website.tenantId, id, scope),
     );
     publishWebsiteChange("updated", id);
     return { purged: id, scope, deleted };
@@ -301,7 +301,8 @@ export class WebsitesController extends Controller(
    * Purge before delete: if the purge fails the site stays listed and the
    * call can be retried, whereas the other order strands unreachable rows.
    * Beacons cached on other instances can still land for up to the website
-   * cache TTL after this returns.
+   * cache TTL after this returns. 409 while an analytics import runs for the
+   * site, with nothing deleted.
    */
   @Delete("/:id")
   async remove(
@@ -311,8 +312,10 @@ export class WebsitesController extends Controller(
   ) {
     const website = await requireTenantWebsite(context, id);
     assertWebsiteDeletable(website);
-    await purgeWebsiteTrackingData(website.tenantId, id);
-    await GetModel(WebsitesModel).delete(id);
+    await withoutImports(website, async () => {
+      await purgeWebsiteTrackingData(website.tenantId, id);
+      await GetModel(WebsitesModel).delete(id);
+    });
     invalidateWebsiteCache(id);
     invalidateExperimentDefinitions(id);
     publishWebsiteChange("deleted", id);

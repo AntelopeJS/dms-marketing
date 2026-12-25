@@ -38,7 +38,7 @@ NothingLost ==
 DoneStaysDone == everDone => row = "done"
 
 (* A call whose import-row insert or fenced resume failed only answers   *)
-(* (import.ts:351-364, 312-336).                                         *)
+(* (import.ts:355-368, 316-340).                                         *)
 LoserWritesNothing ==
   \A c \in Calls :
     lost[c] => pc[c] \in {"readBack", "releaseSkip", "releaseFound", "releaseErr",

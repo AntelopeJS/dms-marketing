@@ -440,6 +440,8 @@
         "dashboard_website_kept": "This is the dashboard's own website: it cannot be deleted. Pause its tracking or purge its data instead.",
         "duplicate_host": "Another website of this workspace already declares this host.",
         "duplicate_host_named": "{site} already declares {host}: a host belongs to one website of the workspace.",
+        "import_running": "An analytics import is running for this website, so nothing was deleted. Try again once it has finished.",
+        "removal_running": "This website is already being purged or deleted. Try again in a moment.",
         "duplicate_experiment_key": "Another A/B test on this website already uses this key.",
         "experiment_locked": "This test has started: its key, its variations and its website can no longer change.",
         "funnel_not_found": "This funnel no longer exists.",

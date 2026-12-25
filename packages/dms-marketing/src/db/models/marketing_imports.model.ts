@@ -115,7 +115,12 @@ export class MarketingImportsModel extends BasicDataModel(
     }
   }
 
+  /** Keeps the claim row, which only its holder deletes. */
   async deleteByWebsite(websiteId: string): Promise<number> {
-    return this.table.getAll(websiteId, "websiteId").delete().run();
+    return this.table
+      .getAll(websiteId, "websiteId")
+      .filter((row) => row.key("importId").ne(""))
+      .delete()
+      .run();
   }
 }
