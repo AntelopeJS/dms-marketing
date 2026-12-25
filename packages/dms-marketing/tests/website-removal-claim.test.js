@@ -11,6 +11,7 @@ const {
   MarketingSessionsModel,
   WebsitesModel,
 } = require("../dist/db");
+const { StatsController } = require("../dist/routes/stats");
 const { WebsitesController } = require("../dist/routes/websites");
 const { importAnalytics } = require("../dist/services/analytics-import");
 const { ofWebsite, storedEvents } = require("./helpers/marketing-events");
@@ -23,6 +24,20 @@ const controller = new WebsitesController();
 const request = () => ({ rawRequest: { headers: {} } });
 
 /**
+ * @param {string} website
+ * @param {string} [path]
+ */
+function resetHeatmap(website, path) {
+  const url = new URL("http://localhost/api/marketing/stats/heatmap");
+  if (path) url.searchParams.set("path", path);
+  return new StatsController().resetHeatmap(
+    OWNER,
+    { ...request(), url },
+    website,
+  );
+}
+
+/**
  * The calls an owner removes data with.
  * @type {Record<string, (id: string) => Promise<unknown>>}
  */
@@ -31,6 +46,8 @@ const REMOVALS = {
     controller.purge(OWNER, id, { scope: "all" }, request()),
   "the purge of the heatmaps": (id) =>
     controller.purge(OWNER, id, { scope: "heatmaps" }, request()),
+  "the reset of a page's heatmap": (id) => resetHeatmap(id, "/"),
+  "the reset of the site's heatmap": (id) => resetHeatmap(id),
   "the deletion": (id) => controller.remove(OWNER, id, request()),
 };
 
@@ -187,7 +204,7 @@ describe("removing a website's data while an analytics import runs", () => {
     for (const ledgered of [true, undefined]) {
       const kind = ledgered ? "import" : "import of 0.16.0";
       test(`the claim of a stopped ${kind} does not keep ${name} from running`, async () => {
-        const slug = name.replaceAll(" ", "-");
+        const slug = name.replaceAll(/\W+/g, "-");
         const id = await site(`stopped-${slug}-${ledgered ?? "old"}`);
         await importAnalytics(history(id));
         await leaveClaimBehind(id, "stopped", ledgered);
@@ -197,7 +214,7 @@ describe("removing a website's data while an analytics import runs", () => {
 
         assert.equal(polls.mock.callCount(), 30);
         const left = await held(id);
-        assert.equal(left.events, name.includes("heatmaps") ? 2 : 0);
+        assert.equal(left.events, name.includes("heatmap") ? 2 : 0);
         assert.ok(!left.imports.includes(`${id}:`));
       });
     }

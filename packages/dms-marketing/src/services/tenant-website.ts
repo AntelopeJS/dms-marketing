@@ -55,10 +55,11 @@ export function assertWebsiteDeletable(website: Website): void {
 }
 
 /**
- * Runs a purge or a deletion while it holds the website's import claim, so no
- * import writes into the website until it ends. 409 while an import, or another
- * purge or deletion, holds the claim. The answer waits for the holder to renew
- * its claim, or for the 30 s after which it counts as stopped.
+ * Runs a purge, a heatmap reset or a deletion while it holds the website's
+ * import claim, so no import writes into the website until it ends. 409 while an
+ * import, or another call of this function, holds the claim. The answer waits for
+ * the holder to renew its claim, or for the 30 s after which it counts as
+ * stopped.
  */
 export async function withoutImports<Result>(
   { _id, tenantId }: Website,

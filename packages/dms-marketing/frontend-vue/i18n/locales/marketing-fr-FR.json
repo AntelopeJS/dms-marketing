@@ -441,7 +441,7 @@
         "duplicate_host": "Un autre site de cet espace déclare déjà cet hôte.",
         "duplicate_host_named": "{site} déclare déjà {host} : un hôte n'appartient qu'à un site de l'espace.",
         "import_running": "Un import de statistiques est en cours pour ce site : rien n'a été supprimé. Réessayez une fois l'import terminé.",
-        "removal_running": "Une purge ou une suppression de ce site est déjà en cours. Réessayez dans un instant.",
+        "removal_running": "Des données de ce site sont déjà en cours de suppression. Réessayez dans un instant.",
         "duplicate_experiment_key": "Un autre test A/B de ce site utilise déjà cette clé.",
         "experiment_locked": "Ce test a démarré : sa clé, ses variantes et son site ne peuvent plus changer.",
         "funnel_not_found": "Ce funnel n'existe plus.",

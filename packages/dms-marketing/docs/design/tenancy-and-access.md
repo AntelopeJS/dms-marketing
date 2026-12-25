@@ -38,7 +38,7 @@ The module registers three hooks in `construct()`, as `dms-saas` does (`src/hook
 
 `POST /websites/:id/purge` with `scope: "all"` runs the same purge but keeps the row and the funnels (`purgeWebsiteCollectedData`). With `scope: "heatmaps"` it deletes only clicks, scroll depths and page snapshots. A purge also drops the site's cached sessions, so a returning visitor opens a new one.
 
-Both routes hold the website's import claim while they delete, the row `<websiteId>:` that `ImportAnalytics` also takes (`withoutImports`), so an import and a purge or deletion never run together:
+These two routes and the heatmap reset (`DELETE /stats/heatmap`) hold the website's import claim while they delete, the row `<websiteId>:` that `ImportAnalytics` also takes (`withoutImports`), so an import and a purge or deletion never run together:
 
 - While an import runs, they answer 409 and delete nothing. The holder of the claim replaces its token every 5 seconds, and the route answers as soon as it sees a new one.
 - A claim whose token stays the same for 30 seconds belongs to an import that stopped. The route deletes that claim and goes on, so such a request takes 30 seconds longer. A proxy in front of the API must allow for it.
