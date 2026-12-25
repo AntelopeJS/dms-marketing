@@ -56,17 +56,11 @@ export type FunnelEvent = { sessionId: string; at: number } & (
 );
 
 interface FunnelEventQuery extends WebsitesWindow {
-  /** The pageviews to read, by path. Every one when left out. */
-  paths?: readonly string[];
+  /** The pageviews to read, those whose path meets one. Every one when left out. */
+  paths?: readonly { op: "eq" | "contains"; value: string }[];
   /** The custom events to read, by name. Every one when left out. */
   names?: readonly string[];
   withExposures: boolean;
-}
-
-interface FunnelTraffic {
-  /** Pageviews and custom events. */
-  events: number;
-  paths: string[];
 }
 
 export interface ScrollDepthBucket {
@@ -103,12 +97,9 @@ function ofKind(kind: EventKind): EventFilter {
 
 function ofKindAnd(
   kind: EventKind,
-  field: "url" | "name",
-  values: readonly string[] | undefined,
+  filter: EventFilter | undefined,
 ): EventFilter {
-  return values
-    ? { all: [ofKind(kind), { field, op: "in", value: values }] }
-    : ofKind(kind);
+  return filter ? { all: [ofKind(kind), filter] } : ofKind(kind);
 }
 
 function ofUrl(url: string): EventFilter {
@@ -315,21 +306,15 @@ export class MarketingEventsModel {
     return covered;
   }
 
-  /** What the window holds for a funnel, counted in one pass. */
-  async countFunnelTraffic(query: WebsitesWindow): Promise<FunnelTraffic> {
-    const rows = await this.events.aggregate({
-      ...within(query, {
+  /** The pageviews and custom events of the window. */
+  async countFunnelEvents(query: WebsitesWindow): Promise<number> {
+    return this.events.count(
+      within(query, {
         field: "kind",
         op: "in",
         value: ["pageview", "custom"] satisfies EventKind[],
       }),
-      groupBy: { url: "url" },
-      measures: { events: "count" },
-    });
-    return {
-      events: rows.reduce((total, row) => total + row.events, 0),
-      paths: rows.map(({ url }) => url ?? ""),
-    };
+    );
   }
 
   /**
@@ -344,8 +329,14 @@ export class MarketingEventsModel {
     const pages = this.events.export({
       ...within(query, {
         any: [
-          ofKindAnd("pageview", "url", paths),
-          ofKindAnd("custom", "name", names),
+          ofKindAnd(
+            "pageview",
+            paths && { any: paths.map((path) => ({ field: "url", ...path })) },
+          ),
+          ofKindAnd(
+            "custom",
+            names && { field: "name", op: "in", value: names },
+          ),
           ...(withExposures ? [ofKind("exposure")] : []),
         ],
       }),

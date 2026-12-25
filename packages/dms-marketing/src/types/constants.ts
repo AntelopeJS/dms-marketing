@@ -126,6 +126,17 @@ export const SCROLL_DEPTH_SCALE = 100;
  * is the grid that bounds it.
  */
 export const MAX_ANCHORED_HEATMAP_CELLS = 2000;
+/**
+ * Cells a heatmap holds while it reads the clicks. Past it the anchored cells
+ * are cut to MAX_ANCHORED_HEATMAP_CELLS before the read goes on, so which ones
+ * keep their anchor is no longer exact and the heatmap says it is partial.
+ */
+export const MAX_HELD_HEATMAP_CELLS = 20_000;
+/**
+ * Sessions, and distinct pages and event names of each, that the funnel
+ * templates hold. Past it they stop reading and say they are partial.
+ */
+export const MAX_TEMPLATE_JOURNEY_ENTRIES = 100_000;
 
 /**
  * Default cap on one upload as it travels — the whole body, compressed when

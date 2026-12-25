@@ -124,7 +124,7 @@ export const journeys = [
       await session(ctx, site, "reader", [{ path: "/docs", ago: 40_000 }, { path: "/docs", event: "download", ago: 30_000 }]);
       const templates = await mkt(ctx, "read the templates", "GET", `/funnels/templates?website=${site.id}`);
       await ctx.verify("the two events triggered by the most sessions, each led by the page viewed most often before it", [
-        same("templates", list(templates.body).map((template) => [template.steps, template.entering]), [[[{ kind: "url", value: "/pricing" }, { kind: "custom", value: "purchase" }], 3], [[{ kind: "url", value: "/blog" }, { kind: "custom", value: "subscribe" }], 1]]),
+        same("templates", list(templates.body, "templates").map((template) => [template.steps, template.entering]), [[[{ kind: "url", value: "/pricing" }, { kind: "custom", value: "purchase" }], 3], [[{ kind: "url", value: "/blog" }, { kind: "custom", value: "subscribe" }], 1]]),
       ]);
       const suggestions = await mkt(ctx, "read the suggestions", "GET", `/funnels/suggestions?website=${site.id}`);
       await ctx.verify("suggestions", [

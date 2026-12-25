@@ -1,6 +1,8 @@
 /** Base for parsing a path typed without its scheme and host. */
 const PATH_BASE = "http://step.invalid";
 
+const ROOT_PATH = "/";
+
 /** A final `*` turns a page step into a prefix: `/blog/*`. */
 const STEP_PREFIX_WILDCARD = "*";
 
@@ -42,15 +44,36 @@ function pathKey(path: string): string {
   return lower.length > 1 && lower.endsWith("/") ? lower.slice(0, -1) : lower;
 }
 
+/** The comparable form a page step looks for, whole or as a prefix. */
+function stepKey(value: string): { key: string; prefix: boolean } {
+  const normalized = normalizeStepPath(value);
+  return normalized.endsWith(STEP_PREFIX_WILDCARD)
+    ? {
+        key: normalized.slice(0, -STEP_PREFIX_WILDCARD.length).toLowerCase(),
+        prefix: true,
+      }
+    : { key: pathKey(normalized), prefix: false };
+}
+
 /** Whether a stored pageview path matches a page step's value. */
 export function stepPathMatcher(value: string): (path: string) => boolean {
-  const normalized = normalizeStepPath(value);
-  if (normalized.endsWith(STEP_PREFIX_WILDCARD)) {
-    const prefix = normalized
-      .slice(0, -STEP_PREFIX_WILDCARD.length)
-      .toLowerCase();
-    return (path) => path.toLowerCase().startsWith(prefix);
-  }
-  const key = pathKey(normalized);
-  return (path) => pathKey(path) === key;
+  const { key, prefix } = stepKey(value);
+  return prefix
+    ? (path) => path.toLowerCase().startsWith(key)
+    : (path) => pathKey(path) === key;
+}
+
+/** A condition of the event store on a stored path. */
+export interface StepPathCondition {
+  op: "eq" | "contains";
+  value: string;
+}
+
+/**
+ * What the event store can narrow a read of a page step with. It keeps every
+ * path `stepPathMatcher` accepts, and others that hold the same text.
+ */
+export function stepPathCondition(value: string): StepPathCondition {
+  const { key, prefix } = stepKey(value);
+  return { op: key === ROOT_PATH && !prefix ? "eq" : "contains", value: key };
 }

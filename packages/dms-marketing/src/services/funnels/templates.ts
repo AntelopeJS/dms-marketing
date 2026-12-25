@@ -2,12 +2,20 @@ import { type FunnelEvent, MarketingEventsModel } from "@/db";
 import type { FunnelStep } from "@/db/tables/funnels.table";
 import type { Website } from "@/db/tables/websites.table";
 import type { QueryWindow } from "@/services/period";
+import { MAX_TEMPLATE_JOURNEY_ENTRIES } from "@/types/constants";
 
 /** A funnel the site's own journeys suggest, with the sessions it would score. */
-export interface FunnelTemplate {
+interface FunnelTemplate {
   steps: FunnelStep[];
-  /** Sessions of the window that would enter it (that matched step 1). */
+  /** Sessions read that would enter it (that matched step 1). */
   entering: number;
+}
+
+export interface FunnelTemplates {
+  templates: FunnelTemplate[];
+  /** The window holds more journeys than one read keeps: the templates and
+   * their counts cover its first sessions only. */
+  truncated: boolean;
 }
 
 const MAX_TEMPLATES = 2;
@@ -72,6 +80,11 @@ class SessionCounts {
   }
 }
 
+/** What a journey keeps: itself, and each distinct page and name. */
+function entriesOf(journey: SessionJourney): number {
+  return 1 + journey.pages.size + journey.names.size;
+}
+
 function addToJourney(journey: SessionJourney, event: FunnelEvent): void {
   if (event.kind === "pageview") {
     if (!journey.pages.has(event.path)) {
@@ -92,7 +105,8 @@ function addToJourney(journey: SessionJourney, event: FunnelEvent): void {
 async function readJourneys(
   website: Website,
   window: QueryWindow,
-): Promise<SessionJourney[]> {
+): Promise<{ journeys: SessionJourney[]; truncated: boolean }> {
+  let entries = 0;
   const journeys = new Map<string, SessionJourney>();
   const pages = new MarketingEventsModel(website.tenantId).funnelEvents({
     websiteIds: [website._id],
@@ -102,7 +116,11 @@ async function readJourneys(
   });
   for await (const page of pages) {
     for (const event of page) {
+      if (entries >= MAX_TEMPLATE_JOURNEY_ENTRIES) {
+        return { journeys: [...journeys.values()], truncated: true };
+      }
       let journey = journeys.get(event.sessionId);
+      const before = journey ? entriesOf(journey) : 0;
       if (!journey) {
         journey = {
           sessionId: event.sessionId,
@@ -115,9 +133,10 @@ async function readJourneys(
         journeys.set(event.sessionId, journey);
       }
       addToJourney(journey, event);
+      entries += entriesOf(journey) - before;
     }
   }
-  return [...journeys.values()];
+  return { journeys: [...journeys.values()], truncated: false };
 }
 
 function pagesBefore(
@@ -140,14 +159,15 @@ function pagesBefore(
  * viewed most often before it. `entering` counts the sessions that viewed
  * that page, the ones the funnel would see enter.
  *
- * One pass over the pageviews and custom events of the window. Memory holds the
- * distinct pages and names of each of its sessions.
+ * One pass over the pageviews and custom events of the window, oldest first.
+ * Memory holds the distinct pages and names of each session, and the read stops
+ * once it holds {@link MAX_TEMPLATE_JOURNEY_ENTRIES} of them.
  */
 export async function funnelTemplates(
   website: Website,
   window: QueryWindow,
-): Promise<FunnelTemplate[]> {
-  const journeys = await readJourneys(website, window);
+): Promise<FunnelTemplates> {
+  const { journeys, truncated } = await readJourneys(website, window);
   const names = new SessionCounts();
   const pages = new SessionCounts();
   for (const journey of journeys) {
@@ -158,10 +178,10 @@ export async function funnelTemplates(
       pages.add(journey, page, position);
     }
   }
-  return names
+  const templates = names
     .ranked()
     .slice(0, MAX_TEMPLATES)
-    .map((name) => {
+    .map((name): FunnelTemplate => {
       const [page] = pagesBefore(name, journeys).ranked();
       return page === undefined
         ? {
@@ -176,4 +196,5 @@ export async function funnelTemplates(
             entering: pages.count(page),
           };
     });
+  return { templates, truncated };
 }

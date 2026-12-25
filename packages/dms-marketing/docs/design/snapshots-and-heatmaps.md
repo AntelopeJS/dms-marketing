@@ -82,6 +82,8 @@ An element that exists but has no box at the width on screen is not missing. Cli
 
 The rollup caps anchored cells at `MAX_ANCHORED_HEATMAP_CELLS` (2000) and moves the least-clicked ones into the document grid. Selectors are only as stable as the page's class names. A build that hashes class names would otherwise create a new set per deploy until the response grew without bound. The document grid needs no cap, because its 50 by 50 cells bound it.
 
+The read itself holds at most `MAX_HELD_HEATMAP_CELLS` (20,000) cells. When the clicks fall in more, it applies the same cap and reads on. Every click still counts, but which cells keep their anchor is no longer exact, so the payload says `truncated` and the preview shows **Partial heatmap**.
+
 ### The snapshot frame
 
 The console renders the snapshot's HTML in an `<iframe srcdoc sandbox="allow-same-origin">`. Same-origin lets the console read the document's `scrollWidth` and `scrollHeight` and every anchor box directly (`frontend-vue/app/composables/useSnapshotFrame.ts`), with no message protocol and no timeout. Nothing else is allowed, so a document that arrived through a public endpoint runs no script, submits no form and navigates nowhere. `pointer-events: none` keeps the admin's clicks out.

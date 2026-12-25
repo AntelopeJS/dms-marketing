@@ -48,8 +48,17 @@ const templates = computed(() => {
   if (templatesRead.error.value && templatesRead.status.value !== 'pending') {
     return []
   }
-  return templatesRead.placeholder.value ? null : templatesRead.data.value
+  return templatesRead.placeholder.value
+    ? null
+    : (templatesRead.data.value?.templates ?? null)
 })
+/** The templates on screen, or their absence, only speak for part of the period. */
+const partial = computed(
+  () =>
+    templates.value !== null &&
+    !templatesRead.error.value &&
+    templatesRead.data.value?.truncated === true,
+)
 
 /** The site has sent nothing yet: templates cannot come before the tracker. */
 const waiting = computed(() => context.selected.value?.state === 'waiting')
@@ -81,7 +90,9 @@ function stepsKey(steps: MarketingFunnelStep[]): string {
           waiting
             ? 'page.marketing.funnels.empty.description_waiting'
             : templates && templates.length === 0
-              ? 'page.marketing.funnels.empty.description_none'
+              ? partial
+                ? 'page.marketing.funnels.empty.description_partial'
+                : 'page.marketing.funnels.empty.description_none'
               : 'page.marketing.funnels.empty.description',
           { website: context.selected.value?.name ?? '' },
         )
@@ -96,6 +107,15 @@ function stepsKey(steps: MarketingFunnelStep[]): string {
         />
       </template>
     </DmsEmptyState>
+    <DmsNoticeBanner
+      v-if="partial && templates?.length"
+      class="mt-6"
+      tone="warning"
+      size="sm"
+      icon="i-ph-warning"
+      :title="t('page.marketing.funnels.empty.partial.title')"
+      :description="t('page.marketing.funnels.empty.partial.description')"
+    />
     <!-- The blank start comes first: the templates loading after it never
          move it. -->
     <div class="mt-6 grid gap-3 md:grid-cols-3">

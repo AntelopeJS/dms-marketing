@@ -372,11 +372,16 @@ interface MarketingFunnelCoverage {
   previous: boolean
 }
 
-/** A funnel the site's own journeys suggest, for the first-run state. */
-export interface MarketingFunnelTemplate {
-  steps: MarketingFunnelStep[]
-  /** Sessions of the period that matched step 1. */
-  entering: number
+/** Funnels the site's own journeys suggest, for the first-run state. */
+export interface MarketingFunnelTemplates {
+  templates: Array<{
+    steps: MarketingFunnelStep[]
+    /** Sessions read that matched step 1. */
+    entering: number
+  }>
+  /** The period holds more journeys than one read keeps: the templates and
+   * their counts cover its first sessions only. */
+  truncated: boolean
 }
 
 /** What a started test says, read once by the server for the report, its

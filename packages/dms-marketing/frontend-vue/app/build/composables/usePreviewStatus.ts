@@ -271,7 +271,6 @@ export function usePreviewStatus(options: PreviewStatusOptions) {
       snapshotsOffStrip(options, secondary),
       noSnapshotStrip(options, secondary),
       tooHeavyStrip(options, secondary),
-      driftStrip(options, driftDismissedHere.value),
       truncatedState.value
         ? {
             tone: 'warning',
@@ -280,6 +279,7 @@ export function usePreviewStatus(options: PreviewStatusOptions) {
             description: truncatedState.value.description,
           }
         : null,
+      driftStrip(options, driftDismissedHere.value),
       oversizedStrip(options),
       approximateLayoutStrip(options),
       overflowStrip(options),

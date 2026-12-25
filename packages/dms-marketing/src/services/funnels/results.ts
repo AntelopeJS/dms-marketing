@@ -6,7 +6,7 @@ import {
 } from "@/services/experiments/results";
 import type { QueryWindow } from "@/services/period";
 import { type FunnelComputation, FunnelTally } from "./compute";
-import { stepPathMatcher } from "./step-path";
+import { type StepPathCondition, stepPathCondition } from "./step-path";
 
 const MAX_FILTERED_PATHS = 500;
 
@@ -96,25 +96,18 @@ function servedMs(runs: EventWindow[]): number {
   return runs.reduce((sum, run) => sum + Math.max(0, run.until - run.since), 0);
 }
 
-function pathsToRead(
-  steps: Funnel["steps"],
-  seen: readonly string[],
-): string[] | undefined {
-  const matchers = steps
-    .filter((step) => step.kind === "url")
-    .map((step) => stepPathMatcher(step.value));
-  const paths = seen.filter((path) =>
-    matchers.some((matches) => matches(path)),
-  );
-  return paths.length > MAX_FILTERED_PATHS ? undefined : paths;
-}
-
 /** One export of the period, and the funnels it feeds. */
 interface SharedRead {
   tallies: FunnelTally[];
-  /** The pageviews to read, by path. Every one when undefined. */
-  paths: ReadonlySet<string> | undefined;
+  /** What the paths to read meet, each condition once. */
+  paths: ReadonlyMap<string, StepPathCondition>;
   names: ReadonlySet<string>;
+}
+
+function pathsToRead(steps: Funnel["steps"]): StepPathCondition[] {
+  return steps.flatMap((step) =>
+    step.kind === "url" ? [stepPathCondition(step.value)] : [],
+  );
 }
 
 function namesToRead(steps: Funnel["steps"]): string[] {
@@ -124,20 +117,20 @@ function namesToRead(steps: Funnel["steps"]): string[] {
 function joined(a: SharedRead, b: SharedRead): SharedRead {
   return {
     tallies: [...a.tallies, ...b.tallies],
-    paths: a.paths && b.paths ? a.paths.union(b.paths) : undefined,
+    paths: new Map([...a.paths, ...b.paths]),
     names: a.names.union(b.names),
   };
 }
 
 /**
  * Joins the reads of a period, so that the store goes through it once. Two that
- * would filter on more than {@link MAX_FILTERED_PATHS} paths together stay
+ * would look for more than {@link MAX_FILTERED_PATHS} paths together stay
  * apart.
  */
 function sharedReads(reads: readonly SharedRead[]): SharedRead[] {
   return reads.reduce<SharedRead[]>((shared, read) => {
     const index = shared.findIndex(
-      (other) => (joined(other, read).paths?.size ?? 0) <= MAX_FILTERED_PATHS,
+      (other) => joined(other, read).paths.size <= MAX_FILTERED_PATHS,
     );
     return index === -1
       ? [...shared, read]
@@ -154,21 +147,21 @@ type ExposureEvent = Extract<FunnelEvent, { kind: "exposure" }>;
 
 /**
  * Adds each event to the tallies that count it. The steps it matches are found
- * once per path and event name, so a funnel costs nothing on the events of the
- * others.
+ * once per path and event name of a page of events, so a funnel costs nothing on
+ * the events of the others and memory holds no list of the paths of the period.
  */
 async function tallyEvents(
   pages: AsyncIterable<Iterable<FunnelEvent>>,
   tallies: readonly FunnelTally[],
   onExposure?: (event: ExposureEvent) => void,
 ): Promise<void> {
-  const byPath = new Map<string, CountedSteps[]>();
-  const byName = new Map<string | null, CountedSteps[]>();
   const stepsCounting = (event: FunnelEvent) =>
     tallies
       .map((tally) => ({ tally, steps: tally.stepsMatching(event) }))
       .filter(({ steps }) => steps.length > 0);
   for await (const page of pages) {
+    const byPath = new Map<string, CountedSteps[]>();
+    const byName = new Map<string | null, CountedSteps[]>();
     for (const event of page) {
       if (event.kind === "exposure") {
         onExposure?.(event);
@@ -200,22 +193,21 @@ export async function periodResults(
   if (!first) return [];
   const events = new MarketingEventsModel(tenantId);
   const query = { websiteIds: [first.websiteId], since, until };
-  const traffic = await events.countFunnelTraffic(query);
+  const collected = await events.countFunnelEvents(query);
   const tallies = funnels.map((funnel) => new FunnelTally(funnel));
-  const reads = funnels.map(({ steps }, index): SharedRead => {
-    const paths = pathsToRead(steps, traffic.paths);
-    return {
-      tallies: [tallies[index]],
-      paths: paths && new Set(paths),
-      names: new Set(namesToRead(steps)),
-    };
-  });
+  const reads = funnels.map(({ steps }, index): SharedRead => ({
+    tallies: [tallies[index]],
+    paths: new Map(
+      pathsToRead(steps).map((path) => [`${path.op} ${path.value}`, path]),
+    ),
+    names: new Set(namesToRead(steps)),
+  }));
   await Promise.all(
     sharedReads(reads).map(({ tallies, paths, names }) =>
       tallyEvents(
         events.funnelEvents({
           ...query,
-          paths: paths && [...paths],
+          paths: [...paths.values()],
           names: [...names],
           withExposures: false,
         }),
@@ -224,7 +216,7 @@ export async function periodResults(
     ),
   );
   return tallies.map((tally) => ({
-    computation: tally.result(traffic.events),
+    computation: tally.result(collected),
     experiment: undefined,
     window: { since: since.getTime(), until: until.getTime() },
   }));
@@ -233,8 +225,7 @@ export async function periodResults(
 /**
  * Read-time computation over the raw events of the period, so a definition
  * change re-reads history: precomputed counters could not. It counts what the
- * window holds, then reads the events a step matches, or every pageview when
- * the page steps match more than {@link MAX_FILTERED_PATHS} paths. One pass
+ * window holds, then reads the events a step can match, page by page. One pass
  * feeds the funnel and, when the row carries a started experiment, the per-arm
  * read; the window is then the experiment's runs rather than the requested
  * period, and the plain funnel figure follows it (the pane shows the arms, not
@@ -259,14 +250,14 @@ export async function funnelResultsIn(
     since: new Date(read.since),
     until: new Date(read.until),
   };
-  const traffic = await events.countFunnelTraffic(query);
+  const collected = await events.countFunnelEvents(query);
   const plain = new FunnelTally(funnel);
   const arms = new ExperimentTally(experiment);
   let exposures = 0;
   await tallyEvents(
     events.funnelEvents({
       ...query,
-      paths: pathsToRead(funnel.steps, traffic.paths),
+      paths: pathsToRead(funnel.steps),
       names: namesToRead(funnel.steps),
       withExposures: true,
     }),
@@ -278,7 +269,7 @@ export async function funnelResultsIn(
     },
   );
   return {
-    computation: plain.result(traffic.events + exposures),
+    computation: plain.result(collected + exposures),
     experiment: arms.result(plain, servedMs(runs)),
     window: coveredWindow(runs),
   };

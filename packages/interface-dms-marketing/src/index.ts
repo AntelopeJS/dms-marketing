@@ -46,7 +46,11 @@ export interface MarketingHeatmapPayload {
   maxWeight: number;
   /** Clicks behind all the points. */
   totalClicks: number;
-  /** True when the window hit the implementer's event cap and older clicks were cut. The module counts every click of the window and returns false. */
+  /**
+   * True when the heatmap is partial. The module counts every click of the
+   * window, and returns true when they fall in more distinct cells than one
+   * read ranks: some of `points` then hold clicks that lost their anchor.
+   */
   truncated: boolean;
 }
 

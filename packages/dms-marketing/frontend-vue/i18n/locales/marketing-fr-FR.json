@@ -667,6 +667,11 @@
           "title": "Pas encore de funnel sur {website}",
           "title_plain": "Aucun funnel sur ce site pour l'instant",
           "description_none": "Les événements bruts de {website} sur cette période ne contiennent aucun événement personnalisé dont tirer un modèle. Partez de zéro, ou suivez d'abord un événement avec dmsMarketing.track().",
+          "description_partial": "Cette période contient plus de parcours qu'une lecture n'en garde, et ses premières sessions ne contiennent aucun événement personnalisé dont tirer un modèle. Réduisez la période, ou partez de zéro.",
+          "partial": {
+            "title": "Modèles tirés d'une partie de la période",
+            "description": "Cette période contient plus de parcours qu'une lecture n'en garde. Ces modèles et leurs chiffres viennent de ses premières sessions seulement. Réduisez la période pour la couvrir en entier."
+          },
           "description_waiting": "{website} n'a encore rien envoyé. Installez d'abord le traceur : les funnels notent ce qu'il collecte.",
           "install": "Ouvrir le guide d'installation"
         },
@@ -1021,7 +1026,7 @@
           "title": "La collecte est désactivée"
         },
         "truncated": "Heatmap partielle",
-        "truncated_hint": "Cette page a enregistré plus de clics qu'une heatmap n'en lit. Réduisez la période pour tous les voir.",
+        "truncated_hint": "Les visiteurs ont cliqué à plus d'endroits de cette page qu'une heatmap n'en classe. Tous les clics sont comptés, mais certains s'affichent à leur place sur la page et non sur l'élément cliqué. Réduisez la période pour en voir davantage sur leur élément.",
         "used_in": "Utilisée dans",
         "views": "Vues",
         "views_unit": "vue | vues",

@@ -86,7 +86,7 @@ The module declares these five routes to the DMS as its `publicEndpoints` (`src/
 | --- | --- | --- |
 | `GET /funnels/rows?filter_kind=is:funnel\|ab` | tenant member | The funnels table (`TableView.fromSource`), `{ results, total }`. Per funnel: sessions entered, conversion and its change in points, or the A/B test's state. |
 | `GET /funnels/winner` | tenant member | The banner above the funnels table, for a stock `Banner`. In order: the days of the period that raw events do not cover, else the running test ready to decide (significant, leader ahead, 7 days served, 50 conversions per arm), else a comparison left out. `null` otherwise. |
-| `GET /funnels/templates?website=` | tenant member | First-run templates from the period's raw journeys: the top custom events, each led by the page viewed most often before it, with the sessions that would enter. |
+| `GET /funnels/templates?website=` | tenant member | First-run templates from the period's raw journeys, `{ templates, truncated }`: the top custom events, each led by the page viewed most often before it, with the sessions that would enter. `truncated` is true when the period holds more journeys than one read keeps (`MAX_TEMPLATE_JOURNEY_ENTRIES`), and the templates then cover its first sessions only. |
 | `GET /funnels/:id/delete-confirmation` | tenant member | The list's delete dialog worded for the row. A running test says that it stops. |
 | `GET /funnels/suggestions` | tenant member | The site's top pages and custom events of the last 30 days, for the builder's autocomplete. |
 | `POST /funnels/preview` | tenant member | Scores unsaved steps and a window over the last 30 days, for the builder. |

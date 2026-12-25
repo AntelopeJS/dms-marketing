@@ -667,6 +667,11 @@
           "title": "No funnel on {website} yet",
           "title_plain": "No funnel on this website yet",
           "description_none": "The raw events of {website} over this period hold no custom event to build a template from. Start from scratch, or track an event with dmsMarketing.track() first.",
+          "description_partial": "This period holds more journeys than one read goes through, and its first sessions hold no custom event to build a template from. Shorten the period, or start from scratch.",
+          "partial": {
+            "title": "Templates from part of the period",
+            "description": "This period holds more journeys than one read goes through. These templates and their counts come from its first sessions only. Shorten the period to cover all of it."
+          },
           "description_waiting": "{website} hasn't sent anything yet. Install the tracker first: funnels score what it collects.",
           "install": "Open the install guide"
         },
@@ -1021,7 +1026,7 @@
           "title": "Collection is disabled"
         },
         "truncated": "Partial heatmap",
-        "truncated_hint": "This page recorded more clicks than one heatmap reads. Narrow the period to see them all.",
+        "truncated_hint": "Visitors clicked in more places on this page than one heatmap ranks. Every click is counted, but some show at their place on the page instead of on the element clicked. Narrow the period to see more of them on their element.",
         "used_in": "Used in",
         "views": "Views",
         "views_unit": "view | views",
