@@ -293,6 +293,19 @@ export class MarketingEventsModel {
     return this.events.count({ to: cutoff });
   }
 
+  /** Every website that has events in the workspace: reads all of them. */
+  async listWebsiteIds(): Promise<string[]> {
+    const rows = await this.events.aggregate({
+      groupBy: { websiteId: "websiteId" },
+      measures: { events: "count" },
+    });
+    return rows.flatMap(({ websiteId }) => websiteId ?? []);
+  }
+
+  async deleteByWebsiteBefore(websiteId: string, cutoff: Date): Promise<void> {
+    await this.events.purge({ to: cutoff, filter: [ofWebsite(websiteId)] });
+  }
+
   async deleteByWebsite(websiteId: string): Promise<number> {
     return this.deleteCounted({ filter: [ofWebsite(websiteId)] });
   }

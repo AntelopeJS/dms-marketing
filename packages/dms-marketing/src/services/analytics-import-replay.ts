@@ -5,6 +5,7 @@ import {
   MarketingSessionsModel,
   type WebsiteDay,
   WebsiteStatisticsModel,
+  WebsitesModel,
 } from "@/db";
 import type { CountOrigin } from "@/db/tables/marketing_counts.table";
 import type { NewMarketingEvent } from "@/db/tables/marketing_events.table";
@@ -99,6 +100,17 @@ function trackerBatches(events: VisitorEvent[]): VisitorEvent[][] {
 }
 
 /**
+ * Throws once the website is gone. The deletion of a workspace removes its
+ * websites first, and does not wait for the imports that run.
+ */
+async function requireWebsite({ _id, tenantId }: Website): Promise<void> {
+  const stored = await GetModel(WebsitesModel).get(_id);
+  if (stored?.tenantId !== tenantId) {
+    throw new Error(`the website '${_id}' was deleted`);
+  }
+}
+
+/**
  * Replays one visitor's batches of a day through live ingestion, each on the
  * clock of its last event — the instant the tracker would have sent it. Stops
  * before the next batch once the modules are stopping, so one busy visitor
@@ -118,6 +130,7 @@ async function replayVisitor(
     const first = batch[0];
     const last = batch.at(-1);
     if (!first || !last) continue;
+    await requireWebsite(website);
     const outcome: IngestOutcome | undefined = await ingestPreparedBatch(
       website,
       batch.map((entry) => entry.event),
@@ -216,7 +229,7 @@ async function replayDay(
 }
 
 async function storeHeld(
-  { tenantId }: Website,
+  website: Website,
   held: NewMarketingEvent[],
   claim: ImportClaim,
 ): Promise<void> {
@@ -224,8 +237,9 @@ async function storeHeld(
     requireHeld(claim);
     if (isModulesStopping()) throw new Error("the modules are stopping");
     const docs = held.slice(start, start + IMPORT_APPEND_SIZE);
-    await new MarketingEventsModel(tenantId).append(docs);
-    noteCollected(tenantId, docs.length);
+    await requireWebsite(website);
+    await new MarketingEventsModel(website.tenantId).append(docs);
+    noteCollected(website.tenantId, docs.length);
   }
 }
 
@@ -306,6 +320,7 @@ async function commitDay(
   counted: WebsiteDay,
 ): Promise<void> {
   await row.requireHeld();
+  await requireWebsite(website);
   await new MarketingCountsModel(website.tenantId).storeDays(
     website._id,
     originOf(importId),

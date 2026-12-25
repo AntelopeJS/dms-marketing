@@ -78,14 +78,6 @@ export class WebsitesModel extends BasicDataModel(Website, websitesTableName) {
     return updated > 0;
   }
 
-  /** Pauses every website of the tenant, so none collects any more. */
-  async pauseByTenant(tenantId: string): Promise<void> {
-    await this.table
-      .getAll(tenantId, "tenantId")
-      .update({ trackingEnabled: false, updatedAt: new Date() })
-      .run();
-  }
-
   async deleteByTenant(tenantId: string): Promise<void> {
     await this.table.getAll(tenantId, "tenantId").delete().run();
   }

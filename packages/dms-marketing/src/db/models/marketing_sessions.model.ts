@@ -110,6 +110,15 @@ export class MarketingSessionsModel extends BasicDataModel(
     return this.table.getAll([websiteId], "websiteId").delete().run();
   }
 
+  /** Deletes the sessions of a website dated before `cutoff`. */
+  async deleteByWebsiteBefore(websiteId: string, cutoff: Date): Promise<void> {
+    await this.table
+      .getAll([websiteId], "websiteId")
+      .filter((doc) => doc.key("lastSeenAt").lt(cutoff))
+      .delete()
+      .run();
+  }
+
   /**
    * Sets a session's counters to what `events` add up to. No events left to
    * count from, as past the raw events' retention, leaves it unchanged.

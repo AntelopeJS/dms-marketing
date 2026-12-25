@@ -254,12 +254,14 @@ describe("the deletion of a workspace", () => {
       return response.status;
     };
     const statuses = [await visit()];
-    const deletion = mock.method(
+    let reads = 0;
+    const listing = mock.method(
       WebsitesModel.prototype,
-      "deleteByTenant",
+      "listIdsByTenant",
       async () => {
-        statuses.push(await visit());
-        await GetModel(WebsitesModel).delete(tenantId);
+        reads += 1;
+        if (reads === 2) statuses.push(await visit());
+        return [tenantId];
       },
     );
     const [marketing] = GetRegisteredHooks(Hook.TENANT_DELETED).filter(
@@ -268,7 +270,7 @@ describe("the deletion of a workspace", () => {
     try {
       await marketing.handler(tenantId);
     } finally {
-      deletion.mock.restore();
+      listing.mock.restore();
     }
     statuses.push(await visit());
 

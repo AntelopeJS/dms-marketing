@@ -54,21 +54,26 @@ const SESSIONS_PER_PART = 5000;
 /** One holds a whole page. */
 const SNAPSHOTS_PER_PART = 1;
 
+async function deleteWebsites(tenantId: string): Promise<void> {
+  const websites = GetModel(WebsitesModel);
+  const ids = await websites.listIdsByTenant(tenantId);
+  await websites.deleteByTenant(tenantId);
+  ids.forEach(invalidateWebsiteCache);
+}
+
 /**
- * Pauses the tenant's websites, then deletes its events and figures, every
- * per-tenant marketing table and the websites rows. The websites go last: while
- * they exist, a re-run of the hook still finds the tenant (the prune iterates
- * tenants through that table). Pausing them first keeps the beacons that arrive
- * meanwhile out of the tables already emptied; another instance can accept some
- * until its cached websites expire (`WEBSITE_CACHE_TTL_MS`). The DMS purges the
- * event store it is bound to, which a project can set apart from the one this
- * module is bound to.
+ * Deletes the tenant's websites, its events and figures, and every per-tenant
+ * marketing table. The websites go first: without them this instance refuses
+ * their beacons, and an import that runs stops before its next batch, so neither
+ * fills a table already emptied. What another instance still accepts until its
+ * cached websites expire (`WEBSITE_CACHE_TTL_MS`), or a batch under way writes,
+ * the hourly `deleteLeftovers` finds. The websites are deleted again at the end:
+ * the dashboard can have provisioned its own meanwhile. The DMS purges the event
+ * store it is bound to, which a project can set apart from the one this module is
+ * bound to.
  */
 async function purgeTenantMarketingData(tenantId: string): Promise<void> {
-  const websites = GetModel(WebsitesModel);
-  const ids = (await websites.getByTenant(tenantId)).map(({ _id }) => _id);
-  await websites.pauseByTenant(tenantId);
-  ids.forEach(invalidateWebsiteCache);
+  await deleteWebsites(tenantId);
   await PurgeWorkspace(tenantId);
   for (const modelClass of [
     ...RETIRED_MODELS,
@@ -77,8 +82,7 @@ async function purgeTenantMarketingData(tenantId: string): Promise<void> {
   ]) {
     await GetModel(modelClass, tenantId).table.delete().run();
   }
-  await websites.deleteByTenant(tenantId);
-  ids.forEach(invalidateWebsiteCache);
+  await deleteWebsites(tenantId);
 }
 
 async function exportStatistics(tenantId: string, websites: Website[]) {

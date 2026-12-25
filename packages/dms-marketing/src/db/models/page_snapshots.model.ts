@@ -46,6 +46,15 @@ export class PageSnapshotsModel extends BasicDataModel(
     return this.byWebsite(websiteId, url).delete().run();
   }
 
+  /** Deletes the captures of a website dated before `cutoff`. */
+  async deleteByWebsiteBefore(websiteId: string, cutoff: Date): Promise<void> {
+    await this.table
+      .getAll([websiteId], "websiteId")
+      .filter((doc) => doc.key("capturedAt").lt(cutoff))
+      .delete()
+      .run();
+  }
+
   async deleteOlderThan(cutoff: Date): Promise<number> {
     return deleteExpiredRows(
       this.table,

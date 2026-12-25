@@ -14,6 +14,7 @@ import { registerMarketingHookListeners } from "./hooks";
 import { frontendModule } from "./frontend-module";
 import {
   copyOldStatistics,
+  deleteLeftovers,
   drainCollectedWrites,
   loadGeoipDatabase,
   loadSettings,
@@ -85,6 +86,11 @@ async function onDatabaseInitialized(): Promise<void> {
     void reloadSettings(settings)
       .then(() =>
         pruneAllTenants((failure) => {
+          Logging.Error(PRUNE_FAILED_MESSAGE, failure);
+        }),
+      )
+      .then(() =>
+        deleteLeftovers((failure) => {
           Logging.Error(PRUNE_FAILED_MESSAGE, failure);
         }),
       )

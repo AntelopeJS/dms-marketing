@@ -10,6 +10,7 @@ export * from "./geoip";
 export * from "./heatmap";
 export * from "./ingest-guard";
 export * from "./keyed-queue";
+export * from "./leftovers";
 export * from "./origin-guard";
 export * from "./period";
 export * from "./prune";

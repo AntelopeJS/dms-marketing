@@ -13,7 +13,7 @@
 (* holder's token and takes the claim over once the token stays          *)
 (* unchanged (claim.ts:148-203). The holder replaces its token every 5 s *)
 (* (claim.ts:72-105) and replays the history one UTC day at a time       *)
-(* (replay.ts:331-359).                                                  *)
+(* (replay.ts:342-370).                                                  *)
 (*                                                                       *)
 (* One database round trip is one step, and Node runs other calls at     *)
 (* every await, so steps of different calls interleave in any order. A   *)
@@ -297,7 +297,7 @@ ReleaseSkip(c) ==
 (* A resume sets the row running while it carries the fence read; a new  *)
 (* one inserts it, failing on an existing row (import.ts:455, 348-369).  *)
 (* A resume then discards, a new import starts from the first day        *)
-(* (replay.ts:337-345).                                                  *)
+(* (replay.ts:348-356).                                                  *)
 WriteRow(c) ==
   /\ pc[c] = "writeRow"
   /\ LET wins == IF resuming[c] THEN Fenced(c) ELSE row = "none"

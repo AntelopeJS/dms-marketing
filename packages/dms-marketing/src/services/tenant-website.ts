@@ -147,11 +147,9 @@ export async function purgeWebsiteCollectedData(
 }
 
 /**
- * Tracking data dies with its site: the retention prune enumerates tenants
- * through the websites table, so rows left behind by a deleted site — of a
- * tenant whose LAST site it was — would outlive every retention pass. Its
- * funnels (and their A/B tests) go too: they are read through their site,
- * so nothing could list, compute or delete them afterwards.
+ * Tracking data dies with its site. Its funnels (and their A/B tests) go too:
+ * they are read through their site, so nothing could list or compute them
+ * afterwards.
  */
 export async function purgeWebsiteTrackingData(
   tenantId: string,
