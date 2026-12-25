@@ -144,6 +144,28 @@ function fakeStore() {
       this.updates++;
       rows.set(website._id, structuredClone(website));
     },
+    /**
+     * @param {string} id
+     * @param {string} hostname
+     */
+    async addExtraDomain(id, hostname) {
+      this.updates++;
+      const row = rows.get(id);
+      row.extraDomains = [...row.extraDomains, hostname];
+      return true;
+    },
+    /**
+     * @param {string} id
+     * @param {boolean} enabled
+     */
+    async setConfiguredSnapshots(id, enabled) {
+      this.updates++;
+      Object.assign(rows.get(id), {
+        snapshotsEnabled: enabled,
+        snapshotsSetBy: "config",
+      });
+      return true;
+    },
   };
 }
 
@@ -320,12 +342,13 @@ test("a website the configuration owns follows it both ways", async () => {
 test("an owner's snapshot choice is never overridden by the configuration", async () => {
   const store = fakeStore();
   const id = dashboardWebsiteId("tenant-a");
-  const { website } = await provisionDashboardWebsite(
+  await provisionDashboardWebsite(
     store,
     "tenant-a",
     "localhost",
     WITH_SNAPSHOTS,
   );
+  const website = await store.get(id);
   assert.equal(setSnapshotsByOwner(website, false), true);
   assert.equal(website.snapshotsSetBy, "owner");
   await store.update(website);
