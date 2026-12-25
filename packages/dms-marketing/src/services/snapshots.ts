@@ -2,7 +2,11 @@ import { createHash, randomBytes } from "node:crypto";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import { getConfig } from "@/config";
-import { MarketingSessionsModel, PageSnapshotsModel } from "@/db";
+import {
+  MarketingSessionsModel,
+  PageSnapshotsModel,
+  WebsitesModel,
+} from "@/db";
 import type { PageSnapshotCapture } from "@/db/models/page_snapshots.model";
 import type { PageSnapshot } from "@/db/tables/page_snapshots.table";
 import type { Website } from "@/db/tables/websites.table";
@@ -60,6 +64,8 @@ const captureStates = new BoundedCache<CaptureState>(
 interface SnapshotPromise {
   token: string;
   visitorId: string;
+  /** The text mask the capture script was served with. */
+  maskText: boolean;
 }
 
 /** Keys handed to a visitor whose upload may still be in flight. */
@@ -146,7 +152,11 @@ export async function wantsSnapshot(
     return undefined;
   }
   const token = randomBytes(TOKEN_BYTES).toString("hex");
-  promised.set(id, { token, visitorId });
+  promised.set(id, {
+    token,
+    visitorId,
+    maskText: website.snapshotMaskText === true,
+  });
   return token;
 }
 
@@ -173,6 +183,8 @@ export function pageOrigin(
  * and that visitor's open session must be sitting on the page (its last
  * pageview, which the tracker flushes before negotiating). The token is spent
  * on use.
+ *
+ * @returns The promise it spent, undefined when none matches
  */
 async function claimPromise(
   website: Website,
@@ -180,10 +192,10 @@ async function claimPromise(
   url: string,
   token: string,
   visitorId: string,
-): Promise<boolean> {
+): Promise<SnapshotPromise | undefined> {
   const promise = promised.get(id)?.value;
   if (promise?.token !== token || promise.visitorId !== visitorId) {
-    return false;
+    return undefined;
   }
   const session = await findOpenSession(
     GetModel(MarketingSessionsModel, website.tenantId),
@@ -193,10 +205,25 @@ async function claimPromise(
     getConfig().sessionIdleTimeout,
   );
   if (session?.exitUrl !== url) {
-    return false;
+    return undefined;
   }
   promised.delete(id);
-  return true;
+  return promise;
+}
+
+/**
+ * Whether the site takes captures made under this text mask, as its row says
+ * now: a request can hold a copy of the website from before an owner's change.
+ */
+async function takesCaptures(
+  websiteId: string,
+  maskText: boolean,
+): Promise<boolean> {
+  const website = await GetModel(WebsitesModel).get(websiteId);
+  return (
+    website?.snapshotsEnabled === true &&
+    (website.snapshotMaskText === true) === maskText
+  );
 }
 
 /**
@@ -221,10 +248,17 @@ export function storedDocument(input: SnapshotRequestInput) {
   };
 }
 
-/** False when the capture is refused: no matching negotiation, an origin
- * the site does not declare, or a site already holding its cap of
- * snapshots and this key being a new one. A refusal stamps no capture
- * time: the key stays wanted, held off at most by its promise's TTL. */
+/**
+ * False when the capture is refused: no matching negotiation, an origin the
+ * site does not declare, snapshots turned off or a text mask changed since the
+ * negotiation, or a site already holding its cap of snapshots and this key
+ * being a new one. A refusal stamps no capture time: the key stays wanted, held
+ * off at most by its promise's TTL.
+ *
+ * The settings are read again after the write. A change that lands in between
+ * deletes the site's snapshots either before the write, and the second read
+ * sees it, or after, and takes this one along.
+ */
 export async function storeSnapshot(
   website: Website,
   input: SnapshotRequestInput,
@@ -237,7 +271,8 @@ export async function storeSnapshot(
   const url = parseTrackedUrl(input.url).path;
   const layout = layoutOfWidth(input.viewport.width);
   const id = snapshotId(website._id, layout, url);
-  if (!(await claimPromise(website, id, url, input.token, visitorId))) {
+  const promise = await claimPromise(website, id, url, input.token, visitorId);
+  if (!promise || !(await takesCaptures(website._id, promise.maskText))) {
     return false;
   }
   const model = GetModel(PageSnapshotsModel, website.tenantId);
@@ -266,6 +301,11 @@ export async function storeSnapshot(
     html: stored.html,
     scrollRoot: "html" in input && hasScrollRoot(input.html),
   });
+  if (!(await takesCaptures(website._id, promise.maskText))) {
+    await model.delete(id);
+    captureStates.delete(id);
+    return false;
+  }
   captureStates.set(id, { capturedAt: now.getTime(), unmarked: false });
   noteCollected(website.tenantId, 1);
   return true;
