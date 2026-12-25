@@ -386,12 +386,9 @@ export class MarketingEventsModel {
     ).then((pages) => pages.flat());
   }
 
-  /** Every event of the workspace, for its data export. */
-  async listAll(): Promise<MarketingEvent[]> {
-    const pages = await Array.fromAsync(
-      this.events.export({ pageSize: EXPORT_PAGE_SIZE }),
-    );
-    return pages.flat();
+  /** Every event of the workspace, page by page, for its data export. */
+  exportAll(): AsyncGenerator<MarketingEvent[]> {
+    return this.events.export({ pageSize: EXPORT_PAGE_SIZE });
   }
 
   /** @param day Midnight UTC of the day (ms) */
