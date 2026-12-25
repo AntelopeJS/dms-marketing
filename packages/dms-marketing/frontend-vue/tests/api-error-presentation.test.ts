@@ -67,8 +67,9 @@ it.each([
     const { add, error } = notices(status, body)
     vi.stubGlobal('useChartFetch', () => ({
       data: ref({
+        id: 'quote',
         funnel: {
-          _id: 'quote',
+          _id: 'shop:quote',
           websiteId: 'site',
           name: 'Quote',
           steps: [],

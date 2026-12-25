@@ -239,6 +239,8 @@ const FUNNEL = {
   ],
 };
 
+const STORED_FUNNEL_ID = "default:quote-request";
+
 const SPLIT = {
   key: "hero-cta",
   variations: [
@@ -259,7 +261,7 @@ describe("EnsureFunnel", () => {
       id: "quote-request",
       status: "created",
     });
-    const row = funnelsOf("default").rows.get("quote-request");
+    const row = funnelsOf("default").rows.get(STORED_FUNNEL_ID);
     assert.deepEqual(row.steps, [
       { kind: "url", value: "/pricing" },
       { kind: "custom", value: "quote_submitted" },
@@ -274,7 +276,7 @@ describe("EnsureFunnel", () => {
       ...FUNNEL,
       experiment: { ...SPLIT, status: "running", startedAt },
     });
-    const { experiment } = funnelsOf("default").rows.get("quote-request");
+    const { experiment } = funnelsOf("default").rows.get(STORED_FUNNEL_ID);
     assert.equal(experiment.status, "running");
     assert.deepEqual(experiment.runs, [{ startedAt, stoppedAt: null }]);
   });
@@ -286,7 +288,7 @@ describe("EnsureFunnel", () => {
       ...FUNNEL,
       experiment: { ...SPLIT, status: "stopped", startedAt, stoppedAt },
     });
-    const { experiment } = funnelsOf("default").rows.get("quote-request");
+    const { experiment } = funnelsOf("default").rows.get(STORED_FUNNEL_ID);
     assert.deepEqual(experiment.runs, [
       { startedAt: Date.parse(startedAt), stoppedAt },
     ]);
@@ -328,15 +330,15 @@ describe("EnsureFunnel on an existing funnel", () => {
 
   test("a declared id is kept, whatever is declared next", async () => {
     await ensureFunnel(FUNNEL);
-    userEdits(funnelsOf("default"), "quote-request", { name: "Edited" });
-    const before = funnelsOf("default").rows.get("quote-request");
+    userEdits(funnelsOf("default"), STORED_FUNNEL_ID, { name: "Edited" });
+    const before = funnelsOf("default").rows.get(STORED_FUNNEL_ID);
     const result = await ensureFunnel({
       ...FUNNEL,
       conversionWindowHours: 72,
       experiment: { ...SPLIT, status: "running" },
     });
     assert.deepEqual(result, { id: "quote-request", status: "kept" });
-    assert.deepEqual(funnelsOf("default").rows.get("quote-request"), before);
+    assert.deepEqual(funnelsOf("default").rows.get(STORED_FUNNEL_ID), before);
   });
 
   test("unknown websites, foreign websites, taken keys and bad steps are refused", async () => {

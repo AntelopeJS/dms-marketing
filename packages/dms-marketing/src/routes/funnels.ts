@@ -89,6 +89,15 @@ function previewSteps(draft: z.output<typeof previewSchema>): Funnel["steps"] {
   }
 }
 
+/** The funnel id of a path segment, which the API hands over percent-encoded. */
+function idOf(segment: string): string {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
+}
+
 /**
  * What raw events cover of a period and its comparison. Funnels read raw
  * events only: a comparison window they do not cover would compare a full
@@ -241,18 +250,21 @@ export class FunnelsController extends Controller(`${API_BASE_PATH}/funnels`) {
   @Get("/:id/delete-confirmation")
   async deleteConfirmation(
     @AuthTenantMember() _user: User,
-    @Parameter("id") id: string,
+    @Parameter("id") segment: string,
     @Context() context: RequestContext,
   ): Promise<ConfirmDialog> {
-    return funnelDeleteConfirmation(await requireTenantFunnel(context, id));
+    return funnelDeleteConfirmation(
+      await requireTenantFunnel(context, idOf(segment)),
+    );
   }
 
   @Get("/:id/results")
   async results(
     @AuthTenantMember() _user: User,
-    @Parameter("id") id: string,
+    @Parameter("id") segment: string,
     @Context() context: RequestContext,
   ) {
+    const id = idOf(segment);
     const funnel = await requireTenantFunnel(context, id);
     const tenantId = getRequestTenantId(context);
     const query = periodQueryOf(context.url);
@@ -271,6 +283,7 @@ export class FunnelsController extends Controller(`${API_BASE_PATH}/funnels`) {
         : Promise.resolve(null),
     ]);
     return {
+      id,
       funnel,
       ...results,
       verdict: experimentVerdict(results),
