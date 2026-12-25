@@ -107,6 +107,9 @@ export interface MarketingContextOptions {
   waitingGuide?: boolean;
 }
 
+/** Seconds between two reads of figures that span more than a week. */
+export const LONG_PERIOD_MAX_RATE = 60;
+
 /**
  * The `live` option of a page under the context bar. In Direct each block
  * reads again on the module's arrivals (`MARKETING_EVENTS_TOPIC`), at most
@@ -117,7 +120,7 @@ export interface MarketingContextOptions {
  */
 export const CONTEXT_PAGE_LIVE: PageLiveOptions = {
   maxRate: 15,
-  slowRateAfter: { period: "8d", maxRate: 60 },
+  slowRateAfter: { period: "8d", maxRate: LONG_PERIOD_MAX_RATE },
   rememberKey: MARKETING_PERIOD_SCOPE,
 };
 
@@ -162,6 +165,22 @@ export function marketingToolbar(): ComponentBuilder<PageToolbarProps> {
 }
 
 /**
+ * Subscribes the page a block lands on to `topic`: what the module's own
+ * blocks follow, where a stock block's `realtimeTopic` does it by itself.
+ */
+export function withPageTopic<T extends object>(
+  block: ComponentBuilder<T>,
+  topic: string,
+): ComponentBuilder<T> {
+  return block.onCreated((page) => {
+    const pageId = page.pageInfo?.fullId;
+    if (pageId) {
+      RegisterPageTopic(pageId, topic);
+    }
+  });
+}
+
+/**
  * The first-run gate wrapping an analytics page: its children render once the
  * tenant has a website and the URL names it, under the page's
  * `marketingToolbar()`. It binds the arrivals topic to its page, so a page of
@@ -171,17 +190,10 @@ export function marketingToolbar(): ComponentBuilder<PageToolbarProps> {
 export function MarketingContext(
   options: MarketingContextOptions = {},
 ): ComponentBuilder<MarketingContextOptions> {
-  return MarketingBlock(
-    "Context",
-    "context",
-    "i-ph-sliders-horizontal",
-    options,
-  ).onCreated((page) => {
-    const pageId = page.pageInfo?.fullId;
-    if (pageId) {
-      RegisterPageTopic(pageId, MARKETING_EVENTS_TOPIC);
-    }
-  });
+  return withPageTopic(
+    MarketingBlock("Context", "context", "i-ph-sliders-horizontal", options),
+    MARKETING_EVENTS_TOPIC,
+  );
 }
 
 /** Translated permission title for a stock block. */
