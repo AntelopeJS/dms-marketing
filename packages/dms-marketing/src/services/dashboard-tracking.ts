@@ -63,6 +63,18 @@ export function hidesDashboardPath(
   return isModuleAreaPath(path) && isDashboardWebsite(website);
 }
 
+/** Where the dashboard answers, as far as provisioning may rely on it. */
+export interface DashboardHosts {
+  /**
+   * The host this request came from, when the configuration names it or an
+   * owner of the tenant sent the request. Absent for a member on any other
+   * host: a site's hosts are its owners' to choose.
+   */
+  vouched?: string;
+  /** The host of the configured dashboard address. */
+  configured?: string;
+}
+
 /**
  * Whether a host has to join the site's extra domains: the site does not
  * accept it yet, and there is room. Past the cap the beacons are refused and
@@ -113,13 +125,14 @@ export function setSnapshotsByOwner(
 async function refreshWebsite(
   store: DashboardWebsiteStore,
   website: Website,
-  hostname: string,
+  hostname: string | undefined,
   config: DashboardTrackingConfig,
 ): Promise<DashboardProvisioning> {
   const snapshotsChanged =
     lagsConfiguration(website, config) &&
     (await store.setConfiguredSnapshots(website._id, config.snapshots));
   const hostAdded =
+    hostname !== undefined &&
     lacksHostname(website, hostname) &&
     (await store.addExtraDomain(website._id, hostname));
   if (!snapshotsChanged && !hostAdded) {
@@ -138,10 +151,10 @@ export interface DashboardProvisioning {
 }
 
 /**
- * The tenant's dashboard website, created on the first call, and the host
- * the dashboard was opened from accepted. Idempotent: an existing site keeps
- * its name and settings — an owner may rename or pause it like any other —
- * and a site an owner deleted comes back on the next dashboard visit.
+ * The tenant's dashboard website, created on the first call, and the vouched
+ * host accepted. Idempotent: an existing site keeps its name and settings — an
+ * owner may rename or pause it like any other. A site is created on the
+ * vouched host, else on the configured one; with neither, there is none yet.
  *
  * Snapshots follow `dashboardTracking.snapshots` (off by default: a capture
  * of an admin page stores the records it shows, so text is masked) until an
@@ -150,20 +163,24 @@ export interface DashboardProvisioning {
 export async function provisionDashboardWebsite(
   store: DashboardWebsiteStore,
   tenantId: string,
-  hostname: string,
+  hosts: DashboardHosts,
   config: DashboardTrackingConfig,
-): Promise<DashboardProvisioning> {
+): Promise<DashboardProvisioning | undefined> {
   const id = dashboardWebsiteId(tenantId);
   const existing = await store.get(id);
   if (existing) {
-    return refreshWebsite(store, existing, hostname, config);
+    return refreshWebsite(store, existing, hosts.vouched, config);
+  }
+  const domain = hosts.vouched ?? hosts.configured;
+  if (domain === undefined) {
+    return undefined;
   }
   const now = new Date();
   const website: Website = {
     _id: id,
     tenantId,
     name: config.websiteName,
-    domain: hostname,
+    domain,
     extraDomains: [],
     trackingEnabled: true,
     snapshotsEnabled: config.snapshots,
@@ -179,7 +196,7 @@ export async function provisionDashboardWebsite(
     if (!raced) {
       throw err;
     }
-    return refreshWebsite(store, raced, hostname, config);
+    return refreshWebsite(store, raced, hosts.vouched, config);
   }
   return { website, changed: true, snapshotsChanged: false };
 }

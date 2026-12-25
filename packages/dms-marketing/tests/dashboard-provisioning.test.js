@@ -108,4 +108,10 @@ describe("opening the dashboard while its website is stored", () => {
     await openFrom(CONFIGURED);
     assert.deepEqual((await websites.get(SITE_ID)).extraDomains, full);
   });
+
+  it("creates the site on the configured host for a member on another one", async () => {
+    assert.deepEqual(await openFrom("elsewhere.test"), { websiteId: SITE_ID });
+    const site = await websites.get(SITE_ID);
+    assert.deepEqual([site.domain, site.extraDomains], [CONFIGURED, []]);
+  });
 });

@@ -1,5 +1,5 @@
 import { check, list, mkt, pick, raw, same, text } from "./marketing.mjs";
-import { collect, collected, createSite, pageview, withConfig } from "./site.mjs";
+import { collect, collected, createSite, member, pageview, withConfig } from "./site.mjs";
 import { rows } from "./store.mjs";
 
 /** @typedef {import("./marketing.mjs").Ctx} Ctx */
@@ -13,10 +13,11 @@ const DASHBOARD = "dashboard.example.org";
  *
  * @param {Ctx} ctx The journey
  * @param {string} [origin] The Origin header
+ * @param {string} [as] The account that opens the dashboard
  * @returns {Promise<Awaited<ReturnType<typeof raw>>>} The answer
  */
-function provision(ctx, origin = `https://${DASHBOARD}`) {
-  return raw(ctx, `provision the dashboard website from ${origin}`, { path: "/api/marketing/dashboard-tracking", method: "POST", headers: { origin }, as: "admin" });
+function provision(ctx, origin = `https://${DASHBOARD}`, as = "admin") {
+  return raw(ctx, `provision the dashboard website from ${origin} as ${as}`, { path: "/api/marketing/dashboard-tracking", method: "POST", headers: { origin }, as });
 }
 
 /** The module options (3.configuration.md). */
@@ -103,7 +104,7 @@ export const journeys = [
   },
   {
     id: "dashboard-tracking-is-off-until-enabled-and-provisions-one-website",
-    title: "with the option off the route answers 404; on, the first call creates one website named websiteName on the calling host, a second call (or host) creates nothing, a new host joins up to 20, and the site cannot be deleted",
+    title: "with the option off the route answers 404; on, the first call creates one website named websiteName on the calling host, a second call (or host) creates nothing, a new host an owner opens joins up to 20, and the site cannot be deleted",
     entryPoint: "POST /api/marketing/dashboard-tracking",
     async run(/** @type {Ctx} */ ctx) {
       const off = await provision(ctx);
@@ -126,6 +127,34 @@ export const journeys = [
         const renamed = await mkt(ctx, "rename it", "PUT", `/websites/${text(first.json, "websiteId")}`, { body: { name: "Renamed" } });
         const purged = await mkt(ctx, "purge it", "POST", `/websites/${text(first.json, "websiteId")}/purge`, { body: { scope: "all" } });
         await ctx.verify("it is an ordinary website, except that it cannot be deleted", [same("delete", removed.status, 409), same("rename", renamed.status, 200), same("purge", purged.status, 200)]);
+      });
+    },
+  },
+  {
+    id: "only-an-owner-adds-a-host-to-the-dashboards-website-by-opening-it-there",
+    title: "a member who opens the dashboard on a host the site does not know gets the site's id and changes none of its hosts; beacons from that host are refused; an owner who opens it there adds the host, and the beacons count",
+    entryPoint: "POST /api/marketing/dashboard-tracking",
+    async run(/** @type {Ctx} */ ctx) {
+      const host = "staging.example.org";
+      await member(ctx, "colleague");
+      await member(ctx, "coowner", { asTenantOwner: true });
+      await withConfig(ctx, { dashboardTracking: { enabled: true } }, async () => {
+        const first = await provision(ctx);
+        const websiteId = text(first.json, "websiteId");
+        const hosts = async () => list((await mkt(ctx, "list the websites", "GET", "/websites")).body)[0]?.extraDomains;
+        const site = { id: websiteId, domain: host };
+        const asMember = await provision(ctx, `https://${host}`, "colleague");
+        const afterMember = await hosts();
+        const refused = await collect(ctx, "a page on the host only a member opened", site, [pageview(site, "/")]);
+        await ctx.verify("a member adds no host", [
+          same("the member gets the site", [asMember.status, text(asMember.json, "websiteId")], [200, websiteId]),
+          same("the extra hosts", afterMember, []),
+          same("the page is refused", refused.status, 403),
+        ]);
+        await provision(ctx, `https://${host}`, "coowner");
+        const afterOwner = await hosts();
+        await collected(ctx, "a page on the host an owner opened", site, [pageview(site, "/")]);
+        await ctx.verify("an owner adds it", [same("the extra hosts", afterOwner, [host])]);
       });
     },
   },

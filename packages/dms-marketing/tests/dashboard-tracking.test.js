@@ -188,7 +188,7 @@ test("the first visit creates the tenant's dashboard website", async () => {
   const { website, changed } = await provisionDashboardWebsite(
     store,
     "tenant-a",
-    "localhost",
+    { vouched: "localhost" },
     ENABLED,
   );
   assert.equal(changed, true);
@@ -205,7 +205,12 @@ test("the first visit creates the tenant's dashboard website", async () => {
 
 test("later visits change nothing, and keep what an owner edited", async () => {
   const store = fakeStore();
-  await provisionDashboardWebsite(store, "tenant-a", "localhost", ENABLED);
+  await provisionDashboardWebsite(
+    store,
+    "tenant-a",
+    { vouched: "localhost" },
+    ENABLED,
+  );
   const id = dashboardWebsiteId("tenant-a");
   store.rows.set(id, {
     ...store.rows.get(id),
@@ -215,7 +220,7 @@ test("later visits change nothing, and keep what an owner edited", async () => {
   const again = await provisionDashboardWebsite(
     store,
     "tenant-a",
-    "localhost",
+    { vouched: "localhost" },
     { ...ENABLED, websiteName: "Other" },
   );
   assert.equal(again.changed, false);
@@ -227,11 +232,16 @@ test("later visits change nothing, and keep what an owner edited", async () => {
 
 test("a new host the dashboard answers on joins the extra domains", async () => {
   const store = fakeStore();
-  await provisionDashboardWebsite(store, "tenant-a", "localhost", ENABLED);
+  await provisionDashboardWebsite(
+    store,
+    "tenant-a",
+    { vouched: "localhost" },
+    ENABLED,
+  );
   const { website, changed } = await provisionDashboardWebsite(
     store,
     "tenant-a",
-    "admin.example.com",
+    { vouched: "admin.example.com" },
     ENABLED,
   );
   assert.equal(changed, true);
@@ -239,7 +249,7 @@ test("a new host the dashboard answers on joins the extra domains", async () => 
   const sub = await provisionDashboardWebsite(
     store,
     "tenant-a",
-    "eu.admin.example.com",
+    { vouched: "eu.admin.example.com" },
     ENABLED,
   );
   assert.equal(sub.changed, false);
@@ -247,19 +257,24 @@ test("a new host the dashboard answers on joins the extra domains", async () => 
 
 test("past the extra domains cap, a new host is left out", async () => {
   const store = fakeStore();
-  await provisionDashboardWebsite(store, "tenant-a", "localhost", ENABLED);
+  await provisionDashboardWebsite(
+    store,
+    "tenant-a",
+    { vouched: "localhost" },
+    ENABLED,
+  );
   for (let index = 0; index < MAX_EXTRA_DOMAINS; index++) {
     await provisionDashboardWebsite(
       store,
       "tenant-a",
-      `host-${index}.test`,
+      { vouched: `host-${index}.test` },
       ENABLED,
     );
   }
   const full = await provisionDashboardWebsite(
     store,
     "tenant-a",
-    "one-more.test",
+    { vouched: "one-more.test" },
     ENABLED,
   );
   assert.equal(full.changed, false);
@@ -286,7 +301,7 @@ test("two first visits at once end with one website", async () => {
   const { website } = await provisionDashboardWebsite(
     store,
     "tenant-a",
-    "localhost",
+    { vouched: "localhost" },
     ENABLED,
   );
   assert.equal(website.name, "First");
@@ -298,7 +313,7 @@ test("snapshots: true provisions the website with snapshots on", async () => {
   const { website, snapshotsChanged } = await provisionDashboardWebsite(
     store,
     "tenant-a",
-    "localhost",
+    { vouched: "localhost" },
     WITH_SNAPSHOTS,
   );
   assert.equal(website.snapshotsEnabled, true);
@@ -309,11 +324,16 @@ test("snapshots: true provisions the website with snapshots on", async () => {
 
 test("a website the configuration owns follows it both ways", async () => {
   const store = fakeStore();
-  await provisionDashboardWebsite(store, "tenant-a", "localhost", ENABLED);
+  await provisionDashboardWebsite(
+    store,
+    "tenant-a",
+    { vouched: "localhost" },
+    ENABLED,
+  );
   const on = await provisionDashboardWebsite(
     store,
     "tenant-a",
-    "localhost",
+    { vouched: "localhost" },
     WITH_SNAPSHOTS,
   );
   assert.equal(on.changed, true);
@@ -324,14 +344,14 @@ test("a website the configuration owns follows it both ways", async () => {
   const again = await provisionDashboardWebsite(
     store,
     "tenant-a",
-    "localhost",
+    { vouched: "localhost" },
     WITH_SNAPSHOTS,
   );
   assert.equal(again.changed, false);
   const off = await provisionDashboardWebsite(
     store,
     "tenant-a",
-    "localhost",
+    { vouched: "localhost" },
     ENABLED,
   );
   assert.equal(off.snapshotsChanged, true);
@@ -345,7 +365,7 @@ test("an owner's snapshot choice is never overridden by the configuration", asyn
   await provisionDashboardWebsite(
     store,
     "tenant-a",
-    "localhost",
+    { vouched: "localhost" },
     WITH_SNAPSHOTS,
   );
   const website = await store.get(id);
@@ -357,7 +377,7 @@ test("an owner's snapshot choice is never overridden by the configuration", asyn
     const next = await provisionDashboardWebsite(
       store,
       "tenant-a",
-      "localhost",
+      { vouched: "localhost" },
       WITH_SNAPSHOTS,
     );
     assert.equal(next.changed, false);
@@ -368,7 +388,12 @@ test("an owner's snapshot choice is never overridden by the configuration", asyn
   const row = await store.get(id);
   setSnapshotsByOwner(row, true);
   await store.update(row);
-  await provisionDashboardWebsite(store, "tenant-a", "localhost", ENABLED);
+  await provisionDashboardWebsite(
+    store,
+    "tenant-a",
+    { vouched: "localhost" },
+    ENABLED,
+  );
   assert.equal(store.rows.get(id).snapshotsEnabled, true);
 });
 
