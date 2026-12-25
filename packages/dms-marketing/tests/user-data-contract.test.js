@@ -1,4 +1,5 @@
 const assert = require("node:assert/strict");
+const { mock } = require("node:test");
 const { json } = require("node:stream/consumers");
 const test = it;
 const {
@@ -6,6 +7,7 @@ const {
   Table,
 } = require("@antelopejs/interface-database-decorators");
 const { GetRegisteredHooks, Hook } = require("@antelopejs/interface-dms/hooks");
+const { EnsureWebsite } = require("@antelopejs/interface-dms-marketing");
 const {
   assertUserDataContract,
 } = require("@antelopejs/interface-dms/user-data-contract");
@@ -14,6 +16,7 @@ const {
   MarketingPreferencesModel,
   MarketingSessionsModel,
   PageSnapshotsModel,
+  WebsitesModel,
 } = require("../dist/db");
 const { byDimension } = require("../dist/types");
 const tables = require("../dist/db/tables");
@@ -225,5 +228,51 @@ describe("the deletion of a workspace", () => {
         ],
       },
     ]);
+  });
+
+  test("refuses the beacons that arrive while it runs, and after it", async () => {
+    const tenantId = "beacons-while-deleted";
+    const domain = "beacons-while-deleted.example";
+    await EnsureWebsite({ id: tenantId, tenantId, name: domain, domain });
+    const visit = async () => {
+      const response = await fetch(
+        `${process.env.TEST_API_URL}/api/marketing/collect`,
+        {
+          method: "POST",
+          headers: {
+            origin: `https://${domain}`,
+            "user-agent": "Mozilla/5.0 (X11; Linux x86_64) Firefox/140.0",
+          },
+          body: JSON.stringify({
+            website: tenantId,
+            events: [
+              { kind: "pageview", url: `https://${domain}/`, ts: Date.now() },
+            ],
+          }),
+        },
+      );
+      return response.status;
+    };
+    const statuses = [await visit()];
+    const deletion = mock.method(
+      WebsitesModel.prototype,
+      "deleteByTenant",
+      async () => {
+        statuses.push(await visit());
+        await GetModel(WebsitesModel).delete(tenantId);
+      },
+    );
+    const [marketing] = GetRegisteredHooks(Hook.TENANT_DELETED).filter(
+      ({ handler }) => handler.name === "purgeTenantMarketingData",
+    );
+    try {
+      await marketing.handler(tenantId);
+    } finally {
+      deletion.mock.restore();
+    }
+    statuses.push(await visit());
+
+    assert.deepEqual(statuses, [200, 404, 404]);
+    assert.deepEqual(await storedEvents(tenantId), []);
   });
 });

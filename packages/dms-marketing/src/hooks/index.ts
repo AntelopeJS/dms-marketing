@@ -23,6 +23,7 @@ import {
   WebsiteStatisticsModel,
   WebsitesModel,
 } from "@/db";
+import { invalidateWebsiteCache } from "@/services/website-cache";
 import { MARKETING_MODULE_ID } from "@/types/constants";
 
 type TenantModel = Parameters<typeof GetModel>[0];
@@ -54,13 +55,20 @@ const SESSIONS_PER_PART = 5000;
 const SNAPSHOTS_PER_PART = 1;
 
 /**
- * Deletes the events and figures of the tenant, every per-tenant marketing
- * table, then its websites rows. The websites go last: while they exist, a
- * re-run of the hook still finds the tenant (the prune iterates tenants through
- * that table). The DMS purges the event store it is bound to, which a project
- * can set apart from the one this module is bound to.
+ * Pauses the tenant's websites, then deletes its events and figures, every
+ * per-tenant marketing table and the websites rows. The websites go last: while
+ * they exist, a re-run of the hook still finds the tenant (the prune iterates
+ * tenants through that table). Pausing them first keeps the beacons that arrive
+ * meanwhile out of the tables already emptied; another instance can accept some
+ * until its cached websites expire (`WEBSITE_CACHE_TTL_MS`). The DMS purges the
+ * event store it is bound to, which a project can set apart from the one this
+ * module is bound to.
  */
 async function purgeTenantMarketingData(tenantId: string): Promise<void> {
+  const websites = GetModel(WebsitesModel);
+  const ids = (await websites.getByTenant(tenantId)).map(({ _id }) => _id);
+  await websites.pauseByTenant(tenantId);
+  ids.forEach(invalidateWebsiteCache);
   await PurgeWorkspace(tenantId);
   for (const modelClass of [
     ...RETIRED_MODELS,
@@ -69,7 +77,8 @@ async function purgeTenantMarketingData(tenantId: string): Promise<void> {
   ]) {
     await GetModel(modelClass, tenantId).table.delete().run();
   }
-  await GetModel(WebsitesModel).deleteByTenant(tenantId);
+  await websites.deleteByTenant(tenantId);
+  ids.forEach(invalidateWebsiteCache);
 }
 
 async function exportStatistics(tenantId: string, websites: Website[]) {
