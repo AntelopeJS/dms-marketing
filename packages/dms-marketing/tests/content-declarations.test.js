@@ -1,11 +1,11 @@
 const assert = require("node:assert/strict");
 const { mock } = require("node:test");
 const test = it;
-const models = require("@antelopejs/interface-database-decorators/model");
 const { FunnelsModel, WebsitesModel } = require("../dist/db");
 const { ensureWebsite } = require("../dist/services/declared-website");
 const { ensureFunnel } = require("../dist/services/declared-funnel");
 const { dashboardWebsiteId } = require("../dist/services/dashboard-tracking");
+const { mockModels } = require("./helpers/fake-models");
 
 /**
  * @typedef {import("../dist/db/tables/websites.table").Website} Website
@@ -108,23 +108,10 @@ function useFakeModels() {
     websites.getByTenant = async (tenantId) =>
       [...websites.rows.values()].filter((row) => row.tenantId === tenantId);
     funnelsByTenant = new Map();
-    mock.method(
-      models,
-      "GetModel",
-      /**
-       * @param {Parameters<typeof models.GetModel>[0]} Model
-       * @param {string} tenantId
-       */
-      (Model, tenantId) => {
-        if (Model === WebsitesModel) {
-          return websites;
-        }
-        if (Model === FunnelsModel) {
-          return funnelsOf(tenantId);
-        }
-        throw new Error(`unexpected model ${Model.name}`);
-      },
-    );
+    mockModels((Model, tenantId) => {
+      if (Model === WebsitesModel) return websites;
+      return Model === FunnelsModel ? funnelsOf(tenantId) : undefined;
+    });
   });
 
   afterEach(() => mock.restoreAll());

@@ -9,7 +9,6 @@ const {
 const {
   DrainSchemaInitializations,
 } = require("@antelopejs/mongodb/dist/schema-initialization");
-const models = require("@antelopejs/interface-database-decorators/model");
 const { MongoClient } = require("mongodb");
 const {
   PageSnapshotsModel,
@@ -31,6 +30,7 @@ const {
   MAX_ANCHORED_HEATMAP_CELLS,
   MAX_HELD_HEATMAP_CELLS,
 } = require("../dist/types/constants");
+const { mockModels } = require("./helpers/fake-models");
 const { EVENTS_COLLECTION } = require("./helpers/marketing-events");
 
 /** @typedef {import("../dist/db").MarketingEvent} MarketingEvent */
@@ -107,7 +107,7 @@ async function useHeatmapModels() {
   await deleteEvents();
   await snapshots().deleteMany({});
   const model = new PageSnapshotsModel(instance);
-  mock.method(models, "GetModel", () => model);
+  mockModels((Model) => (Model === PageSnapshotsModel ? model : undefined));
 }
 
 afterEach(() => mock.restoreAll());

@@ -28,6 +28,7 @@ const {
   purgeWebsiteCollectedData,
 } = require("../dist/services/tenant-website");
 const { websiteDeletionImpact } = require("../dist/services/website-report");
+const { mockModels } = require("./helpers/fake-models");
 const {
   eventStream,
   ofWebsite,
@@ -123,9 +124,7 @@ function fakeStore() {
       },
     ],
   ]);
-  /** @param {ModelClass} model */
-  const fakeGetModel = (model) => byModel.get(model);
-  mock.method(models, "GetModel", fakeGetModel);
+  mockModels((Model) => byModel.get(Model));
   mock.method(MarketingEventsModel.prototype, "deleteByWebsite", () =>
     table("events").deleteByWebsite(),
   );
