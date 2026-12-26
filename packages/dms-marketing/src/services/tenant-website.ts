@@ -14,6 +14,7 @@ import {
 } from "@/db";
 import type { Website } from "@/db/tables/websites.table";
 import { HTTP_CONFLICT, HTTP_NOT_FOUND } from "@/types/constants";
+import { claimForRemoval, isRemovalClaim } from "./analytics-import-claim";
 import { isDashboardWebsite } from "./dashboard-tracking";
 import { resetHeatmap } from "./heatmap";
 import { forgetWebsiteSessions } from "./sessionize";
@@ -22,6 +23,8 @@ import { deleteSnapshots } from "./snapshots";
 const WEBSITE_NOT_FOUND_MESSAGE = "$page.marketing.errors.website_not_found";
 const DASHBOARD_WEBSITE_KEPT_MESSAGE =
   "$page.marketing.errors.dashboard_website_kept";
+const IMPORT_RUNNING_MESSAGE = "$page.marketing.errors.import_running";
+const REMOVAL_RUNNING_MESSAGE = "$page.marketing.errors.removal_running";
 
 /**
  * Website of the caller's tenant, or 404 — the ownership gate every
@@ -48,6 +51,36 @@ export async function requireTenantWebsite(
 export function assertWebsiteDeletable(website: Website): void {
   if (isDashboardWebsite(website)) {
     throw new HTTPResult(HTTP_CONFLICT, DASHBOARD_WEBSITE_KEPT_MESSAGE);
+  }
+}
+
+/**
+ * Runs a purge, a heatmap reset or a deletion while it holds the website's
+ * import claim, so no import writes into the website until it ends. 409 while an
+ * import, or another call of this function, holds the claim. The answer waits for
+ * the holder to renew its claim, or for the 30 s after which it counts as
+ * stopped.
+ */
+export async function withoutImports<Result>(
+  { _id, tenantId }: Website,
+  remove: () => Promise<Result>,
+): Promise<Result> {
+  const attempt = await claimForRemoval(
+    GetModel(MarketingImportsModel, tenantId),
+    _id,
+  );
+  if (attempt.kind === "owned") {
+    throw new HTTPResult(
+      HTTP_CONFLICT,
+      isRemovalClaim(attempt.owner)
+        ? REMOVAL_RUNNING_MESSAGE
+        : IMPORT_RUNNING_MESSAGE,
+    );
+  }
+  try {
+    return await remove();
+  } finally {
+    if (attempt.kind === "held") await attempt.claim.release();
   }
 }
 
@@ -114,11 +147,9 @@ export async function purgeWebsiteCollectedData(
 }
 
 /**
- * Tracking data dies with its site: the retention prune enumerates tenants
- * through the websites table, so rows left behind by a deleted site — of a
- * tenant whose LAST site it was — would outlive every retention pass. Its
- * funnels (and their A/B tests) go too: they are read through their site,
- * so nothing could list, compute or delete them afterwards.
+ * Tracking data dies with its site. Its funnels (and their A/B tests) go too:
+ * they are read through their site, so nothing could list or compute them
+ * afterwards.
  */
 export async function purgeWebsiteTrackingData(
   tenantId: string,

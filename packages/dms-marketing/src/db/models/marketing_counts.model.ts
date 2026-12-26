@@ -276,6 +276,22 @@ export class MarketingCountsModel {
     });
   }
 
+  /** Every website that has a day of statistics in the workspace. */
+  async listWebsiteIds(): Promise<string[]> {
+    const rows = await GetEventRollup(TotalDays, this.tenantId).read({
+      groupBy: ["website"],
+    });
+    return rows.flatMap(({ website }) => website ?? []);
+  }
+
+  /** @param cutoff A UTC midnight: the statistics are kept by whole days */
+  async deleteByWebsiteBefore(websiteId: string, cutoff: Date): Promise<void> {
+    await GetEventStream(MarketingCount, this.tenantId).purge({
+      to: cutoff,
+      filter: [{ field: "websiteId", op: "eq", value: websiteId }],
+    });
+  }
+
   /** Resolves to the number of days that had counters. */
   async deleteByWebsite(websiteId: string): Promise<number> {
     const days = await this.getCounters({ websiteId });

@@ -12,10 +12,12 @@ const DASHBOARD_ID_PREFIX = "dashboard-";
 const DASHBOARD_ID_HEX_CHARS = 32;
 
 /** What provisioning needs of the websites model. */
-export interface DashboardWebsiteStore {
+export interface DashboardWebsiteStore extends Pick<
+  WebsitesModel,
+  "addExtraDomain" | "setConfiguredSnapshots"
+> {
   get(id: string): PromiseLike<Website | undefined>;
   insert(website: Website): ReturnType<WebsitesModel["insert"]>;
-  update(website: Website): ReturnType<WebsitesModel["update"]>;
 }
 
 /**
@@ -61,40 +63,42 @@ export function hidesDashboardPath(
   return isModuleAreaPath(path) && isDashboardWebsite(website);
 }
 
-/**
- * A host the site does not accept yet joins its extra domains while there is
- * room: the dashboard answers on whatever host its deployment gives it
- * (localhost, a staging name, the real one), and no owner registered it.
- * Past the cap the beacons are refused and logged like any other site's.
- */
-function acceptHostname(website: Website, hostname: string): boolean {
-  const extraDomains = website.extraDomains ?? [];
-  if (
-    websiteAcceptsHostname(website, hostname) ||
-    extraDomains.length >= MAX_EXTRA_DOMAINS
-  ) {
-    return false;
-  }
-  website.extraDomains = [...extraDomains, hostname];
-  return true;
+/** Where the dashboard answers, as far as provisioning may rely on it. */
+export interface DashboardHosts {
+  /**
+   * The host this request came from, when the configuration names it or an
+   * owner of the tenant sent the request. Absent for a member on any other
+   * host: a site's hosts are its owners' to choose.
+   */
+  vouched?: string;
+  /** The host of the configured dashboard address. */
+  configured?: string;
 }
 
 /**
- * Brings the snapshot switch to `dashboardTracking.snapshots` while it is
- * the configuration's to set. Once a person changed it (`owner`), it is
- * left alone for good.
+ * Whether a host has to join the site's extra domains: the site does not
+ * accept it yet, and there is room. Past the cap the beacons are refused and
+ * logged like any other site's.
  */
-function applyConfiguredSnapshots(
+function lacksHostname(website: Website, hostname: string): boolean {
+  return (
+    !websiteAcceptsHostname(website, hostname) &&
+    (website.extraDomains ?? []).length < MAX_EXTRA_DOMAINS
+  );
+}
+
+/**
+ * Whether the snapshot switch has to be brought to `dashboardTracking.snapshots`,
+ * which is the configuration's to set until a person changed it (`owner`).
+ */
+function lagsConfiguration(
   website: Website,
   config: DashboardTrackingConfig,
 ): boolean {
-  const current = website.snapshotsEnabled ?? false;
-  if (website.snapshotsSetBy === "owner" || current === config.snapshots) {
-    return false;
-  }
-  website.snapshotsEnabled = config.snapshots;
-  website.snapshotsSetBy = "config";
-  return true;
+  return (
+    website.snapshotsSetBy !== "owner" &&
+    (website.snapshotsEnabled ?? false) !== config.snapshots
+  );
 }
 
 /**
@@ -114,20 +118,28 @@ export function setSnapshotsByOwner(
   return true;
 }
 
+/**
+ * Each change is a write of its own fields, checked against the stored row: an
+ * owner can edit the site between the read of `website` and the write.
+ */
 async function refreshWebsite(
   store: DashboardWebsiteStore,
   website: Website,
-  hostname: string,
+  hostname: string | undefined,
   config: DashboardTrackingConfig,
 ): Promise<DashboardProvisioning> {
-  const snapshotsChanged = applyConfiguredSnapshots(website, config);
-  const hostAdded = acceptHostname(website, hostname);
+  const snapshotsChanged =
+    lagsConfiguration(website, config) &&
+    (await store.setConfiguredSnapshots(website._id, config.snapshots));
+  const hostAdded =
+    hostname !== undefined &&
+    lacksHostname(website, hostname) &&
+    (await store.addExtraDomain(website._id, hostname));
   if (!snapshotsChanged && !hostAdded) {
     return { website, changed: false, snapshotsChanged };
   }
-  website.updatedAt = new Date();
-  await store.update(website);
-  return { website, changed: true, snapshotsChanged };
+  const stored = await store.get(website._id);
+  return { website: stored ?? website, changed: true, snapshotsChanged };
 }
 
 export interface DashboardProvisioning {
@@ -139,32 +151,36 @@ export interface DashboardProvisioning {
 }
 
 /**
- * The tenant's dashboard website, created on the first call, and the host
- * the dashboard was opened from accepted. Idempotent: an existing site keeps
- * its name and settings — an owner may rename or pause it like any other —
- * and a site an owner deleted comes back on the next dashboard visit.
+ * The tenant's dashboard website, created on the first call, and the vouched
+ * host accepted. Idempotent: an existing site keeps its name and settings — an
+ * owner may rename or pause it like any other. A site is created on the
+ * vouched host, else on the configured one; with neither, there is none yet.
  *
  * Snapshots follow `dashboardTracking.snapshots` (off by default: a capture
  * of an admin page stores the records it shows, so text is masked) until an
- * owner changes them; see `applyConfiguredSnapshots`.
+ * owner changes them; see `lagsConfiguration`.
  */
 export async function provisionDashboardWebsite(
   store: DashboardWebsiteStore,
   tenantId: string,
-  hostname: string,
+  hosts: DashboardHosts,
   config: DashboardTrackingConfig,
-): Promise<DashboardProvisioning> {
+): Promise<DashboardProvisioning | undefined> {
   const id = dashboardWebsiteId(tenantId);
   const existing = await store.get(id);
   if (existing) {
-    return refreshWebsite(store, existing, hostname, config);
+    return refreshWebsite(store, existing, hosts.vouched, config);
+  }
+  const domain = hosts.vouched ?? hosts.configured;
+  if (domain === undefined) {
+    return undefined;
   }
   const now = new Date();
   const website: Website = {
     _id: id,
     tenantId,
     name: config.websiteName,
-    domain: hostname,
+    domain,
     extraDomains: [],
     trackingEnabled: true,
     snapshotsEnabled: config.snapshots,
@@ -180,7 +196,7 @@ export async function provisionDashboardWebsite(
     if (!raced) {
       throw err;
     }
-    return refreshWebsite(store, raced, hostname, config);
+    return refreshWebsite(store, raced, hosts.vouched, config);
   }
   return { website, changed: true, snapshotsChanged: false };
 }

@@ -1,4 +1,5 @@
 const { randomUUID } = require("node:crypto");
+const { json } = require("node:stream/consumers");
 const { z } = require("zod");
 const { GetModel } = require("@antelopejs/interface-database-decorators");
 const { DEFAULT_TENANT_ID } = require("@antelopejs/interface-dms/constants");
@@ -113,9 +114,10 @@ async function fixture(method, path, body) {
           Promise.resolve(void entries.push({ path: entry, data })),
         /** @param {string} entry */
         addFile: (entry) => Promise.reject(new Error(`file entry ${entry}`)),
-        /** @param {string} entry */
-        addStream: (entry) =>
-          Promise.reject(new Error(`stream entry ${entry}`)),
+        /** @param {string} entry @param {import("node:stream").Readable} stream */
+        addStream: async (entry, stream) => {
+          entries.push({ path: entry, data: await json(stream) });
+        },
       };
       const contribution = await contributor.handler(
         tenantId,

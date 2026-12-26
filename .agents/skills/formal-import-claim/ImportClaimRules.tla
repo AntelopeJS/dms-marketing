@@ -24,7 +24,7 @@ CountedOnce ==
   \A d \in DaySet : namings[d] <= 1 /\ (namings[d] = 1 <=> d \in named)
 
 (* Once no call runs, the raw rows of a counted day come from one replay:*)
-(* a resume never discards a counted day's rows (replay.ts:261-268).     *)
+(* a resume never discards a counted day's rows (replay.ts:274-281).     *)
 StoredOnce ==
   Quiet => \A d \in named : Cardinality(raw[d]) <= 1
 
@@ -38,7 +38,7 @@ NothingLost ==
 DoneStaysDone == everDone => row = "done"
 
 (* A call whose import-row insert or fenced resume failed only answers   *)
-(* (import.ts:351-364, 312-336).                                         *)
+(* (import.ts:355-368, 316-340).                                         *)
 LoserWritesNothing ==
   \A c \in Calls :
     lost[c] => pc[c] \in {"readBack", "releaseSkip", "releaseFound", "releaseErr",

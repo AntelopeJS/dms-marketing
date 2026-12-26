@@ -2,11 +2,10 @@ const assert = require("node:assert/strict");
 const { mock } = require("node:test");
 const { setTimeout: sleep } = require("node:timers/promises");
 const test = it;
-const models = require("@antelopejs/interface-database-decorators/model");
 const { Logging } = require("@antelopejs/interface-core/logging");
 const { stop } = require("../dist/index");
 const { setConfig } = require("../dist/config");
-const { MarketingEventsModel } = require("../dist/db");
+const { MarketingEventsModel, MarketingSessionsModel } = require("../dist/db");
 const {
   ingestPreparedBatch,
   prepareEvents,
@@ -27,6 +26,7 @@ const {
   MAX_TITLE_LENGTH,
 } = require("../dist/types/constants");
 const { fakeCounts } = require("./helpers/counts-fake");
+const { mockModels } = require("./helpers/fake-models");
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -92,7 +92,9 @@ function fakeModels() {
       return docs.map((_, index) => `event-${first + index}`);
     },
   );
-  mock.method(models, "GetModel", () => sessions);
+  mockModels((Model) =>
+    Model === MarketingSessionsModel ? sessions : undefined,
+  );
 }
 
 /** A fresh visitor per test: the session cache outlives each case. */

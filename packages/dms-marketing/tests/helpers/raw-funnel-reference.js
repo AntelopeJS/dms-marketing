@@ -436,7 +436,7 @@ async function referenceTemplates(events, website, window) {
     .sort((a, b) => b[1] - a[1])
     .slice(0, 2)
     .map(([name]) => name);
-  return topEvents.map((name) => {
+  const templates = topEvents.map((name) => {
     const page = leadPage(sessions, name);
     return page
       ? {
@@ -451,6 +451,7 @@ async function referenceTemplates(events, website, window) {
           entering: sessionsByEvent.get(name) ?? 0,
         };
   });
+  return { templates, truncated: false };
 }
 
 module.exports = { referenceFunnelResults, referenceTemplates };

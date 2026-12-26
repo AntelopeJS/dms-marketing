@@ -2,7 +2,6 @@ const assert = require("node:assert/strict");
 const { mock } = require("node:test");
 const { gzipSync } = require("node:zlib");
 const test = it;
-const models = require("@antelopejs/interface-database-decorators/model");
 const { MongoClient } = require("mongodb");
 const {
   PageSnapshotsModel,
@@ -25,6 +24,7 @@ const {
   listDashboardWorkspaces,
   resolveWorkspaceScope,
 } = require("../dist/services/workspace-scope");
+const { mockModels } = require("./helpers/fake-models");
 const { EVENTS_COLLECTION } = require("./helpers/marketing-events");
 
 /**
@@ -383,17 +383,10 @@ describe("foreign backdrops", () => {
         captureRow("phone", 3000, "<p>Beta phone</p>"),
       ],
     };
-    mock.method(
-      models,
-      "GetModel",
-      /**
-       * @param {Parameters<typeof models.GetModel>[0]} Model
-       * @param {string} tenantId
-       */
-      (Model, tenantId) => {
-        assert.equal(Model, PageSnapshotsModel);
-        return { getByPath: async () => [...rows[tenantId]] };
-      },
+    mockModels((Model, tenantId) =>
+      Model === PageSnapshotsModel
+        ? { getByPath: async () => [...rows[tenantId]] }
+        : undefined,
     );
     try {
       const sites = [

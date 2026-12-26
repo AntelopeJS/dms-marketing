@@ -37,7 +37,7 @@ The upload passes these checks in order:
 5. The origin gate answers 403 for an undeclared host. Unlike collect, a request with neither `Origin` nor `Referer` is refused, because the capture's `fetch` always sends one.
 6. The bot filter, and a budget of `MAX_SNAPSHOTS_PER_WINDOW_PER_SOURCE` (3) uploads a minute per website and IP.
 7. The page URL's host must be one that the site declares, because the console's **Open** link uses the stored origin.
-8. The negotiation itself. The upload must return the token that was handed out for that website, path and layout to the same visitor (the same anonymous hash). That visitor's open session must sit on that path, as its last pageview, which the tracker sends before it negotiates. The token is spent on use.
+8. The negotiation itself. The upload must return the token that was handed out for that website, path and layout to the same visitor (the same anonymous hash). That visitor's open session must sit on that path, as its last pageview, which the tracker sends before it negotiates. The token is spent on use. The settings must also be those of the negotiation: the module reads the site's row again, before and after it stores the capture, and keeps none once snapshots are off or the text mask changed, on whichever instance the owner changed them.
 9. A site holds at most `MAX_SNAPSHOTS_PER_WEBSITE` (1000) captures. The cap blocks a new key only. Replacing an existing key is allowed.
 
 Refusals after the origin gate answer 200 with `accepted: false`.
@@ -81,6 +81,8 @@ After each measurement, the console asks the snapshot which requested anchors ha
 An element that exists but has no box at the width on screen is not missing. Clicks of every layout are drawn over one capture, and a phone-only menu sits undrawn in the desktop document. A responsive page that renders different elements per layout can still read as changed on another layout's snapshot. Switching the layout tells the two cases apart.
 
 The rollup caps anchored cells at `MAX_ANCHORED_HEATMAP_CELLS` (2000) and moves the least-clicked ones into the document grid. Selectors are only as stable as the page's class names. A build that hashes class names would otherwise create a new set per deploy until the response grew without bound. The document grid needs no cap, because its 50 by 50 cells bound it.
+
+The read itself holds at most `MAX_HELD_HEATMAP_CELLS` (20,000) cells. When the clicks fall in more, it applies the same cap and reads on. Every click still counts, but which cells keep their anchor is no longer exact, so the payload says `truncated` and the preview shows **Partial heatmap**.
 
 ### The snapshot frame
 

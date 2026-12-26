@@ -14,6 +14,7 @@ import type { StoredClickData } from "@/types";
 import {
   HEATMAP_DIVISIONS_PER_AXIS,
   MAX_ANCHORED_HEATMAP_CELLS,
+  MAX_HELD_HEATMAP_CELLS,
   SCROLL_DEPTH_SCALE,
 } from "@/types/constants";
 import { type QueryWindow, resolveQueryWindow } from "./period";
@@ -178,10 +179,10 @@ function cellOf(click: StoredClickData): MarketingHeatmapPoint {
 
 /**
  * Click heatmap of one path over an explicit, already-authorized website set.
- * The clicks are read oldest first and counted here, so memory holds the cells
- * and one page of clicks. An anchored cell keeps the document point of its
- * earliest click, and the cells stay in the order of theirs, the order the
- * anchored cap breaks weight ties in.
+ * The clicks are read oldest first and counted here, so memory holds one page of
+ * clicks and up to MAX_HELD_HEATMAP_CELLS cells. An anchored cell keeps the
+ * document point of its earliest click, and the cells stay in the order of
+ * theirs, the order the anchored cap breaks weight ties in.
  */
 export async function computeClickHeatmap(
   tenantId: string,
@@ -200,6 +201,7 @@ export async function computeClickHeatmap(
   });
   const cells = new Map<string, MarketingHeatmapPoint>();
   let totalClicks = 0;
+  let truncated = false;
   for await (const click of clicks) {
     const place = cellOf(click);
     const key = cellKey(place);
@@ -207,8 +209,12 @@ export async function computeClickHeatmap(
     cell.weight += 1;
     cells.set(key, cell);
     totalClicks += 1;
+    if (cells.size > MAX_HELD_HEATMAP_CELLS) {
+      capAnchoredCells(cells);
+      truncated = true;
+    }
   }
-  return heatmapOf(cells, totalClicks, false);
+  return heatmapOf(cells, totalClicks, truncated);
 }
 
 /**

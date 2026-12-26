@@ -60,6 +60,16 @@ function snapshots() {
  */
 async function capture(site, path, visitor = "visitor") {
   const token = await wantsSnapshot(site, path, DESKTOP, visitor);
+  return upload(site, path, visitor, token);
+}
+
+/**
+ * @param {Website} site
+ * @param {string} path
+ * @param {string} visitor
+ * @param {string | undefined} token
+ */
+async function upload(site, path, visitor, token) {
   assert.ok(token, `a capture of ${path} is wanted`);
   return storeSnapshot(
     site,
@@ -202,6 +212,77 @@ describe("the snapshot negotiation", () => {
       undefined,
     );
   });
+});
+
+/**
+ * An owner's change of the site, as the update route applies it.
+ * @param {Partial<Website>} change
+ */
+async function ownerSets(change) {
+  await realGetModel(WebsitesModel).update({ _id: SITE, ...change });
+  await deleteSnapshots(TENANT, SITE);
+}
+
+describe("a capture the owner's settings overtake", () => {
+  let currentPath = "/";
+  beforeEach(async () => {
+    mock.method(models, "GetModel", realGetModel);
+    mock.method(sessionize, "findOpenSession", async () => ({
+      exitUrl: currentPath,
+    }));
+    await website();
+    await ownerSets({ snapshotsEnabled: true, snapshotMaskText: false });
+  });
+  afterEach(async () => {
+    mock.restoreAll();
+    await ownerSets({ snapshotsEnabled: true, snapshotMaskText: false });
+  });
+
+  test("is kept when the owner changes nothing", async () => {
+    currentPath = "/unchanged";
+    assert.equal(await capture(await website(), currentPath), true);
+    assert.equal(await snapshots().countByWebsite(SITE), 1);
+  });
+
+  for (const { name, slug, change } of [
+    {
+      name: "masks the text",
+      slug: "mask",
+      change: { snapshotMaskText: true },
+    },
+    {
+      name: "turns snapshots off",
+      slug: "off",
+      change: { snapshotsEnabled: false },
+    },
+  ]) {
+    test(`is refused when the owner ${name} before the upload`, async () => {
+      const cached = await website();
+      currentPath = `/before-${slug}`;
+      const token = await wantsSnapshot(
+        cached,
+        currentPath,
+        DESKTOP,
+        "visitor",
+      );
+      await ownerSets(change);
+      assert.equal(await upload(cached, currentPath, "visitor", token), false);
+      assert.equal(await snapshots().countByWebsite(SITE), 0);
+    });
+
+    test(`is not kept when the owner ${name} during the upload`, async () => {
+      const cached = await website();
+      currentPath = `/during-${slug}`;
+      const model = snapshots();
+      const upsert = model.upsert.bind(model);
+      mock.method(model, "upsert", async (/** @type {PageSnapshot} */ row) => {
+        await ownerSets(change);
+        return upsert(row);
+      });
+      assert.equal(await capture(cached, currentPath), false);
+      assert.equal(await snapshots().countByWebsite(SITE), 0);
+    });
+  }
 });
 
 describe("the pages list's snapshot summary", () => {

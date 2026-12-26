@@ -28,15 +28,24 @@ MongoDB shares one `_id` space between the tenants of a table, so an `_id` that 
 
 The module registers three hooks in `construct()`, as `dms-saas` does (`src/hooks`):
 
-- `Hook.TENANT_DELETED` purges the tenant's events, rollups, sessions, page snapshots, funnels, member preferences and applied imports, then its websites. It calls `PurgeWorkspace` itself, because the DMS can use another event store than this module.
+- `Hook.TENANT_DELETED` deletes the tenant's websites, so the instance that runs the hook refuses their beacons from then on, and a running import stops before its next batch. Another instance can accept beacons for up to 30 seconds, until its cached websites expire. The hook then purges the tenant's events, rollups, sessions, page snapshots, funnels, member preferences and applied imports, and the websites again, because the dashboard can have provisioned its own in between. It calls `PurgeWorkspace` itself, because the DMS can use another event store than this module.
 - `Hook.USER_DELETED` forgets a deleted account's website selection in every workspace, those it had left included.
-- `Hook.TENANT_DATA_EXPORT` adds the tenant's websites, events, daily statistics and every row of its per-tenant tables in use to the workspace export: sessions, page snapshots, funnels, member preferences and imports. The daily statistics keep the row shape of 0.16.0, one row per website and UTC day. The DMS user-data contract (`assertUserDataContract`, run by `tests/user-data-contract.test.js`) fails on a per-tenant row the export leaves out.
+- `Hook.TENANT_DATA_EXPORT` adds the tenant's websites, events, daily statistics and every row of its per-tenant tables in use to the workspace export: sessions, page snapshots, funnels, member preferences and imports. Events, sessions and page snapshots go in files of their own, `events/<n>.json`, `sessions/<n>.json` and `snapshots/<n>.json`, in a folder beside the module's JSON file. Each file is a list of at most 5,000 rows, or of one snapshot. `parts` in the module's file gives the number of files of each, so a missing one shows. The module reads and writes one file at a time, whatever the traffic of the sites. The daily statistics keep the row shape of 0.16.0, one row per website and UTC day. The DMS user-data contract (`assertUserDataContract`, run by `tests/user-data-contract.test.js`) fails on a per-tenant row the export leaves out.
 
 ## Website deletion and purge
 
-`DELETE /websites/:id` purges the site's tracking data (events, sessions, rollup, page snapshots and applied imports) before it removes the row (`services/tenant-website.ts`). This matters beyond tidiness. The retention prune finds tenants through the websites table, so rows left behind by a tenant's last site would survive every retention pass. The site's funnel definitions and their A/B splits are deleted too, because without their website nobody could list or compute them.
+`DELETE /websites/:id` purges the site's tracking data (events, sessions, rollup, page snapshots and applied imports) before it removes the row (`services/tenant-website.ts`). The site's funnel definitions and their A/B splits are deleted too, because without their website nobody could list or compute them.
 
 `POST /websites/:id/purge` with `scope: "all"` runs the same purge but keeps the row and the funnels (`purgeWebsiteCollectedData`). With `scope: "heatmaps"` it deletes only clicks, scroll depths and page snapshots. A purge also drops the site's cached sessions, so a returning visitor opens a new one.
+
+These two routes and the heatmap reset (`DELETE /stats/heatmap`) hold the website's import claim while they delete, the row `<websiteId>:` that `ImportAnalytics` also takes (`withoutImports`), so an import and a purge or deletion never run together:
+
+- While an import runs, they answer 409 and delete nothing. The holder of the claim replaces its token every 5 seconds, and the route answers as soon as it sees a new one.
+- A claim whose token stays the same for 30 seconds belongs to an import that stopped. The route deletes that claim and goes on, so such a request takes 30 seconds longer. A proxy in front of the API must allow for it.
+- An import that starts while they delete rejects. It reads the website again once it holds the claim, so it also rejects when the website was deleted in between.
+- If the process dies during a purge, its claim stays, and imports into the website reject until someone runs the purge or the deletion again.
+
+The deletion of a workspace does not take the claim, and runs during an import. The import reads its website before each batch, before each append of raw events and before it stores a day's statistics, so it stops there once the website is gone. A batch under way at that moment can still store its rows, which the hourly job deletes (see [Retention runs every hour](#retention-runs-every-hour)). The expiry of old rows does not take the claim either.
 
 The dashboard's own site is never deleted, and a delete answers 409. Provisioning would only create it again.
 
@@ -45,6 +54,16 @@ The dashboard's own site is never deleted, and a delete answers 409. Provisionin
 An hourly cron prunes rows past their retention (`src/services/prune.ts`, scheduled in `src/index.ts`). Sessions follow the statistics retention. Page snapshots follow the shorter of the snapshot retention and the raw-event retention. The funnel trails that 0.16.0 left follow the raw-event retention. Every instance runs the pass.
 
 The raw events and the daily rollups are not part of this pass. The stream and the two rollups declare retentions that read the settings row, and the event store applies them once a day. A raw event or a day of statistics can therefore outlive its retention by up to a day.
+
+The same job then deletes the rows that name a website that no longer exists, in every tenant instance the database lists (`src/services/leftovers.ts`). A deleted workspace stays in that list, and the expiry above does not reach it, because it finds tenants through the websites table. Such rows come from a batch that was under way while a workspace was deleted. Releases up to 0.17.0 left more of them. The pass never deletes a row of a website that exists or is being created:
+
+- It reads the website ids of the rows first, and the websites after. A website exists before its first row, so one created in between is found.
+- It takes the import claim of each missing website, as a purge does, and reads the website again under it. No import can then write into an id that is declared again.
+- It keeps events, statistics, sessions, snapshots and funnels dated yesterday or today (UTC), which a website declared again could have written. A later pass deletes them.
+- It logs one info line for each missing website, with the workspace and website ids, before it deletes.
+- A read that fails ends the pass of that tenant, with nothing deleted, and is logged. The next hour tries again.
+
+In a tenant that still has websites, the pass does not search the raw events alone, since that would read all of them. It deletes the raw events of a missing website that a session, a day of statistics or another row names, and the raw-event retention ends the others.
 
 Sessions and snapshots are different, because a row can become active again under the same ID. Their cleanup reads only the expired IDs and dates, then calls `atomicMutation` with `deleteIfEqual` on the observed `lastSeenAt` or `capturedAt` (`src/db/models/retention.ts`). The database adapter must compare the date and delete the scoped ID atomically. A predicate inside a generic range-delete statement does not give that guarantee on every backend. Date equality is enough for a fixed cutoff, so no revision counter or general ABA guarantee is needed. Only an `applied` result counts as a deletion. An `unknown` result stops that cleanup with an error, with no retry and no fallback to an unconditional delete.
 

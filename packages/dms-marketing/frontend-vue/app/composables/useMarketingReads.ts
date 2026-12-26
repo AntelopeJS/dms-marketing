@@ -27,7 +27,7 @@ import type {
   MarketingConnectionStatus,
   MarketingFunnelListItem,
   MarketingFunnelSuggestions,
-  MarketingFunnelTemplate,
+  MarketingFunnelTemplates,
   MarketingHeatmap,
   MarketingHeatmapData,
   MarketingPageSnapshotResponse,
@@ -148,8 +148,8 @@ export function usePageInventory(
 export function useFunnelTemplates(
   websiteId: MaybeRefOrGetter<string | undefined>,
   period: MaybeRefOrGetter<MarketingPeriod>,
-): ApiDataResult<MarketingFunnelTemplate[]> {
-  return useApiData<MarketingFunnelTemplate[]>(
+): ApiDataResult<MarketingFunnelTemplates> {
+  return useApiData<MarketingFunnelTemplates>(
     () =>
       toValue(websiteId)
         ? periodRead('/api/marketing/funnels/templates', period)

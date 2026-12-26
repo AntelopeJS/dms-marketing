@@ -1,16 +1,22 @@
 const assert = require("node:assert/strict");
+const { mock } = require("node:test");
+const { json } = require("node:stream/consumers");
 const test = it;
 const {
   GetModel,
   Table,
 } = require("@antelopejs/interface-database-decorators");
 const { GetRegisteredHooks, Hook } = require("@antelopejs/interface-dms/hooks");
+const { EnsureWebsite } = require("@antelopejs/interface-dms-marketing");
 const {
   assertUserDataContract,
 } = require("@antelopejs/interface-dms/user-data-contract");
 const {
   MarketingCountsModel,
   MarketingPreferencesModel,
+  MarketingSessionsModel,
+  PageSnapshotsModel,
+  WebsitesModel,
 } = require("../dist/db");
 const { byDimension } = require("../dist/types");
 const tables = require("../dist/db/tables");
@@ -23,6 +29,8 @@ const { eventStream, storedEvents } = require("./helpers/marketing-events");
 const CONTRACT_TIMEOUT_MS = 120_000;
 const DAY_MS = 86_400_000;
 const PICKED_WEBSITE = "user-data-contract-website";
+/** The most events or sessions a file of the workspace export holds. */
+const ROWS_PER_FILE = 5000;
 /**
  * The export holds the daily statistics of this stream, not its events: they
  * are kept 2 days and the statistics hold what they add.
@@ -80,33 +88,86 @@ describe("the user data contract", () => {
       unexportedStreams: UNEXPORTED_STREAMS,
     });
   });
+});
 
-  test("exports every raw event of the workspace, which no table holds", async () => {
+describe("the workspace export", () => {
+  test("holds the events, sessions and snapshots of the workspace in files of a bounded size, and counts them", async () => {
     const tenantId = "user-data-contract-events";
+    const websiteId = "user-data-contract-website";
     const timestamp = new Date();
     await eventStream(tenantId).append(
-      ["/a", "/b"].map((url) => ({
-        websiteId: "user-data-contract-website",
+      Array.from({ length: ROWS_PER_FILE + 1 }, (_, index) => ({
+        websiteId,
         timestamp,
         day: Math.floor(+timestamp / DAY_MS) * DAY_MS,
         kind: "pageview",
         sessionId: "user-data-contract-session",
         visitorId: "user-data-contract-visitor",
+        url: `/${index}`,
+      })),
+    );
+    await GetModel(MarketingSessionsModel, tenantId).insert(
+      Array.from({ length: ROWS_PER_FILE + 1 }, (_, index) => ({
+        _id: `export-session-${index}`,
+        websiteId,
+        startedAt: timestamp,
+        lastSeenAt: timestamp,
+      })),
+    );
+    await GetModel(PageSnapshotsModel, tenantId).insert(
+      ["/a", "/b"].map((url) => ({
+        _id: `export-snapshot-${url}`,
+        websiteId,
         url,
+        capturedAt: timestamp,
+        html: "",
       })),
     );
     const [marketing] = GetRegisteredHooks(Hook.TENANT_DATA_EXPORT).filter(
       ({ handler }) => handler.name === "exportTenantMarketingData",
     );
-    const { data } = await marketing.handler(tenantId);
-    const stored = await storedEvents(tenantId);
-    assert.deepEqual(data.events, stored);
+    /** @type {Map<string, { _id: string }[]>} */
+    const files = new Map();
+    const { data } = await marketing.handler(
+      tenantId,
+      {
+        /** @param {string} path @param {import("node:stream").Readable} stream */
+        async addStream(path, stream) {
+          files.set(path, await json(stream));
+        },
+      },
+      new AbortController().signal,
+    );
     assert.deepEqual(
-      stored.map((event) => event.url),
-      ["/a", "/b"],
+      [...files].map(([path, rows]) => [path, rows.length]),
+      [
+        ["events/1.json", ROWS_PER_FILE],
+        ["events/2.json", 1],
+        ["sessions/1.json", ROWS_PER_FILE],
+        ["sessions/2.json", 1],
+        ["snapshots/1.json", 1],
+        ["snapshots/2.json", 1],
+      ],
+    );
+    assert.deepEqual(data.parts, { events: 2, sessions: 2, snapshots: 2 });
+    const exported = [...files.values()].flat().map((row) => row._id);
+    const stored = await storedEvents(tenantId);
+    assert.deepEqual(
+      new Set(exported),
+      new Set([
+        ...stored.map((event) => event._id),
+        ...Array.from(
+          { length: ROWS_PER_FILE + 1 },
+          (_, index) => `export-session-${index}`,
+        ),
+        "export-snapshot-/a",
+        "export-snapshot-/b",
+      ]),
     );
   });
+});
 
+describe("the deletion of a workspace", () => {
   test("deletes the raw events, counts and rollup rows of a deleted workspace, and none of another's", async () => {
     const websiteId = "user-data-contract-website";
     const today = Math.floor(Date.now() / DAY_MS) * DAY_MS;
@@ -167,5 +228,53 @@ describe("the user data contract", () => {
         ],
       },
     ]);
+  });
+
+  test("refuses the beacons that arrive while it runs, and after it", async () => {
+    const tenantId = "beacons-while-deleted";
+    const domain = "beacons-while-deleted.example";
+    await EnsureWebsite({ id: tenantId, tenantId, name: domain, domain });
+    const visit = async () => {
+      const response = await fetch(
+        `${process.env.TEST_API_URL}/api/marketing/collect`,
+        {
+          method: "POST",
+          headers: {
+            origin: `https://${domain}`,
+            "user-agent": "Mozilla/5.0 (X11; Linux x86_64) Firefox/140.0",
+          },
+          body: JSON.stringify({
+            website: tenantId,
+            events: [
+              { kind: "pageview", url: `https://${domain}/`, ts: Date.now() },
+            ],
+          }),
+        },
+      );
+      return response.status;
+    };
+    const statuses = [await visit()];
+    let reads = 0;
+    const listing = mock.method(
+      WebsitesModel.prototype,
+      "listIdsByTenant",
+      async () => {
+        reads += 1;
+        if (reads === 2) statuses.push(await visit());
+        return [tenantId];
+      },
+    );
+    const [marketing] = GetRegisteredHooks(Hook.TENANT_DELETED).filter(
+      ({ handler }) => handler.name === "purgeTenantMarketingData",
+    );
+    try {
+      await marketing.handler(tenantId);
+    } finally {
+      listing.mock.restore();
+    }
+    statuses.push(await visit());
+
+    assert.deepEqual(statuses, [200, 404, 404]);
+    assert.deepEqual(await storedEvents(tenantId), []);
   });
 });

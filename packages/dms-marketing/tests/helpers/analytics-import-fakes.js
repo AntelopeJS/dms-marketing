@@ -1,6 +1,5 @@
 const { mock } = require("node:test");
 const { DuplicateKeyError } = require("@antelopejs/interface-database");
-const models = require("@antelopejs/interface-database-decorators/model");
 const { setConfig } = require("../../dist/config");
 const {
   FunnelsModel,
@@ -11,6 +10,7 @@ const {
   WebsitesModel,
 } = require("../../dist/db");
 const { fakeCounts } = require("./counts-fake");
+const { mockModels } = require("./fake-models");
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
@@ -273,11 +273,7 @@ function fakeModels() {
       },
     ],
   ]);
-  mock.method(
-    models,
-    "GetModel",
-    /** @param {unknown} Model */ (Model) => byModel.get(Model),
-  );
+  mockModels((Model) => byModel.get(Model));
 }
 
 /**
@@ -383,8 +379,7 @@ function useFakeModels() {
   });
 
   afterEach(() => {
-    mock.restoreAll();
-    mock.timers.reset();
+    mock.reset();
     setConfig();
   });
 }

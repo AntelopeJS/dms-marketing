@@ -12,6 +12,15 @@ export class FunnelsModel extends BasicDataModel(Funnel, funnelsTableName) {
     return this.table.getAll(websiteId, "websiteId").delete().run();
   }
 
+  /** Deletes the funnels of a website dated before `cutoff`. */
+  async deleteByWebsiteBefore(websiteId: string, cutoff: Date): Promise<void> {
+    await this.table
+      .getAll([websiteId], "websiteId")
+      .filter((doc) => doc.key("updatedAt").lt(cutoff))
+      .delete()
+      .run();
+  }
+
   async listByWebsite(websiteId: string): Promise<Funnel[]> {
     return this.table
       .getAll(websiteId, "websiteId")

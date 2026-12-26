@@ -141,6 +141,9 @@ async function ownerFinished(
  * stays silent long enough to take the claim over and resume.
  *
  * @param claimRow The reserved claim row, without its token
+ * @param watchesAny Whether to watch any holder and to delete the claim of one
+ * that stopped, which leaves the row naming its holder. A removal does, also when
+ * the holder's import is done: it deletes the row that says so
  */
 export async function acquireClaim(
   imports: MarketingImportsModel,
@@ -156,6 +159,7 @@ export async function acquireClaim(
     | "startedAt"
     | "ledgered"
   >,
+  watchesAny = false,
 ): Promise<ClaimAttempt> {
   const token = randomUUID();
   const held = (current: string): ClaimAttempt => ({
@@ -178,17 +182,57 @@ export async function acquireClaim(
     }
     if (!owner?.claimToken) throw failure;
     if (owner.claimToken === token) return held(token);
-    if (await ownerFinished(imports, owner)) {
+    if (!watchesAny && (await ownerFinished(imports, owner))) {
       await imports.releaseClaim(owner._id, owner.claimToken).catch(() => {});
-    } else if (owner.importId !== claimRow.importId || !owner.ledgered) {
+    } else if (
+      !watchesAny &&
+      (owner.importId !== claimRow.importId || !owner.ledgered)
+    ) {
       return { kind: "owned", owner };
     } else {
       const seen = await watchClaim(imports, owner);
       if (seen === "renewed") return { kind: "owned", owner };
-      if (seen === "stopped") {
+      if (seen === "stopped" && watchesAny) {
+        await imports.releaseClaim(owner._id, owner.claimToken).catch(() => {});
+      } else if (seen === "stopped") {
         const taken = await imports.swapClaim(owner._id, owner.claimToken);
         return taken ? held(taken) : { kind: "owned", owner };
       }
     }
   }
+}
+
+/** Whether a purge or a deletion holds the claim, which no import id names. */
+export function isRemovalClaim(owner: MarketingImport): boolean {
+  return owner.importId === "";
+}
+
+/**
+ * Claims the website for a purge or a deletion, so that no import writes into it
+ * meanwhile: an import finds a holder that does not run its own id, and is
+ * refused. Any holder found is watched, so one that stopped never keeps an owner
+ * from removing data.
+ *
+ * @returns `unseen` when a row the tenant cannot read takes the claim's id: no
+ * import of the tenant can claim the website either
+ */
+export function claimForRemoval(
+  imports: MarketingImportsModel,
+  websiteId: string,
+): Promise<ClaimAttempt> {
+  return acquireClaim(
+    imports,
+    {
+      _id: `${websiteId}:`,
+      websiteId,
+      importId: "",
+      status: "running",
+      sessions: 0,
+      events: 0,
+      dropped: 0,
+      startedAt: new Date(),
+      ledgered: true,
+    },
+    true,
+  );
 }

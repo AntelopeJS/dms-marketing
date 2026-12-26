@@ -9,7 +9,6 @@ const {
 const {
   DrainSchemaInitializations,
 } = require("@antelopejs/mongodb/dist/schema-initialization");
-const models = require("@antelopejs/interface-database-decorators/model");
 const { MongoClient } = require("mongodb");
 const {
   PageSnapshotsModel,
@@ -29,7 +28,9 @@ const { clickDataSchema } = require("../dist/types/events");
 const {
   HEATMAP_DIVISIONS_PER_AXIS,
   MAX_ANCHORED_HEATMAP_CELLS,
+  MAX_HELD_HEATMAP_CELLS,
 } = require("../dist/types/constants");
+const { mockModels } = require("./helpers/fake-models");
 const { EVENTS_COLLECTION } = require("./helpers/marketing-events");
 
 /** @typedef {import("../dist/db").MarketingEvent} MarketingEvent */
@@ -106,7 +107,7 @@ async function useHeatmapModels() {
   await deleteEvents();
   await snapshots().deleteMany({});
   const model = new PageSnapshotsModel(instance);
-  mock.method(models, "GetModel", () => model);
+  mockModels((Model) => (Model === PageSnapshotsModel ? model : undefined));
 }
 
 afterEach(() => mock.restoreAll());
@@ -387,5 +388,52 @@ test("the click heatmap counts every click of the window, past the 50,000 rows a
   assert.deepStrictEqual(
     heatmap.points.map((point) => point.weight).sort((a, b) => a - b),
     [25_000, 25_001],
+  );
+});
+
+test("a page clicked in more places than one read holds keeps its hottest elements, counts every click and says it is partial", async () => {
+  await useHeatmapModels();
+  const start = Date.now() - 24 * 60 * 60 * 1000;
+  /** @param {string} selector */
+  const on = (selector) => ({ x: 0.5, y: 0.5, selector, ox: 0.5, oy: 0.5 });
+  const selectors = [
+    ...Array.from({ length: 30 }, () => "#buy"),
+    ...Array.from(
+      { length: MAX_HELD_HEATMAP_CELLS * 2 },
+      (_, index) => `#once-${index}`,
+    ),
+    ...Array.from({ length: 20 }, () => "#buy"),
+    ...Array.from({ length: 10 }, () => "#late"),
+  ];
+  await events().insertMany(
+    selectors.map((selector, index) =>
+      event(`c${index}`, "click", "/a", {
+        timestamp: new Date(start + index),
+        data: on(selector),
+      }),
+    ),
+  );
+
+  const heatmap = await computeClickHeatmap(
+    TENANT,
+    [SITE],
+    "/a",
+    trailingWindow(7),
+  );
+
+  /** @param {string} selector */
+  const weightOf = (selector) =>
+    heatmap.points.find((point) => point.anchor?.selector === selector)?.weight;
+  assert.equal(heatmap.truncated, true);
+  assert.equal(heatmap.totalClicks, selectors.length);
+  assert.equal(
+    heatmap.points.reduce((sum, point) => sum + point.weight, 0),
+    selectors.length,
+  );
+  assert.equal(weightOf("#buy"), 50);
+  assert.equal(weightOf("#late"), 10);
+  assert.equal(
+    heatmap.points.filter((point) => point.anchor).length,
+    MAX_ANCHORED_HEATMAP_CELLS,
   );
 });

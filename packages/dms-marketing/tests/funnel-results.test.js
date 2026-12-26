@@ -12,7 +12,10 @@ const {
   funnelTemplates,
   periodResults,
 } = require("../dist/services/funnels");
-const { MAX_COLLECT_BATCH_SIZE } = require("../dist/types/constants");
+const {
+  MAX_COLLECT_BATCH_SIZE,
+  MAX_TEMPLATE_JOURNEY_ENTRIES,
+} = require("../dist/types/constants");
 const {
   WINDOWS,
   at,
@@ -23,7 +26,7 @@ const {
   assertSameAsReference,
   useRealModels,
 } = require("./helpers/funnel-checks");
-const { eventStream } = require("./helpers/marketing-events");
+const { eventStream, storedEvents } = require("./helpers/marketing-events");
 const { referenceFunnelResults } = require("./helpers/raw-funnel-reference");
 
 const TENANT = "funnel-results";
@@ -210,22 +213,25 @@ describe("funnel results over sessions that skip, repeat and reorder steps", () 
         ["bold", 5, 3],
       ],
     );
-    assert.deepEqual(await funnelTemplates(live.website, whole), [
-      {
-        steps: [
-          { kind: "url", value: "/landing" },
-          { kind: "custom", value: "buy" },
-        ],
-        entering: 14,
-      },
-      {
-        steps: [
-          { kind: "url", value: "/zeta" },
-          { kind: "custom", value: "subscribe" },
-        ],
-        entering: 1,
-      },
-    ]);
+    assert.deepEqual(await funnelTemplates(live.website, whole), {
+      templates: [
+        {
+          steps: [
+            { kind: "url", value: "/landing" },
+            { kind: "custom", value: "buy" },
+          ],
+          entering: 14,
+        },
+        {
+          steps: [
+            { kind: "url", value: "/zeta" },
+            { kind: "custom", value: "subscribe" },
+          ],
+          entering: 1,
+        },
+      ],
+      truncated: false,
+    });
   });
 
   test("collected and older events read as the whole raw window does", async () => {
@@ -362,6 +368,149 @@ describe("a step that matches more paths than one read filters on", () => {
       await Promise.all(
         funnels.map((funnel) => funnelResultsIn(funnel, TENANT, WINDOWS[0])),
       ),
+    );
+  });
+});
+
+/**
+ * @param {string} websiteId
+ * @param {string} sessionId
+ * @param {number} time
+ * @param {{ url: string, name?: string }} event
+ */
+const stored = (websiteId, sessionId, time, { url, name }) => ({
+  websiteId,
+  timestamp: new Date(time),
+  day: Math.floor(time / DAY) * DAY,
+  kind: name ? "custom" : "pageview",
+  sessionId,
+  visitorId: sessionId,
+  url,
+  name,
+});
+
+/** @typedef {ReturnType<typeof eventStream>} EventStream */
+
+/**
+ * @param {object | null} value
+ * @returns {value is EventStream}
+ */
+const isStream = (value) =>
+  value !== null && "aggregate" in value && "export" in value;
+
+/** Records what the module asks of the event store, to tell the rows it gets back. */
+function watchReads() {
+  const stream = Reflect.getPrototypeOf(eventStream(TENANT));
+  if (!isStream(stream)) {
+    throw new Error("the event stream has no aggregate and export to watch");
+  }
+  const aggregates = mock.method(stream, "aggregate").mock;
+  const exports = mock.method(stream, "export").mock;
+  return async () => {
+    const exported = exports.calls.map((call) => call.arguments[0]);
+    const answers = await Promise.all([
+      ...aggregates.calls.map((call) => call.result),
+      ...exported.map((query) => storedEvents(TENANT, query)),
+    ]);
+    return answers.reduce((rows, answer) => rows + (answer?.length ?? 0), 0);
+  };
+}
+
+describe("a site with far more paths than a funnel names", () => {
+  useRealModels();
+  const websiteId = "funnel-results-many-paths";
+  const unrelated = 1000;
+
+  before(async () => {
+    const paths = [
+      "/",
+      "/pricing",
+      "/Pricing/",
+      "/fr/pricing",
+      ...Array.from({ length: unrelated }, (_, index) => `/page-${index}`),
+    ];
+    await eventStream(TENANT).append(
+      paths.map((url, index) =>
+        stored(websiteId, `paths-${index}`, at(index / 100), { url }),
+      ),
+    );
+  });
+
+  for (const { value, matches, rows } of [
+    { value: "/pricing", matches: 2, rows: 3 },
+    { value: "/pric*", matches: 2, rows: 3 },
+    { value: "/", matches: 1, rows: 1 },
+  ]) {
+    test(`reads what the step ${value} can match, and counts every event`, async () => {
+      const rowsRead = watchReads();
+      const { computation } = await funnelResultsIn(
+        {
+          websiteId,
+          steps: [{ kind: "url", value }],
+          conversionWindowMs: DAY,
+          experiment: null,
+        },
+        TENANT,
+        WINDOWS[0],
+      );
+      assert.equal(computation.events, unrelated + 4);
+      assert.equal(computation.steps[0].matches, matches);
+      assert.equal(await rowsRead(), rows);
+    });
+  }
+});
+
+describe("funnel templates of a period with more journeys than one read keeps", () => {
+  useRealModels();
+  const websiteId = "funnel-results-many-journeys";
+  const crowd = MAX_TEMPLATE_JOURNEY_ENTRIES / 2;
+  const [first, during, last] = [at(0), at(10), at(20)];
+
+  /** @param {{ sessions: number, from: number, url: string, name: string }} group */
+  const converting = ({ sessions, from, url, name }) =>
+    Array.from({ length: sessions }, (_, index) => [
+      stored(websiteId, `${name}-${index}`, from + index, { url }),
+      stored(websiteId, `${name}-${index}`, from + 1000, { url, name }),
+    ]).flat();
+
+  before(async function () {
+    this.timeout(60_000);
+    const events = [
+      ...converting({ sessions: 3, from: first, url: "/early", name: "early" }),
+      ...Array.from({ length: crowd }, (_, index) =>
+        stored(websiteId, `crowd-${index}`, during + index, {
+          url: `/page-${index}`,
+        }),
+      ),
+      ...converting({ sessions: 9, from: last, url: "/late", name: "late" }),
+    ];
+    for (let from = 0; from < events.length; from += 10_000) {
+      await eventStream(TENANT).append(events.slice(from, from + 10_000));
+    }
+  });
+
+  after(() => new MarketingEventsModel(TENANT).deleteByWebsite(websiteId));
+
+  /** @param {string} name @param {number} entering */
+  const template = (name, entering) => ({
+    steps: [
+      { kind: "url", value: `/${name}` },
+      { kind: "custom", value: name },
+    ],
+    entering,
+  });
+
+  test("come from its first sessions, and say so", async function () {
+    this.timeout(60_000);
+    const website = { _id: websiteId, tenantId: TENANT };
+    const [whole] = WINDOWS;
+    assert.deepEqual(await funnelTemplates(website, whole), {
+      templates: [template("early", 3)],
+      truncated: true,
+    });
+    assert.deepEqual(
+      await funnelTemplates(website, { ...whole, since: new Date(last) }),
+      { templates: [template("late", 9)], truncated: false },
     );
   });
 });

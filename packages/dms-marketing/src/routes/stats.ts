@@ -46,7 +46,10 @@ import {
   readScopedPageSnapshot,
   summarizeScopedSnapshots,
 } from "@/services/snapshots";
-import { requireTenantWebsite } from "@/services/tenant-website";
+import {
+  requireTenantWebsite,
+  withoutImports,
+} from "@/services/tenant-website";
 import {
   listDashboardWorkspaces,
   resolveWorkspaceScope,
@@ -505,6 +508,7 @@ export class StatsController extends Controller(`${API_BASE_PATH}/stats`) {
    * a surprise. Without `path` the whole site's click and scroll history goes
    * — the "pages were redesigned" case the reset exists for; a blank `path`
    * is refused rather than read as "no path". Answers `{events, snapshots}`
+   * deleted, or 409 while an analytics import runs for the site, with nothing
    * deleted.
    */
   @Delete("heatmap")
@@ -518,6 +522,8 @@ export class StatsController extends Controller(`${API_BASE_PATH}/stats`) {
       context,
       queryString(website),
     );
-    return resetHeatmapEvents(websiteDoc.tenantId, websiteDoc._id, path);
+    return withoutImports(websiteDoc, () =>
+      resetHeatmapEvents(websiteDoc.tenantId, websiteDoc._id, path),
+    );
   }
 }

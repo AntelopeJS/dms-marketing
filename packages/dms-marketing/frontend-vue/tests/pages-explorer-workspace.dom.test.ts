@@ -66,14 +66,15 @@ function read(url: MaybeRefOrGetter<string | null>) {
 
 /** The UI parts as their slots; the workspace selector forwards its model updates. */
 function part(name: string) {
-  const stub: FunctionalComponent<
-    Record<string, never>,
-    ['update:modelValue']
-  > = (_props, { slots, emit }) =>
+  const stub: FunctionalComponent<{ to?: string }, ['update:modelValue']> = (
+    { to },
+    { slots, emit },
+  ) =>
     h(
       'div',
       {
         'data-part': name,
+        'data-to': to,
         onPick: (event: CustomEvent<string>) =>
           emit('update:modelValue', event.detail),
       },
@@ -97,7 +98,7 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-async function mountExplorer(): Promise<HTMLElement> {
+async function mountExplorer(path = '/pricing'): Promise<HTMLElement> {
   const globals = {
     useApiData: read,
     usePeriodScope: () =>
@@ -123,7 +124,7 @@ async function mountExplorer(): Promise<HTMLElement> {
     configurable: true,
     value: () => ({ matches: false }),
   })
-  setDmsRouteQuery({ path: '/pricing' })
+  setDmsRouteQuery({ path })
   const website: ContextWebsite = {
     id: 'acme-shop',
     name: 'Acme Shop',
@@ -181,5 +182,25 @@ describe('the pages explorer', () => {
     await settle()
     expect(header()).not.toContain('4,321')
     expect(header()).not.toContain('page.marketing.pages.views_unit')
+  })
+  it.each([
+    ['/pricing', 'https://shop.example.com/pricing'],
+    ['/caf%C3%A9/', 'https://shop.example.com/caf%C3%A9/'],
+    [
+      '//other.example/pricing',
+      'https://shop.example.com//other.example/pricing',
+    ],
+    [
+      '/\\other.example/pricing',
+      'https://shop.example.com//other.example/pricing',
+    ],
+    ['https://other.example/pricing', undefined],
+    ['javascript:void(0)', undefined],
+    ['blob:https://shop.example.com/pricing', undefined],
+    ['pricing', undefined],
+  ])('opens %s on the origin of the site, or nowhere', async (path, to) => {
+    const root = await mountExplorer(path)
+    const link = root.querySelector<HTMLElement>('section header p [data-to]')
+    expect(link?.dataset.to).toBe(to)
   })
 })

@@ -61,7 +61,7 @@ async function counts(ctx, site) {
 export const journeys = [
   {
     id: "the-workspace-export-holds-the-websites-funnels-rollups-and-captures",
-    title: "the TENANT_DATA_EXPORT contribution is the marketing module's websites and what it holds of the tenant: events, sessions, page snapshots, daily statistics, funnels, member preferences and imports",
+    title: "the TENANT_DATA_EXPORT contribution is the marketing module's websites and what it holds of the tenant: daily statistics, funnels, member preferences and imports, with the events, sessions and page snapshots in files beside it",
     entryPoint: "Hook.TENANT_DATA_EXPORT",
     async run(/** @type {Ctx} */ ctx) {
       const site = await workspace(ctx, "exported");
@@ -70,11 +70,13 @@ export const journeys = [
       const contribution = pick(mine, "contribution", "data");
       const data = isRow(contribution) ? contribution : {};
       const of = (/** @type {string} */ key) => list(data, key);
+      const files = list(mine, "entries");
+      const filed = (/** @type {string} */ name) => files.filter((file) => text(file, "path").startsWith(`${name}/`)).flatMap((file) => list(file, "data"));
       await ctx.verify("the marketing contribution", [
         check("the module contributes under the id marketing", mine !== undefined, list(answer.body, "contributions").map((entry) => pick(entry, "contribution", "moduleId"))),
-        same("its parts: the websites and what the module holds", Object.keys(data).sort(), ["events", "funnels", "imports", "preferences", "sessions", "snapshots", "statistics", "websites"]),
-        check("the events of the website", of("events").some((row) => row.websiteId === site.id), of("events").length),
-        check("the sessions of the website", of("sessions").some((row) => row.websiteId === site.id), of("sessions").length),
+        same("its parts: the websites and what the module holds", Object.keys(data).sort(), ["funnels", "imports", "parts", "preferences", "statistics", "websites"]),
+        same("the files beside it, which parts counts", [files.map((file) => text(file, "path")), pick(data, "parts")], [["events/1.json", "sessions/1.json", "snapshots/1.json"], { events: 1, sessions: 1, snapshots: 1 }]),
+        ...["events", "sessions", "snapshots"].map((name) => check(`the ${name} of the website`, filed(name).some((row) => row.websiteId === site.id), filed(name).length)),
         check("the website", of("websites").some((row) => idOf(row) === site.id), of("websites").map(idOf)),
         check("the funnel with its steps", of("funnels").some((row) => idOf(row) === "default:exported" && Array.isArray(row.steps) && row.steps.length === 2), of("funnels").map(idOf)),
         check("the rollups of the website", of("statistics").some((row) => row.websiteId === site.id), of("statistics").length),

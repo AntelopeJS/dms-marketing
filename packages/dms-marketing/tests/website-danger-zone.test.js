@@ -28,6 +28,7 @@ const {
   purgeWebsiteCollectedData,
 } = require("../dist/services/tenant-website");
 const { websiteDeletionImpact } = require("../dist/services/website-report");
+const { mockModels } = require("./helpers/fake-models");
 const {
   eventStream,
   ofWebsite,
@@ -60,7 +61,11 @@ const status = (code) => (error) => error.getStatus() === code;
 
 /**
  * @typedef {abstract new (...args: never[]) => unknown} ModelClass
- * @typedef {{ deleteByWebsite(): Promise<number> }} FakeTable
+ * @typedef {{
+ *   deleteByWebsite(): Promise<number>,
+ *   insert?(): Promise<void>,
+ *   releaseClaim?(): Promise<void>,
+ * }} FakeTable
  * @typedef {{ _id: string, tenantId: string, name: string }} FakeSite
  * @typedef {{
  *   get(id: string): Promise<FakeSite | undefined>,
@@ -100,7 +105,14 @@ function fakeStore() {
     [MarketingSessionsModel, table("sessions")],
     [WebsiteStatisticsModel, table("oldDays")],
     [PageSnapshotsModel, table("snapshots")],
-    [MarketingImportsModel, table("imports")],
+    [
+      MarketingImportsModel,
+      {
+        ...table("imports"),
+        insert: async () => {},
+        releaseClaim: async () => {},
+      },
+    ],
     [FunnelsModel, table("funnels")],
     [
       WebsitesModel,
@@ -112,9 +124,7 @@ function fakeStore() {
       },
     ],
   ]);
-  /** @param {ModelClass} model */
-  const fakeGetModel = (model) => byModel.get(model);
-  mock.method(models, "GetModel", fakeGetModel);
+  mockModels((Model) => byModel.get(Model));
   mock.method(MarketingEventsModel.prototype, "deleteByWebsite", () =>
     table("events").deleteByWebsite(),
   );

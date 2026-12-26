@@ -30,6 +30,7 @@ const {
 const { applySettingsForm } = require("../dist/services/settings");
 const { byDimension } = require("../dist/types");
 const { TOP_MAPS_RETENTION_DAYS } = require("../dist/types/constants");
+const { mockModels } = require("./helpers/fake-models");
 const { eventStream, storedEvents } = require("./helpers/marketing-events");
 
 const SCHEMA = "retention_test";
@@ -38,6 +39,12 @@ const OTHER_TENANT = "tenant-b";
 const NOW = Date.UTC(2026, 8, 14);
 const DAY = 86_400_000;
 const CUTOFF = new Date(NOW - 5 * DAY);
+/** What a pass prunes in each tenant. */
+const PRUNED_MODELS = new Set([
+  FunnelTrailsModel,
+  PageSnapshotsModel,
+  MarketingSessionsModel,
+]);
 
 /**
  * @typedef {import("mongodb").Document} Document
@@ -376,22 +383,18 @@ test("one pass cuts the funnel trails of every tenant at one instant", async () 
   mock.method(Date, "now", () => (clock += 1));
   /** @type {Map<string, number>} */
   const cutoffs = new Map();
-  /**
-   * @param {ModelClass} Model
-   * @param {string} [tenantId]
-   */
-  const fakeGetModel = (Model, tenantId) => {
-    if (!tenantId) {
+  mockModels((Model, tenantId) => {
+    if (Model === WebsitesModel) {
       return { listTenantIds: async () => [TENANT, OTHER_TENANT] };
     }
+    if (!PRUNED_MODELS.has(Model)) return undefined;
     /** @param {Date | number} cutoff */
     const prune = async (cutoff) => {
       cutoffs.set(`${tenantId} ${Model.name}`, +cutoff);
       return 0;
     };
     return { deleteOlderThan: prune };
-  };
-  mock.method(models, "GetModel", fakeGetModel);
+  });
   await pruneAllTenants((error) => assert.fail(error));
   const trails = cutoffs.get(`${TENANT} FunnelTrailsModel`);
   assert.ok(trails !== undefined);
@@ -402,14 +405,11 @@ test("a failed cleanup does not skip other retention effects or tenants", async 
   /** @type {[string, string][]} */
   const calls = [];
   const failure = new Error("trail retention failed");
-  /**
-   * @param {ModelClass} Model
-   * @param {string} [tenantId]
-   */
-  const fakeGetModel = (Model, tenantId) => {
-    if (!tenantId) {
+  mockModels((Model, tenantId) => {
+    if (Model === WebsitesModel) {
       return { listTenantIds: async () => [TENANT, OTHER_TENANT] };
     }
+    if (!PRUNED_MODELS.has(Model)) return undefined;
     const prune = async () => {
       calls.push([tenantId, Model.name]);
       if (tenantId === TENANT && Model === FunnelTrailsModel) {
@@ -418,8 +418,7 @@ test("a failed cleanup does not skip other retention effects or tenants", async 
       return 0;
     };
     return { deleteOlderThan: prune };
-  };
-  mock.method(models, "GetModel", fakeGetModel);
+  });
   /** @type {unknown[]} */
   const errors = [];
   await pruneAllTenants((error) => errors.push(error));
