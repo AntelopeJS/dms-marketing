@@ -26,7 +26,6 @@ const { WebsitesModel } = require("../dist/db");
 const { withCardRow, withCardRows } = require("../dist/data-api/websites");
 const { MarketingWebsitesPage } = require("../dist/pages/websites/page");
 const { mergeWebsiteCards } = require("../dist/services/website-report");
-const { WEBSITES_REALTIME_TOPIC } = require("../dist/types/constants");
 
 /**
  * @typedef {import("../dist/services/website-report").WebsiteCard} WebsiteCard
@@ -229,7 +228,6 @@ describe("the Websites table", () => {
       assert.equal(cards.options.card.minWidth, "500px");
     }
     assert.equal(options.rowClick, "single");
-    assert.equal(options.realtimeTopic, WEBSITES_REALTIME_TOPIC);
   });
 
   test("a card opens the site's settings in a deep-linked modal, and nothing else writes", () => {

@@ -12,7 +12,14 @@ import {
   MARKETING_MODULE_ID,
   WEBSITES_REALTIME_TOPIC,
 } from "@/types/constants";
-import { blockMeta, collectionPausedBanner } from "../blocks";
+import {
+  blockMeta,
+  collectionPausedBanner,
+  LIVE_SCOPE,
+  LONG_PERIOD_MAX_RATE,
+  MarketingBlock,
+  withPageTopic,
+} from "../blocks";
 import { setupCategory } from "../module";
 
 /** Websites still waiting for their first pageview: the sidebar badge. A
@@ -60,7 +67,7 @@ const websitesTable = TableView(websitesDataAPI, {
   defaultSort: { field: "name", desc: false },
   rowClick: "single",
   searchPlaceholder: `${WEBSITES_PREFIX}search`,
-  realtimeTopic: WEBSITES_REALTIME_TOPIC,
+  realtimeTopic: LIVE_SCOPE.realtimeTopic,
   rowActions: {
     add: false,
     edit: false,
@@ -102,7 +109,9 @@ const websitesTable = TableView(websitesDataAPI, {
 /**
  * Websites — the sites of the workspace as cards (or a grid), each opening
  * its settings in a modal to edit, configure or delete it. "Add a website"
- * opens a modal that creates the site, then the install guide on it.
+ * opens a modal that creates the site, then the install guide on it. The
+ * cards count 30 days, so they follow the arrivals at the rate of a long
+ * period.
  */
 @RegisterPage()
 export class MarketingWebsitesPage extends PageController(
@@ -114,6 +123,7 @@ export class MarketingWebsitesPage extends PageController(
     module: MARKETING_MODULE_ID,
     category: setupCategory,
     order: 1,
+    live: { maxRate: LONG_PERIOD_MAX_RATE },
   },
   DefaultLayout({
     headerActions: [
@@ -144,4 +154,12 @@ export class MarketingWebsitesPage extends PageController(
         tone: "warning",
       }),
     });
+
+  /** Draws nothing: shows a website change at once, past the live gate. */
+  static sync = withPageTopic(
+    MarketingBlock("WebsitesSync", "websites_sync", "i-ph-arrows-clockwise", {
+      websitesTopic: WEBSITES_REALTIME_TOPIC,
+    }),
+    WEBSITES_REALTIME_TOPIC,
+  );
 }

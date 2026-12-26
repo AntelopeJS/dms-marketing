@@ -1,4 +1,5 @@
-import { check, clickUntil, list, mkt, same } from "../../../packages/dms-marketing/tests/journeys/marketing.mjs";
+import { check, clickUntil, list, mkt, reads, same } from "../../../packages/dms-marketing/tests/journeys/marketing.mjs";
+import { shop, visit } from "../../../packages/dms-marketing/tests/journeys/parts/acquisition-helpers.mjs";
 
 /** @typedef {import("../../../packages/dms-marketing/tests/journeys/marketing.mjs").Ctx} Ctx */
 
@@ -34,6 +35,23 @@ export const journeys = [
       await tab.click({ role: "button", name: "Resume tracking" });
       const resumed = await mkt(ctx, "read the site", "GET", "/websites");
       await ctx.verify("Resume tracking resumes it", [same("tracking", list(resumed.body)[0]?.trackingEnabled, true)]);
+    },
+  },
+  {
+    id: "the-websites-page-reads-its-cards-again-when-a-visit-arrives",
+    title: "a website card counts a visit that arrives, and shows a change made elsewhere at once, without a reload",
+    entryPoint: "/modules/marketing/websites",
+    async run(/** @type {Ctx} */ ctx) {
+      const site = await shop(ctx);
+      await visit(ctx, site, [{}]);
+      const tab = await ctx.tab();
+      await tab.signIn("admin");
+      await tab.goto("/modules/marketing/websites");
+      await ctx.verify("the card counts the first visit", [await reads(tab, /- paragraph: Sessions\n\s*- definition: "1"/, { timeoutMs: 60_000 })], { critical: true });
+      await visit(ctx, site, [{ referrer: "https://www.bing.com/" }]);
+      await ctx.verify("the card counts the visit that arrived", [await reads(tab, /- paragraph: Sessions\n\s*- definition: "2"/, { timeoutMs: 90_000 })], { critical: true });
+      await mkt(ctx, "rename the site", "PUT", `/websites/${site.id}`, { body: { name: "Renamed elsewhere" } });
+      await ctx.verify("the rename shows at once, inside the minute the gate holds", [await reads(tab, /Renamed elsewhere/, { timeoutMs: 10_000 })]);
     },
   },
 ];

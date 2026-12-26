@@ -251,6 +251,10 @@
         "websites_table": {
           "name": "Sites",
           "description": "Les sites suivis en cartes, chacune ouvrant ses paramètres."
+        },
+        "websites_sync": {
+          "name": "Mises à jour des sites",
+          "description": "Affiche la modification d'un site sur la page Sites web dès qu'elle est faite."
         }
       },
       "builder": {
