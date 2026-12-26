@@ -1,6 +1,56 @@
 # Changelog
 
 
+## v0.18.0
+
+[compare changes](https://github.com/AntelopeJS/dms-marketing/compare/v0.17.0...v0.18.0)
+
+### 🔥 Performance
+
+- **dms-marketing:** Read the events of a funnel list once ([#337](https://github.com/AntelopeJS/dms-marketing/pull/337))
+- **dms-marketing:** Let the event store add up the Overview's top lists ([#338](https://github.com/AntelopeJS/dms-marketing/pull/338))
+
+### 🩹 Fixes
+
+- **dms-marketing:** Refresh the Overview's top lists on new visits ([#339](https://github.com/AntelopeJS/dms-marketing/pull/339))
+- **dms-marketing:** Refresh the channels card and the funnel report on new visits ([#340](https://github.com/AntelopeJS/dms-marketing/pull/340))
+- **docs:** Pass the Helio demo onboarding in the capture script ([#341](https://github.com/AntelopeJS/dms-marketing/pull/341))
+- **dms-marketing:** Refresh the websites cards on new visits ([#342](https://github.com/AntelopeJS/dms-marketing/pull/342))
+- **dms-marketing:** Keep a member's website pick per workspace ([#345](https://github.com/AntelopeJS/dms-marketing/pull/345))
+- **dms-marketing:** Let two workspaces declare the same funnel id ([#346](https://github.com/AntelopeJS/dms-marketing/pull/346))
+- **dms-marketing:** Hold less in memory for large sites and keep a site's settings through concurrent changes ([#348](https://github.com/AntelopeJS/dms-marketing/pull/348))
+- **retention:** Delete the sessions expired long ago in one statement ([#330](https://github.com/AntelopeJS/dms-marketing/pull/330))
+- **dms-marketing:** Keep the hidden filter working with dataTypeFilter ([#333](https://github.com/AntelopeJS/dms-marketing/pull/333))
+
+### 📖 Documentation
+
+- Rewrite the marketing guide in 11 pages ([#335](https://github.com/AntelopeJS/dms-marketing/pull/335))
+
+### 📦 Build
+
+- **deps:** Update the AntelopeJS module locks ([#344](https://github.com/AntelopeJS/dms-marketing/pull/344))
+- **deps:** Update the AntelopeJS module locks ([#347](https://github.com/AntelopeJS/dms-marketing/pull/347))
+- **playground:** Keep checks passing after a playground run ([#331](https://github.com/AntelopeJS/dms-marketing/pull/331))
+- Check locales and docs versions with the shared commands ([#336](https://github.com/AntelopeJS/dms-marketing/pull/336))
+- **deps:** Require DMS 0.33 and core 1.27 ([#349](https://github.com/AntelopeJS/dms-marketing/pull/349))
+
+### 🏡 Chore
+
+- **deps:** Update antelopejs packages ([#328](https://github.com/AntelopeJS/dms-marketing/pull/328))
+- **deps:** Update antelopejs packages ([#343](https://github.com/AntelopeJS/dms-marketing/pull/343))
+
+### ✅ Tests
+
+- **marketing:** Keep the backend suite green across 00:00 UTC ([#329](https://github.com/AntelopeJS/dms-marketing/pull/329))
+
+#### ⚠️ Breaking Changes
+
+- **deps:** Require DMS 0.33 and core 1.27 ([#349](https://github.com/AntelopeJS/dms-marketing/pull/349))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.17.0
 
 [compare changes](https://github.com/AntelopeJS/dms-marketing/compare/v0.16.0...v0.17.0)
