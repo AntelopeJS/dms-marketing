@@ -19,9 +19,11 @@ interface ChartState {
 }
 
 let chart: ChartState = { data: null, isLoading: false, error: null }
+let followedTopic: string | undefined
 
 beforeAll(() => {
-  vi.stubGlobal('useChartFetch', () => {
+  vi.stubGlobal('useChartFetch', (options: { realtimeTopic?: string }) => {
+    followedTopic = options.realtimeTopic
     const data = ref<unknown>(null)
     const isLoading = ref(true)
     const error = ref<unknown>(null)
@@ -71,6 +73,7 @@ async function render(state: ChartState): Promise<string> {
     await import('../app/components/TopListTabs.vue')
   const app = createSSRApp(TopListTabs, {
     fetchUrl: '/api/marketing/blocks/tops?group=content',
+    realtimeTopic: 'marketing.events',
     eyebrow: 'Content',
     valueLabel: 'Views',
   })
@@ -115,6 +118,11 @@ describe('TopListTabs server render', () => {
     expect(html).not.toContain('/blog')
     expect(html).not.toContain('page.marketing.overview.groups.empty')
     expect(html).not.toContain('skeleton')
+  })
+
+  it('reads again on the realtime topic of its page', async () => {
+    await render({ data: TABS, isLoading: false, error: null })
+    expect(followedTopic).toBe('marketing.events')
   })
 
   it('keeps the rows on screen while a newer read loads', async () => {

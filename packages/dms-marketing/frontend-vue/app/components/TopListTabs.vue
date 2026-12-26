@@ -7,10 +7,10 @@ import { fractionDigits } from '../constants'
 
 /**
  * One overview card holding sibling top lists behind tabs (top pages, entry,
- * exit…), read in one request that follows the period scope. Each row shows
- * its rank, a bar of its share, the count, the share and, with a comparison,
- * its change; rows lead to the surface that owns them, in the page's website
- * and period.
+ * exit…), read in one request that follows the period scope, again on each
+ * event of `realtimeTopic`. Each row shows its rank, a bar of its share, the
+ * count, the share and, with a comparison, its change; rows lead to the
+ * surface that owns them, in the page's website and period.
  */
 type LabelKind = 'raw' | 'channel' | 'country' | 'language' | 'device'
 
@@ -41,6 +41,7 @@ const props = withDefaults(
   defineProps<{
     fetchUrl: string
     periodScope?: string
+    realtimeTopic?: string
     eyebrow: string
     valueLabel: string
     note?: string
@@ -51,6 +52,7 @@ const props = withDefaults(
   }>(),
   {
     periodScope: undefined,
+    realtimeTopic: undefined,
     note: undefined,
     footerLabel: undefined,
     footerTo: undefined,
@@ -74,6 +76,7 @@ const inContext = useContextLink()
 const { data, isLoading, error, refresh } = useChartFetch<TopTabsResponse>({
   fetchUrl: props.fetchUrl,
   periodScope: props.periodScope,
+  realtimeTopic: props.realtimeTopic,
 })
 
 const tabs = computed(() => data.value?.tabs ?? [])

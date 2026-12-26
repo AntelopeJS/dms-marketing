@@ -17,7 +17,6 @@ import {
 import {
   BLOCKS_API,
   blockMeta,
-  MARKETING_PERIOD_SCOPE,
   MarketingBlock,
   CONTEXT_PAGE_LIVE,
   LIVE_SCOPE,
@@ -66,7 +65,7 @@ function trafficChart(metric: "sessions" | "pageviews") {
 function topListTabs(group: string, icon: string, footer?: string) {
   return MarketingBlock("TopListTabs", `tops_${group}`, icon, {
     fetchUrl: websiteUrl(`${BLOCKS_API}/tops?group=${group}`),
-    periodScope: MARKETING_PERIOD_SCOPE,
+    ...LIVE_SCOPE,
     eyebrow: `$page.marketing.overview.groups.${group}.title`,
     valueLabel: `$page.marketing.overview.groups.${group}.value`,
     note: `$page.marketing.overview.groups.${group}.note`,
