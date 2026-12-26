@@ -7,7 +7,7 @@ import { shop } from "./funnels-helpers.mjs";
 const CROWD = 200;
 const NONE = { n: 0, conv: 0 };
 
-/** How assignment draws an arm (7.architecture/6.ab-assignment.md, 4.usage/6.ab-tests.md). */
+/** How assignment draws an arm (design/ab-assignment.md, 7.ab-tests.md). */
 export const journeys = [
   {
     id: "each-split-draws-its-own-arm-and-the-weights-set-the-shares",

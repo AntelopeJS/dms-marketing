@@ -6,7 +6,7 @@ import { type TrackerSession, tagNamesWebsite } from "./session";
 /** Mirrors the backend MAX_EVENT_NAME_LENGTH. */
 const MAX_EVENT_NAME_LENGTH = 50;
 
-/** The API the tracker installs as `window.dmsMarketing` (see docs/4.usage/9.tracking.md). */
+/** The API the tracker installs as `window.dmsMarketing` (see docs/9.tracking.md). */
 export interface MarketingApi {
   /**
    * Reports a custom event. Page code is untyped: a name that is not a

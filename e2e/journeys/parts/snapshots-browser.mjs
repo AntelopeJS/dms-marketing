@@ -16,7 +16,7 @@ link.href = "/elsewhere?token=abc#frag"; link.textContent = "elsewhere";
 document.getElementById("app").append(input, masked, blocked, link);
 `;
 
-/** The tracker and the capture script in a real browser (4.usage/9.tracking.md, 4.usage/3.pages-and-heatmaps.md). */
+/** The tracker and the capture script in a real browser (9.tracking.md, 5.heatmaps.md). */
 export const journeys = [
   {
     id: "a-sampled-visit-clicks-scrolls-and-captures-the-page-in-the-browser",

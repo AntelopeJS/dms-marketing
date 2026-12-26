@@ -15,7 +15,7 @@ function arms(read) {
   return Object.fromEntries(list(read.answer.body, "experiment", "variations").map((arm) => [String(arm.key), arm]));
 }
 
-/** A/B tests: the reading, the verdicts and the checks (4.usage/6.ab-tests.md). */
+/** A/B tests: the reading, the verdicts and the checks (7.ab-tests.md). */
 export const journeys = [
   ...bounds,
   ...lifecycle,

@@ -1,8 +1,4 @@
----
-title: Context and period
-description: How the analytics pages share one website and one period, why days are UTC days, how live updates reach the blocks, and how the website state is derived.
-mode: explanation
----
+# Context and period
 
 The analytics pages share one context, a website and a period. This page explains how the toolbar declares that context, how the routes read it, and how the pages stay live.
 

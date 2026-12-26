@@ -15,7 +15,7 @@ async function settings(ctx, accept = () => true) {
   return (await eventually(() => mkt(ctx, "read the settings", "GET", "/settings"), (answer) => accept(answer.body))).body;
 }
 
-/** The Settings page in the browser (4.usage/8.settings.md). */
+/** The Settings page in the browser (3.configuration.md). */
 export const journeys = [
   {
     id: "the-settings-page-saves-sampling-confirms-a-retention-cut-and-pauses-collection",

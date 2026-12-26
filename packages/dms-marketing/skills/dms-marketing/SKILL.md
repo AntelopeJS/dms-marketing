@@ -10,8 +10,8 @@ tags: [analytics, tracking, funnels, ab-testing, heatmaps, dms-module]
 
 Traffic dashboards, funnels with optional A/B splits and click heatmaps, stored in the project's database (raw events: in its event store).
 Pages under `/modules/marketing` (owner-only): overview, acquisition, pages (heatmaps), funnels, funnel,
-funnel-builder, websites, install, settings. User docs: `docs/` of this package, published at
-https://dms.antelopejs.com/docs/modules/marketing (`architecture` holds the full HTTP and event contracts).
+funnel-builder, websites, install, settings. User docs:
+https://dms.antelopejs.com/docs/modules/marketing (`extending` holds the public routes and the collect contract).
 
 ## Setup
 
@@ -22,9 +22,8 @@ https://dms.antelopejs.com/docs/modules/marketing (`architecture` holds the full
   The comparison is the toolbar's default dropdown (vs previous period, vs previous year, none); the routes read the `compareFrom`/`compareTo` it sends, and "none" sends none, so no change is shown.
 - Live: the analytics pages declare `live` (`CONTEXT_PAGE_LIVE`, 15 s, 60 s past 8 days). Ingestion publishes
   `marketing.events` (`{ count }`, batched 1/s) once a batch is in the rollup; every stock block carries it as
-  `realtimeTopic`, tables add `liveHold`, the Overview's KPI cards (no topic) are read by the bar on arrivals.
-  No module clock: Pause freezes every block. DMS page topics are not tenant-scoped yet: other tenants'
-  arrivals wake the pages and count in the paused "N new".
+  `realtimeTopic`, tables add `liveHold`. No module clock: Pause freezes every block. The topic is
+  tenant-scoped: only the workspace's own arrivals wake its pages.
 - `ajs project modules add @antelopejs/dms-marketing @antelopejs/event-store-database`. The raw events need a provider of
   `@antelopejs/interface-event-store`: without one the backend refuses to start (`Unresolved interface dependencies`).
   `@antelopejs/clickhouse` with `exportPriority: { "@antelopejs/interface-event-store": 1 }` keeps them in ClickHouse.
@@ -136,8 +135,7 @@ await ImportAnalytics({ tenantId, importId: "shop-history", websiteId: "shop-sit
 - EnsurePageSnapshot: the heatmap backdrop of a page the tracker cannot capture (not online, imported
   history); keyed by path + layout of `viewport` (desktop ≥ 1024, tablet ≥ 600, phone); sanitized like a
   capture (a `<style>` with `<` before a letter, `!`, `/` or `?` is dropped: CSS-escape that character); needs `snapshotsEnabled`; a live capture replaces it; an existing snapshot of that page and layout is `kept`.
-- `tenantId` is required on every content call: no default. Full contract: the interface package's
-  `docs/1.index.md`.
+- `tenantId` is required on every content call: no default. Full contract: the TSDoc of the interface package.
 
 ## Other modules
 

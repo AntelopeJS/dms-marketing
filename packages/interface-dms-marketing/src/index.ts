@@ -24,19 +24,27 @@ export interface MarketingHeatmapAnchor {
 export interface MarketingHeatmapPoint {
   x: number;
   y: number;
+  /** Clicks counted in the cell, not distinct visitors. */
   weight: number;
   /**
    * Absent on clicks captured before element anchoring, and on those whose
    * target was the document itself (a box that is the window, not the page).
-   * Consumers that cannot resolve it fall back to `x`/`y`.
+   * Past 2,000 anchored cells, the lightest ones lose it too and join the
+   * document grid with their weight. Consumers that cannot resolve it fall
+   * back to `x`/`y`.
    */
   anchor?: MarketingHeatmapAnchor;
 }
 
-/** Aggregated click heatmap for one page path. */
+/**
+ * Aggregated click heatmap for one page path. A read that found no click is a
+ * success with no points.
+ */
 export interface MarketingHeatmapPayload {
   points: MarketingHeatmapPoint[];
+  /** The highest cell weight, 0 without points. */
   maxWeight: number;
+  /** Clicks behind all the points. */
   totalClicks: number;
   /** True when the window hit the implementer's event cap and older clicks were cut. The module counts every click of the window and returns false. */
   truncated: boolean;
@@ -50,21 +58,26 @@ export interface MarketingHeatmapQuery {
   path: string;
   /**
    * First and last instants of the days read, ISO 8601, as the `from`/`to`
-   * of the marketing HTTP surface: each bound names the day it falls in, and
-   * the implementer caps the window's length. Without both, the last 7 days.
+   * of the marketing HTTP surface: each bound names the day it falls in. The
+   * window keeps its 90 most recent days. A missing or invalid bound, or a
+   * `to` before `from`, reads the last 7 days.
    */
   from?: string;
   to?: string;
-  /** Restrict to one website of the tenant; defaults to all of them. */
+  /**
+   * Restrict to one website of the tenant; defaults to all of them. An unknown
+   * website, or one of another tenant, reads as an empty heatmap.
+   */
   websiteId?: string;
 }
 
 /**
  * Click heatmap of one page path across the tenant's websites, aggregated on
- * the implementer's grid. A call made before the implementing module attaches
- * waits for it; past 1,000 waiting calls, a new call rejects with a
- * `ProviderQueueFullError`. Storage failures reject too, so a caller whose
- * page works without a heatmap catches the rejection.
+ * the implementer's grid. In a project that loads no implementing module, a
+ * call through an optional dependency rejects at once. A call made before a
+ * loaded module attaches waits for it; past 1,000 waiting calls, a new call
+ * rejects with a `ProviderQueueFullError`. Storage failures reject too, so a
+ * caller whose page works without a heatmap catches the rejection.
  */
 export const GetClickHeatmap =
   InterfaceFunction<

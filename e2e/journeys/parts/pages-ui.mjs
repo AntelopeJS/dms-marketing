@@ -5,7 +5,7 @@ import { click, collected, createSite, eventually, pageview } from "../../../pac
 
 const CLICK = { x: 0.5, y: 0.2, docX: 0.5, docY: 0.1 };
 
-/** The Pages & heatmaps page in the browser (4.usage/3.pages-and-heatmaps.md). */
+/** The Pages & heatmaps page in the browser (5.heatmaps.md). */
 export const journeys = [
   {
     id: "the-pages-page-lists-sorts-and-opens-a-page",

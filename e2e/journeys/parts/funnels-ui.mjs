@@ -4,7 +4,7 @@ import { declare, session, shop } from "../../../packages/dms-marketing/tests/jo
 
 /** @typedef {import("../../../packages/dms-marketing/tests/journeys/marketing.mjs").Ctx} Ctx */
 
-/** The funnel builder and the Funnels list in the browser (4.usage/5.funnels.md). */
+/** The funnel builder and the Funnels list in the browser (6.funnels.md). */
 export const journeys = [
   {
     id: "the-funnel-figure-draws-each-step-bar-at-its-share",

@@ -6,7 +6,7 @@ import { declare, results, shop, yesterdayNoon } from "./funnels-helpers.mjs";
 const MINUTE = 60_000;
 const STEPS = [{ kind: "url", value: "/pricing" }, { kind: "url", value: "/plans" }, { kind: "url", value: "/checkout" }];
 
-/** The conversion window's edges (4.usage/5.funnels.md, "Conversion window"). */
+/** The conversion window's edges (6.funnels.md, "Conversion window"). */
 export const journeys = [
   {
     id: "the-window-counts-from-the-first-step-and-ends-on-its-last-instant",

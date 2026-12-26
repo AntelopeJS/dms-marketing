@@ -57,7 +57,7 @@ async function counts(ctx, site) {
   return found;
 }
 
-/** The tenant lifecycle hooks (7.architecture/2.tenancy-and-access.md). */
+/** The tenant lifecycle hooks (design/tenancy-and-access.md). */
 export const journeys = [
   {
     id: "the-workspace-export-holds-the-websites-funnels-rollups-and-captures",

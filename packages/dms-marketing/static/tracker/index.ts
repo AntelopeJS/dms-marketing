@@ -5,7 +5,7 @@
  *
  * The tag, its attributes, the privacy signals it honours, the page API it
  * installs and what it records are documented in
- * `docs/2.installation.md` and `docs/4.usage/9.tracking.md`.
+ * `docs/2.installation.md` and `docs/9.tracking.md`.
  *
  * Cookieless by design: no identifier is generated or stored client-side, the
  * backend derives an anonymous visitor hash per request. Events are batched

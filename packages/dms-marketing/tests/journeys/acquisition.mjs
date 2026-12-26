@@ -34,7 +34,7 @@ function rules(id, channel, visits, title) {
 
 const medium = (/** @type {string} */ value) => ({ query: `?utm_medium=${encodeURIComponent(value)}` });
 
-/** Acquisition: how a session gets its channel, the campaigns table and the lists (4.usage/2.acquisition.md). */
+/** Acquisition: how a session gets its channel, the campaigns table and the lists (4.traffic.md). */
 export const journeys = [
   rules("paid-mediums-and-ad-click-ids", "paid", [
     ...["cpc", "ppc", "cpm", "cpv", "cpa", "cpp", "sem", "display", "banner", "retargeting", "paid-social", "paid_search", "paidmedia"].map(medium),

@@ -71,10 +71,10 @@ describe("what a project installs from the registry", function () {
     assert.equal(manifest.publishConfig?.access, "public");
   });
 
-  it("the interface's tarball holds its build and its consumer reference, and its root export carries the heatmap read, the four content calls and their types", () => {
+  it("the interface's tarball holds its build, and its root export carries the heatmap read, the four content calls and their types", () => {
     const { files, manifest } = packed("packages/interface-dms-marketing");
     assert.equal(manifest.name, "@antelopejs/interface-dms-marketing");
-    for (const file of ["dist/index.js", "dist/index.d.ts", "docs/1.index.md"])
+    for (const file of ["dist/index.js", "dist/index.d.ts"])
       assert.ok(files.includes(file), `${file} is packed`);
     const declarations = ["index", "content"]
       .map((name) =>

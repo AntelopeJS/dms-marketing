@@ -3,7 +3,7 @@ import { block, history, period, shop } from "./overview-helpers.mjs";
 
 /** @typedef {import("../marketing.mjs").Ctx} Ctx */
 
-/** The default period and a 7-day window's edges (7.architecture/4.context-and-period.md). */
+/** The default period and a 7-day window's edges (design/context-and-period.md). */
 export const journeys = [
   {
     id: "a-read-without-a-period-covers-today-and-the-6-days-before",

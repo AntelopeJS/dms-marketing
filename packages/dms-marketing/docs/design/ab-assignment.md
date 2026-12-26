@@ -1,8 +1,4 @@
----
-title: A/B assignment
-description: How the Marketing module assigns visitors to the arms of a running split without storing anything per visitor, and the trade-offs that design accepts.
-mode: explanation
----
+# A/B assignment
 
 The module assigns A/B arms on the server, from data it already has, and stores nothing per visitor. This page explains that contract and the residual risks it accepts.
 
@@ -23,7 +19,7 @@ The route has no origin gate, no bot filter and no rate limit. Those guards prot
 
 ## Residual risks the design accepts
 
-These trade-offs follow the same reasoning as the collect guards in [HTTP API](/docs/modules/marketing/architecture/http-api#guards).
+These trade-offs follow the same reasoning as the collect guards in [HTTP API](./http-api.md#guards).
 
 **The bucket follows the request, not the person.** A visitor who changes network or browser is a new visitor and may cross arms. Two visitors behind one NAT with the same user agent land in the same arm. A cookieless identity buys privacy at that cost. Called from a site's server-side renderer, every visitor shares the renderer's identity, so the endpoint is for browsers only.
 
@@ -31,7 +27,7 @@ These trade-offs follow the same reasoning as the collect guards in [HTTP API](/
 
 **The arm that an exposure claims is believed.** Its key is not. Collect drops any `exposure` whose experiment is not running, using the same cached definitions that the assignment script serves. That costs one read per site per TTL, and only on batches that carry an exposure. Nothing re-derives which arm the page applied, which is what lets results survive salt rotation and definition edits. A forged exposure on a running key is a forged custom event under another name. The remedy for both is detection and the per-site purge.
 
-**The salt rotates monthly, and assignments with it.** On the first of each month every visitor draws again. Sessions are the unit of analysis, and a session exposed to two arms is excluded, so the statistics stay valid. A split that spans months still mixes populations, as [A/B tests](/docs/modules/marketing/usage/ab-tests) explains.
+**The salt rotates monthly, and assignments with it.** On the first of each month every visitor draws again. Sessions are the unit of analysis, and a session exposed to two arms is excluded, so the statistics stay valid. A split that spans months still mixes populations, as [A/B tests](../7.ab-tests.md) explains.
 
 **Start and stop reach other instances within the cache TTL.** The writing instance drops its cache at once. Other instances serve the previous set for up to 30 seconds, as they do for beacons of a deleted site. That window never reaches the numbers. Results are read over the split's own runs (`experiment.runs` on the funnel row, where a stop closes a run and a resume appends the next). An exposure recorded outside the runs is dropped at read time too, whether it came from a stale instance, a page loaded before the stop or a hand-written `dmsMarketing.exposure()` call. A resumed split keeps its earlier sessions. The arms are frozen and assignment is a pure function of the visitor hash, so the same visitor draws the same arm across runs, salt rotation aside.
 

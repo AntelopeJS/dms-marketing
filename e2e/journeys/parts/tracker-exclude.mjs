@@ -5,7 +5,7 @@ import { local, open, settled, waitFor } from "./tracker-helpers.mjs";
 
 const BASE = "/e2e-marketing/site";
 
-/** The three pattern shapes of `data-exclude-paths` (2.installation.md, 4.usage/9.tracking.md). */
+/** The three pattern shapes of `data-exclude-paths` (2.installation.md, 9.tracking.md). */
 export const journeys = [
   {
     id: "each-exclude-pattern-takes-exactly-the-pages-it-names",

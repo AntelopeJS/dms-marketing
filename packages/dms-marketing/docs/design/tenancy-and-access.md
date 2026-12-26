@@ -1,8 +1,4 @@
----
-title: Tenancy and access
-description: Where the Marketing tables live, what the tenant and website lifecycles delete, how retention runs, and why access has two levels.
-mode: explanation
----
+# Tenancy and access
 
 The Marketing module isolates tenants the way the rest of the DMS does, by database instance, and keeps two global tables on purpose. This page explains that layout, the lifecycle rules built on it, and the two levels of access.
 

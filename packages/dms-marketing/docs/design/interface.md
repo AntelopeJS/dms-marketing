@@ -1,10 +1,6 @@
----
-title: Inter-module interface
-description: What the Marketing interface lets other backend modules do, how its declarations and imports reuse the module's own rules, and how the interface package is released.
-mode: explanation
----
+# Inter-module interface
 
-The Marketing module implements `@antelopejs/interface-dms-marketing`, declared in `antelopeJs.implements`. The interface lets other backend modules read the click heatmap and ship content as code. [Extending](/docs/modules/marketing/extending) shows the calls, and the [consumer reference](/docs/modules/marketing/reference) defines them.
+The Marketing module implements `@antelopejs/interface-dms-marketing`, declared in `antelopeJs.implements`. The interface lets other backend modules read the click heatmap and ship content as code. [Extending and HTTP API](../10.extending.md) shows the calls, and the TSDoc in `packages/interface-dms-marketing/src` defines them.
 
 ## Content from code follows the dashboard's rules
 

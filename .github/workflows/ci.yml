@@ -36,8 +36,7 @@ jobs:
         packages/dms-marketing/README.md
         packages/dms-marketing/docs
         packages/interface-dms-marketing/README.md
-        packages/interface-dms-marketing/docs
-      docs-typescript-project: packages/interface-dms-marketing/docs/tsconfig.json
+      docs-typescript-project: packages/interface-dms-marketing/tsconfig.json
       module-locks: true
       renovate-sync: false
       setup-commands: pnpm --dir packages/dms-marketing/playground install --frozen-lockfile --ignore-scripts

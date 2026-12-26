@@ -65,11 +65,17 @@ The module also needs a DMS backend in a release that implements the `@antelopej
 
 - [Introduction](https://dms.antelopejs.com/docs/modules/marketing/introduction)
 - [Installation](https://dms.antelopejs.com/docs/modules/marketing/installation)
-- [Configuration](https://dms.antelopejs.com/docs/modules/marketing/configuration)
-- [Usage](https://dms.antelopejs.com/docs/modules/marketing/usage/overview)
-- [Extending](https://dms.antelopejs.com/docs/modules/marketing/extending)
-- [FAQ](https://dms.antelopejs.com/docs/modules/marketing/faq)
-- [Architecture](https://dms.antelopejs.com/docs/modules/marketing/architecture)
+- [Configuration and settings](https://dms.antelopejs.com/docs/modules/marketing/configuration)
+- [Traffic and acquisition](https://dms.antelopejs.com/docs/modules/marketing/traffic)
+- [Heatmaps](https://dms.antelopejs.com/docs/modules/marketing/heatmaps)
+- [Funnels](https://dms.antelopejs.com/docs/modules/marketing/funnels)
+- [A/B tests](https://dms.antelopejs.com/docs/modules/marketing/ab-tests)
+- [Websites](https://dms.antelopejs.com/docs/modules/marketing/websites)
+- [Tracker and custom events](https://dms.antelopejs.com/docs/modules/marketing/tracking)
+- [Extending and HTTP API](https://dms.antelopejs.com/docs/modules/marketing/extending)
+- [Troubleshooting](https://dms.antelopejs.com/docs/modules/marketing/faq)
+
+How the module is built and why is in [`docs/design`](https://github.com/AntelopeJS/dms-marketing/blob/main/packages/dms-marketing/docs/design/architecture.md).
 
 The guide's sources live in [`packages/dms-marketing/docs`](https://github.com/AntelopeJS/dms-marketing/tree/main/packages/dms-marketing/docs). [`KNOWN-ISSUES.md`](https://github.com/AntelopeJS/dms-marketing/tree/main/packages/dms-marketing/KNOWN-ISSUES.md) lists the defects found end to end, how each was closed, and the two still open in the DMS core. The module ships the `dms-marketing` Claude Code skill in [`packages/dms-marketing/skills`](https://github.com/AntelopeJS/dms-marketing/tree/main/packages/dms-marketing/skills), declared under `antelopeJs.skills`.
 
