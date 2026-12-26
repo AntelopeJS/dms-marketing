@@ -71,8 +71,9 @@ function blocksOf(Page) {
   return found;
 }
 
-/** Stock blocks that read a route and take a `realtimeTopic`. */
+/** Blocks that read a route and take a `realtimeTopic`. */
 const TOPIC_BLOCKS = new Set([
+  "DmsMarketingTopListTabs",
   "dms-banner-block",
   "dms-chart-card",
   "dms-stat-group-block",
@@ -115,7 +116,7 @@ test("every live page opens on the module's toolbar, the website picker first", 
   }
 });
 
-test("each stock block reading data follows the arrivals topic", () => {
+test("each block reading data follows the arrivals topic", () => {
   let checked = 0;
   for (const [id, Page] of Object.entries(LIVE_PAGES)) {
     for (const block of blocksOf(Page)) {
@@ -130,7 +131,7 @@ test("each stock block reading data follows the arrivals topic", () => {
       );
     }
   }
-  assert.ok(checked >= 13, `${checked} blocks checked`);
+  assert.ok(checked >= 17, `${checked} blocks checked`);
 });
 
 test("the KPI cards follow the arrivals topic themselves", () => {
