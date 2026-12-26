@@ -2,7 +2,10 @@
  * The screenshots of the dms-marketing docs, taken on the Helio demo, whose
  * public website, funnels and twelve weeks of traffic the demo imports at
  * provisioning. The onboarding runs first and creates the administrator every
- * scene uses. The import runs in the background, oldest day first, for longer
+ * scene uses: the demo starts with a fixed `DMS_SETUP_TOKEN`, which the
+ * onboarding route passes, and the label of the last onboarding button depends
+ * on the frontend's build mode, so the onboarding only waits for the title of
+ * that step. The import runs in the background, oldest day first, for longer
  * than one wait allows, so setup scenes on the live Overview follow the date
  * of the last imported event week by week, then wait for the 4,348 sessions
  * of the full history before any scene that shows traffic. The funnels list
@@ -12,7 +15,7 @@
 export default [
   {
     id: "onboarding",
-    route: "/onboarding",
+    route: "/onboarding?token=helio-capture-setup-token",
     setup: true,
     steps: [
       { action: "fill", selector: 'input[name="name"]', value: "Helio" },
@@ -37,8 +40,7 @@ export default [
         action: "click",
         selector: 'button:has-text("Create administrator account")',
       },
-      { action: "wait", selector: 'button:has-text("Open the dashboard")' },
-      { action: "click", selector: 'button:has-text("Open the dashboard")' },
+      { action: "wait", selector: 'text="Helio is ready"' },
     ],
   },
   {
