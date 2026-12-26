@@ -17,6 +17,12 @@ function rawEventsCutoff(): Date {
 }
 
 /**
+ * How many idle timeouts before the cutoff a session is out of reach of a
+ * renewal, which moves its date forward by less than one. A day, by default.
+ */
+const RENEWALS_OUT_OF_REACH = 48;
+
+/**
  * Sessions follow the long statistics retention, not the raw-events one:
  * retention cohorts (first-seen week × returning weeks) read sessions alone,
  * and one row per visit stays cheap.
@@ -24,8 +30,12 @@ function rawEventsCutoff(): Date {
 export async function pruneSessions(
   model: MarketingSessionsModel,
 ): Promise<number> {
-  const cutoff = new Date(Date.now() - getConfig().statisticsRetention);
-  return model.deleteOlderThan(cutoff);
+  const { statisticsRetention, sessionIdleTimeout } = getConfig();
+  const cutoff = Date.now() - statisticsRetention;
+  return model.deleteOlderThan(
+    new Date(cutoff),
+    new Date(cutoff - RENEWALS_OUT_OF_REACH * sessionIdleTimeout),
+  );
 }
 
 /** Never past the raw events: a backdrop outliving every click it could
