@@ -390,6 +390,8 @@ interface MarketingExperimentVerdict {
 }
 
 export interface MarketingFunnelResults {
+  /** The id the request named: the funnel's stored id or its declared one. */
+  id: string
   funnel: MarketingFunnel
   /** Over every session that entered the funnel, arms or not. */
   computation: MarketingFunnelComputation

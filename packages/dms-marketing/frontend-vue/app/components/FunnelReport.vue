@@ -80,7 +80,7 @@ const { data, isLoading, error, refresh } =
 
 /** Data of the funnel the URL names: a previous one's is not shown under it. */
 const current = computed(() =>
-  data.value?.funnel._id === funnelId.value ? data.value : null,
+  data.value?.id === funnelId.value ? data.value : null,
 )
 const funnel = computed(() => current.value?.funnel ?? null)
 const experiment = computed(() => funnel.value?.experiment ?? null)

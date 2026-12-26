@@ -9,6 +9,7 @@ import { FunnelsModel, WebsitesModel } from "@/db";
 import type {
   ExperimentRun,
   ExperimentStatus,
+  Funnel,
   FunnelExperiment,
   FunnelStep,
 } from "@/db/tables/funnels.table";
@@ -28,6 +29,7 @@ import {
   requireDeclaredId,
 } from "./declarations";
 import { invalidateExperimentDefinitions } from "./experiment-definitions";
+import { declaredFunnelId, findTenantFunnel } from "./tenant-funnel";
 import { nameSchema } from "./website-rules";
 
 const OPERATION = "EnsureFunnel";
@@ -195,10 +197,13 @@ async function assertWebsiteOfTenant(
 async function assertUniqueKey(
   id: string,
   model: FunnelsModel,
-  websiteId: string,
-  experiment: FunnelExperiment | null,
+  {
+    _id,
+    websiteId,
+    experiment,
+  }: Pick<Funnel, "_id" | "websiteId" | "experiment">,
 ): Promise<void> {
-  if (experiment && (await model.hasKey(websiteId, experiment.key, id))) {
+  if (experiment && (await model.hasKey(websiteId, experiment.key, _id))) {
     throw refuse(
       id,
       `another funnel of the website already uses the experiment key "${experiment.key}"`,
@@ -207,7 +212,7 @@ async function assertUniqueKey(
 }
 
 /**
- * EnsureFunnel: the declared id is the funnel id within its tenant. Written
+ * EnsureFunnel: the declared id names the funnel within its tenant. Written
  * once, when the tenant is provisioned: an id that already exists is `kept`.
  */
 export async function ensureFunnel(
@@ -217,25 +222,23 @@ export async function ensureFunnel(
   const tenantId = declaredTenant(OPERATION, id, declaration.tenantId);
   const content = declaredContent(id, declaration);
   await assertWebsiteOfTenant(id, content.websiteId, tenantId);
-  const model = GetModel(FunnelsModel, tenantId);
-  const existing = await model.get(id);
-  if (existing) {
+  if (await findTenantFunnel(tenantId, id)) {
     return { id, status: "kept" };
   }
-  const experiment = resolvedExperiment(id, content, declaration);
-  await assertUniqueKey(id, model, content.websiteId, experiment);
+  const model = GetModel(FunnelsModel, tenantId);
   const funnel = {
-    _id: id,
+    _id: declaredFunnelId(tenantId, id),
     websiteId: content.websiteId,
     name: content.name,
     steps: content.steps,
     conversionWindowMs: content.conversionWindowMs,
-    experiment,
+    experiment: resolvedExperiment(id, content, declaration),
   };
+  await assertUniqueKey(id, model, funnel);
   try {
     await model.insert(funnel);
   } catch (err) {
-    if (!(await model.get(id))) {
+    if (!(await findTenantFunnel(tenantId, id))) {
       throw err;
     }
     return { id, status: "kept" };

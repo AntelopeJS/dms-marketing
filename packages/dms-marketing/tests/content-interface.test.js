@@ -76,9 +76,9 @@ describe("the content interface tenant contract", () => {
       );
     }
     assert.deepEqual(await sites.get(site.id), before);
-    assert.equal(
-      await realGetModel(FunnelsModel, "default").get(funnel.id),
-      undefined,
+    assert.deepEqual(
+      await realGetModel(FunnelsModel, "default").listByWebsite(site.id),
+      [],
     );
     assert.deepEqual(
       await realGetModel(MarketingImportsModel, "default").listByWebsite(

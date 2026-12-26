@@ -22,6 +22,8 @@ Two tables are global, in the `dms-core` schema, on purpose:
 
 Everything else reads its tenant instance through `GetModel(Model, tenantId)` or `@TenantScopedModel`.
 
+MongoDB shares one `_id` space between the tenants of a table, so an `_id` that two tenants can both choose must name the tenant. A funnel declared with `EnsureFunnel` is stored under `<tenantId>:<declared id>`. A lookup (`findTenantFunnel` in `services/tenant-funnel.ts`) stays in the caller's tenant and tries the exact id first, then that form. Funnels declared before this rule are stored under the declared id alone and keep it.
+
 ## Tenant deletion and export
 
 The module registers three hooks in `construct()`, as `dms-saas` does (`src/hooks`):

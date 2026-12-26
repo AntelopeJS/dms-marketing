@@ -76,7 +76,7 @@ export const journeys = [
         check("the events of the website", of("events").some((row) => row.websiteId === site.id), of("events").length),
         check("the sessions of the website", of("sessions").some((row) => row.websiteId === site.id), of("sessions").length),
         check("the website", of("websites").some((row) => idOf(row) === site.id), of("websites").map(idOf)),
-        check("the funnel with its steps", of("funnels").some((row) => idOf(row) === "exported" && Array.isArray(row.steps) && row.steps.length === 2), of("funnels").map(idOf)),
+        check("the funnel with its steps", of("funnels").some((row) => idOf(row) === "default:exported" && Array.isArray(row.steps) && row.steps.length === 2), of("funnels").map(idOf)),
         check("the rollups of the website", of("statistics").some((row) => row.websiteId === site.id), of("statistics").length),
       ]);
     },
