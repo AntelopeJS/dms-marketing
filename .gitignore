@@ -1,6 +1,8 @@
 node_modules
 dist
 .antelope
+# The lockfiles a playground run records; only the test suite's are committed
+/packages/dms-marketing/playground/antelope-lock/
 # The production frontend workspace `ajs dms build` writes into a project
 .dms-frontend
 .idea
