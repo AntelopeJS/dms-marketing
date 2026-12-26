@@ -33,6 +33,9 @@ const HOOK_TIMEOUT_MS = 60_000;
 /** Past every ten-minute warning window an earlier journey opened, on a clock it moved ahead included. */
 const PAST_WARNED_CUTS_MS = 24 * 60 * 60_000;
 const UNAUTHORIZED = 401;
+const DAY_MS = 24 * 60 * 60_000;
+/** More than the longest journey takes: none may start this close to UTC midnight. */
+const MIDNIGHT_MARGIN_MS = 30_000;
 /** The database `antelope.test.ts` gives the mongodb module. */
 const DATABASE = "marketing_retention";
 /** @returns {string} A password the DMS accepts */
@@ -489,6 +492,19 @@ function judge(steps, knownFailures) {
 }
 
 /**
+ * Waits out the last moments of a UTC day: a journey counts days back from
+ * today when it writes and again when it reads, so midnight must not fall
+ * between the two.
+ *
+ * @returns {Promise<void>}
+ */
+async function startClearOfMidnight() {
+  const left = DAY_MS - (realNow() % DAY_MS);
+  if (left < MIDNIGHT_MARGIN_MS)
+    await new Promise((resolve) => setTimeout(resolve, left + 1));
+}
+
+/**
  * Declares one test per journey of a feature, named by its id, each on a
  * fresh marketing state: every marketing table empty, the module's own
  * configuration and the real clock.
@@ -505,6 +521,7 @@ function describeJourneys(feature, journeys) {
     beforeEach(async function () {
       this.timeout(HOOK_TIMEOUT_MS);
       Date.now = realNow;
+      await startClearOfMidnight();
       await expireWarnedCuts();
       const websites = await websiteIds();
       await emptyMarketingTables();
