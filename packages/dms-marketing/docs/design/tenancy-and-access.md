@@ -27,7 +27,7 @@ Everything else reads its tenant instance through `GetModel(Model, tenantId)` or
 The module registers three hooks in `construct()`, as `dms-saas` does (`src/hooks`):
 
 - `Hook.TENANT_DELETED` purges the tenant's events, rollups, sessions, page snapshots, funnels, member preferences and applied imports, then its websites. It calls `PurgeWorkspace` itself, because the DMS can use another event store than this module.
-- `Hook.USER_DELETED` forgets a deleted account's website selection in each of its workspaces.
+- `Hook.USER_DELETED` forgets a deleted account's website selection in every workspace, those it had left included.
 - `Hook.TENANT_DATA_EXPORT` adds the tenant's websites, events, daily statistics and every row of its per-tenant tables in use to the workspace export: sessions, page snapshots, funnels, member preferences and imports. The daily statistics keep the row shape of 0.16.0, one row per website and UTC day. The DMS user-data contract (`assertUserDataContract`, run by `tests/user-data-contract.test.js`) fails on a per-tenant row the export leaves out.
 
 ## Website deletion and purge
