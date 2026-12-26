@@ -9,6 +9,7 @@ const { MarketingAcquisitionPage } = require("../dist/pages/acquisition/page");
 const { MarketingPagesPage } = require("../dist/pages/pages/page");
 const { MarketingFunnelsPage } = require("../dist/pages/funnels/page");
 const { MarketingFunnelPage } = require("../dist/pages/funnel/page");
+const { MarketingWebsitesPage } = require("../dist/pages/websites/page");
 const {
   MARKETING_EVENTS_TOPIC,
   noteCollected,
@@ -150,6 +151,19 @@ test("the KPI cards follow the arrivals topic themselves", () => {
   for (const card of cards) {
     assert.equal(card.options.realtimeTopic, MARKETING_EVENTS_TOPIC, card.path);
   }
+});
+
+test("the Websites page reads its cards again on arrivals, at most once a minute", () => {
+  const { pageInfo } = GetMetadata(MarketingWebsitesPage, PageMetadata);
+  assert.deepEqual(liveOf(pageInfo), { maxRate: 60 });
+  const table = MarketingWebsitesPage.websites.serializeSync();
+  assert.equal(table.options.realtimeTopic, MARKETING_EVENTS_TOPIC);
+});
+
+test("the Websites page follows website changes apart from its gated table", () => {
+  const sync = MarketingWebsitesPage.sync?.serializeSync();
+  assert.equal(sync?.componentName, "DmsMarketingWebsitesSync");
+  assert.deepEqual(sync?.options, { websitesTopic: "marketing.websites" });
 });
 
 test("arrivals are published batched per tenant, with their count and nothing else", async () => {

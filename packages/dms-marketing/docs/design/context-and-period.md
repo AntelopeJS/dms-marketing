@@ -40,6 +40,8 @@ Every stock block of the pages declares that topic as its `realtimeTopic` (`LIVE
 
 The module keeps no clock of its own. Every read goes through the page's live gate, and the DMS polls at the maximum rate only while the realtime stream is down. While live updates are paused (the toolbar's `LiveToggle`, the <kbd>L</kbd> key, or a hidden tab), nothing reads. The toggle counts the published `count` values, and **Resume** reads every block that missed one. The DMS selector keeps a relative preset where it was and moves a day preset on at midnight. Past days are closed rollups and do not move. Only the day in progress can change.
 
+The Websites page has no toolbar, so no Direct / Pause toggle. It declares `live` with a `maxRate` of 60 seconds, the rate of a long period, because its cards count 30 days. Its table follows `marketing.events`, so the cards read again at the first arrival, then at most once a minute. A hidden tab pauses the page. A website change must not wait behind that gate: `DmsMarketingWebsitesSync` follows `marketing.websites` and calls `refreshPageBlocks()`, which reads at once.
+
 ## The website comes from the URL first
 
 The page URL names the website (`?website=`), so each tab keeps its own and a copied link opens on the same site. A stock block reads the website through a `{{query.website}}` token (`websiteUrl()`, `src/pages/blocks.ts`) and reads again when the bar switches it.

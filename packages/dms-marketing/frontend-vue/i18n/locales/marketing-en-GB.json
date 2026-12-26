@@ -251,6 +251,10 @@
         "websites_table": {
           "name": "Websites",
           "description": "The tracked websites as cards, each opening its settings."
+        },
+        "websites_sync": {
+          "name": "Website updates",
+          "description": "Shows a change to a website on the Websites page as soon as it is made."
         }
       },
       "builder": {
