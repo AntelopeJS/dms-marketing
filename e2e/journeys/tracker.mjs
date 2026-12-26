@@ -5,7 +5,7 @@ import { journeys as exclusion } from "./parts/tracker-exclude.mjs";
 
 /** @typedef {import("../../packages/dms-marketing/tests/journeys/marketing.mjs").Ctx} Ctx */
 
-/** The tracker script and its page API (4.usage/9.tracking.md, 2.installation.md). */
+/** The tracker script and its page API (9.tracking.md, 2.installation.md). */
 export const journeys = guarded([
   {
     id: "the-tag-sets-the-heatmap-sampling-of-its-site",

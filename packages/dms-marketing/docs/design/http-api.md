@@ -1,18 +1,12 @@
----
-title: HTTP API
-description: The collect event contract, its guards and limits, and every route under /api/marketing with its access level.
-mode: reference
----
+# HTTP API
 
 All routes live under `/api/marketing`. The public routes serve tracked sites. Every other route needs a DMS JWT.
 
-## Event contract
+[Extending and HTTP API](../10.extending.md) owns the contract of the public routes: the [collect body, its events and its answers](../10.extending.md#send-events-without-the-tracker). This page covers what is behind them, and every other route.
 
-`POST /api/marketing/collect` is public and takes batches of 1 to 25 events, validated with zod. It answers `{ accepted, dropped }`.
+## Guards
 
-### Guards
-
-The endpoint is public, and these checks run in order before any event is stored:
+`POST /collect` is public, and these checks run in order before any event is stored:
 
 1. **Collection switch.** While collection is paused in Settings, every batch answers 200 with all events counted as `dropped`.
 2. **Website.** An unknown website ID, or a site whose own tracking switch is off, answers 404.
@@ -26,57 +20,19 @@ A refused host is remembered for the install guide's **Allow this host** action 
 
 The guards do not stop a scripted client that forges a browser user agent and a matching `Origin`. No public analytics product authenticates its ingestion. The remedy for such data is detection and the per-site purge (`POST /websites/:id/purge`).
 
-### Request body
+## Event validation
 
-`@RawBody` reads the body under `MAX_COLLECT_BODY_BYTES` (256 KiB) and answers 413 past it. The body must be JSON, whatever its content type, or the request answers 400. Only the envelope, a website ID and 1 to 25 events, can fail the request with a 400.
+`@RawBody` caps the body at `MAX_COLLECT_BODY_BYTES` (256 KiB). Only the envelope can fail the request. Each event is then validated on its own (`trackedEventSchema` in `src/types/events.ts`), and the module logs the dropped ones once a minute per site.
 
-Each event is then validated on its own. A failing event is dropped and counted in `dropped`, and the rest of its batch is kept. The module logs drops once a minute per site. An event fails when:
-
-- its `url` is neither an `http` or `https` URL nor a path
-- its `name` is missing where required, or longer than 50 characters (64 for the experiment key of an `exposure`)
-- its `data` does not match its kind's shape, or a custom event's `data` is over 4,096 characters of serialized JSON
-
-Context text is cut to its cap instead of failing: `url` and `referrer` at 500 characters, `title` at 200, and `screen` and `language` at 16.
-
-```jsonc
-{
-  "website": "<website id>",
-  "events": [
-    {
-      "kind": "pageview | custom | exposure | click | scroll",
-      "url": "https://example.com/pricing?utm_source=newsletter",
-      "referrer": "https://example.org/",        // optional
-      "title": "Pricing",                        // optional
-      "screen": "1920x1080",                     // optional
-      "language": "fr-FR",                       // optional
-      "name": "signup_submitted",                // required for custom (event name) and exposure (experiment key)
-      "data": { "plan": "pro" },                 // kind-specific, at most 4,096 characters of JSON for custom
-      "at": 1754500000000                        // optional client ms, ignored past 5 minutes of skew
-    }
-  ]
-}
-```
-
-### Event data by kind
-
-| Kind | `data` payload |
-| --- | --- |
-| `click` | `{x, y, dx, dy, selector, ox, oy, nth}`. `x` and `y` are required and viewport-normalized (where on the screen). `dx` and `dy` are document-normalized. `selector`, `ox`, `oy` and `nth` are the element anchor that heatmaps project from: the nearest short CSS path (at most 120 characters), the offset inside that element's box, and the element's index among the selector's matches. `x`, `y`, `dx` and `dy` are fallbacks, see [Heatmap anchoring](/docs/modules/marketing/architecture/snapshots-and-heatmaps#heatmap-anchoring). Every fraction lies in 0 to 1. |
-| `pageview` | `{sample}`, optional. The heatmap sampling rate (0 to 1) that the tracker applied to the view. Pages and heatmaps reports "recorded on N % of page loads" as the average of these declared rates. Counting scroll events against pageviews would undercount views left before their depth is sent. Any other payload is dropped and the pageview kept. |
-| `scroll` | `{depth}`, the maximum percentage of the page reached, an integer from 0 to 100. Every sampled view sends one, 0 when it never scrolled. |
-| `exposure` | `{experiment, variation}`, each at most 64 characters, the arm that the page applied. `name` carries the experiment key. Nothing re-derives the arm, so the page's claim stands. The key is checked. An exposure for anything but a running split is dropped at ingestion, see [Assignment contract](/docs/modules/marketing/architecture/ab-assignment#assignment-contract). |
+- **A pageview declares its sampling rate.** Pages and heatmaps reports "recorded on N % of page loads" as the average of these rates. Counting scroll events against pageviews would undercount views left before their depth is sent.
+- **A click carries an element anchor and two fallbacks.** The heatmap projects from the anchor, see [Heatmap anchoring](./snapshots-and-heatmaps.md#heatmap-anchoring).
+- **Nothing derives the arm of an exposure again**, so the page's claim stands. The key is checked, see [Assignment contract](./ab-assignment.md#assignment-contract).
 
 ## HTTP surface
 
 ### Public routes
 
-| Route | Purpose |
-| --- | --- |
-| `POST /collect` | Event ingestion, see [Event contract](#event-contract). Answers `{accepted, dropped}`. |
-| `GET /tracker.js` | The first-party tracker script, cached for an hour. While collection is paused it publishes only a no-op `window.dmsMarketing`, cached for a minute, so page code keeps working. |
-| `GET /experiments.js?website=` | The per-visitor assignment script for the site's funnels whose A/B split is running, see [Assignment contract](/docs/modules/marketing/architecture/ab-assignment#assignment-contract). |
-| `GET /snapshot.js?website=&path=&width=` | Snapshot negotiation. The capture script when the backend wants a snapshot of that path at that viewport width, an empty script otherwise, see [Snapshot contract](/docs/modules/marketing/architecture/snapshots-and-heatmaps#snapshot-contract). |
-| `POST /snapshot` | Snapshot upload. One serialized page rendering, capped and rate-limited, accepted only with the token its negotiation handed out. |
+The [guide](../10.extending.md#public-routes) lists the five public routes. The [Snapshot contract](./snapshots-and-heatmaps.md#snapshot-contract) and the [Assignment contract](./ab-assignment.md#assignment-contract) cover the scripts they serve.
 
 The module declares these five routes to the DMS as its `publicEndpoints` (`src/routes/public-endpoints.ts`). The install guide's snippet points at the dashboard's origin, and the DMS frontend server lets a tracked site's scripts and beacons through without a session only for declared routes.
 
@@ -86,7 +42,7 @@ The module declares these five routes to the DMS as its `publicEndpoints` (`src/
 | --- | --- | --- |
 | `GET /websites` | tenant member | The tenant's websites, most recently active first, so a dashboard that opens the first entry opens one with data. |
 | `POST /websites`, `PUT /websites/:id` | tenant owner | Create or update a website. `snapshotsEnabled` and `snapshotMaskText` are the page-snapshot opt-in and masking options. Changing either discards the site's snapshots. Changing `snapshotsEnabled` sets `snapshotsSetBy: "owner"`, which configuration never overrides. |
-| `DELETE /websites/:id` | tenant owner | Deletes the site and purges its tracking data, see [Website deletion and purge](/docs/modules/marketing/architecture/tenancy-and-access#website-deletion-and-purge). Answers 409 for the dashboard's own site (`dashboardTracking`), which is never deleted. |
+| `DELETE /websites/:id` | tenant owner | Deletes the site and purges its tracking data, see [Website deletion and purge](./tenancy-and-access.md#website-deletion-and-purge). Answers 409 for the dashboard's own site (`dashboardTracking`), which is never deleted. |
 | `GET /websites/:id/deletion` | tenant owner | Counts what a delete or a purge discards. |
 | `POST /websites/:id/purge` | tenant owner | Body `{ scope: "heatmaps" \| "all" }`, required (400 without it). `heatmaps` deletes the site's clicks, scroll depths and page snapshots. `all` deletes everything it collected: events, sessions, rollups, snapshots and applied imports. Keeps the site, its settings and its funnels. Works on any site, the dashboard's own included, and is idempotent. Answers `{ purged, scope, deleted: { events, sessions, days, snapshots, imports } }` and publishes on `marketing.websites`. |
 | `GET /websites/:id/connection` | tenant member | The install guide's check: the site's state, its most recent visit (URL, browser and device) and its recently refused hosts. |
@@ -97,7 +53,7 @@ The module declares these five routes to the DMS as its `publicEndpoints` (`src/
 
 | Route | Auth | Purpose |
 | --- | --- | --- |
-| `GET /context`, `PUT /context` | tenant member | The context bar: the tenant's websites with their live state and the caller's selection. `PUT {website}` stores the selection, see [Context and period](/docs/modules/marketing/architecture/context-and-period). |
+| `GET /context`, `PUT /context` | tenant member | The context bar: the tenant's websites with their live state and the caller's selection. `PUT {website}` stores the selection, see [Context and period](./context-and-period.md). |
 | `GET /blocks/kpi?metric=` | tenant member | One `KpiCard`: `pageviews`, `sessions`, `new-visitors` or `custom-events`, with its change and sparkline. |
 | `GET /blocks/traffic?metric=` | tenant member | The traffic `ChartCard`, with the comparison window as a second series. |
 | `GET /blocks/quality` | tenant member | Bounce rate, average session duration and pages per session, with their change. |
@@ -149,7 +105,7 @@ The module declares these five routes to the DMS as its `publicEndpoints` (`src/
 
 ## Period parameters
 
-The tenant-member routes under `/blocks`, `/stats`, `/funnels/rows`, `/funnels/winner`, `/funnels/templates` and `/funnels/:id/results` read their window from the period scope, see [Context and period](/docs/modules/marketing/architecture/context-and-period). Without `from` and `to`, they read the last 7 days.
+The tenant-member routes under `/blocks`, `/stats`, `/funnels/rows`, `/funnels/winner`, `/funnels/templates` and `/funnels/:id/results` read their window from the period scope, see [Context and period](./context-and-period.md). Without `from` and `to`, they read the last 7 days.
 
 ## Cross-origin requests
 

@@ -1,8 +1,4 @@
----
-title: Frontend layout
-description: How the Marketing pages are declared on the backend, which blocks are stock DMS blocks and which are module components, and how the Vue layer reads and renders them.
-mode: explanation
----
+# Frontend layout
 
 The Marketing pages are declared on the backend and drawn mostly with stock DMS blocks. A small Vue layer adds the components that no stock block can draw. This page maps the pages, the blocks and that layer.
 

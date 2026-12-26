@@ -6,7 +6,7 @@ import { negotiate, snapshotSite, stored, upload, visit } from "./parts/snapshot
 
 const OTHER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15";
 
-/** Page snapshots: negotiation, upload and what is stored (4.usage/4.page-snapshots.md, 7.architecture/5.snapshots-and-heatmaps.md). */
+/** Page snapshots: negotiation, upload and what is stored (5.heatmaps.md, design/snapshots-and-heatmaps.md). */
 export const journeys = [
   {
     id: "the-layout-is-the-viewport-width-bucketed-at-1024-and-600",

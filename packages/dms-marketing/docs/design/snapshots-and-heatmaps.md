@@ -1,8 +1,4 @@
----
-title: Page snapshots and heatmaps
-description: How the module negotiates, checks and stores page snapshots, what it accepts as residual risk, and how clicks are anchored to elements and drawn over a snapshot.
-mode: explanation
----
+# Page snapshots and heatmaps
 
 A heatmap needs the page it was clicked on, and most production sites refuse to be framed. The module therefore captures a masked, static snapshot of the page in the visitor's browser and draws the clicks over it. This page explains the snapshot contract and how clicks find their element again.
 
@@ -56,7 +52,7 @@ The body has one of two shapes. The first is the capture. The second is `oversiz
 
 The tracker asks for a capture only on visits already sampled for clicks, since a backdrop is for pages with clicks. It asks after load, after a grace period and in idle time. The capture script waits for the DOM to stop changing before it serializes. It leaves out the transient overlays the visit had open (`isTransientOverlay` in `static/snapshot/`): the top layer, floating dialog, menu, listbox and tooltip roles, fixed live regions and toast viewports. It reads the computed `position` only for elements whose role or `aria-live` makes them candidates, so the rule costs almost nothing on a large page.
 
-[Pages and heatmaps](/docs/modules/marketing/usage/pages-and-heatmaps#what-is-and-is-not-captured) lists what is always masked, the integrator markers and the size cap. [Heatmap anchoring](#heatmap-anchoring) covers the rendering side.
+[Pages and heatmaps](../5.heatmaps.md#what-is-and-is-not-captured) lists what is always masked, the integrator markers and the size cap. [Heatmap anchoring](#heatmap-anchoring) covers the rendering side.
 
 While the site has snapshots on, the pages list (`GET /stats/pages`) adds a `snapshot` summary per path and the site's `snapshotsEnabled`. The summary holds the newest capture time, the layouts that hold a document, and `tooHeavy` when only oversize reports exist. It comes from one read of the site's captures without their documents (`listCaptures`, a `pluck` over the `websiteId` index). That read returns at most `MAX_SNAPSHOTS_PER_WEBSITE` small rows, never one read per path.
 

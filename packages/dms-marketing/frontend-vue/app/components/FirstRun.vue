@@ -41,7 +41,7 @@ const GHOST_TILES = 3
           color="neutral"
           variant="ghost"
           :label="t('page.marketing.first_run.how')"
-          to="https://dms.antelopejs.com/docs/modules/marketing/usage/tracking"
+          to="https://dms.antelopejs.com/docs/modules/marketing/tracking"
           target="_blank"
         />
       </div>

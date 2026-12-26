@@ -55,14 +55,19 @@ The module also needs a DMS backend in a release that implements the `@antelopej
 
 ## Documentation
 
-- [Consumer reference](./packages/interface-dms-marketing/docs/1.index.md)
 - [Introduction](https://dms.antelopejs.com/docs/modules/marketing/introduction)
 - [Installation](https://dms.antelopejs.com/docs/modules/marketing/installation)
-- [Configuration](https://dms.antelopejs.com/docs/modules/marketing/configuration)
-- [Usage](https://dms.antelopejs.com/docs/modules/marketing/usage/overview)
-- [Extending](https://dms.antelopejs.com/docs/modules/marketing/extending)
-- [FAQ](https://dms.antelopejs.com/docs/modules/marketing/faq)
-- [Architecture](https://dms.antelopejs.com/docs/modules/marketing/architecture)
+- [Configuration and settings](https://dms.antelopejs.com/docs/modules/marketing/configuration)
+- [Traffic and acquisition](https://dms.antelopejs.com/docs/modules/marketing/traffic)
+- [Heatmaps](https://dms.antelopejs.com/docs/modules/marketing/heatmaps)
+- [Funnels](https://dms.antelopejs.com/docs/modules/marketing/funnels)
+- [A/B tests](https://dms.antelopejs.com/docs/modules/marketing/ab-tests)
+- [Websites](https://dms.antelopejs.com/docs/modules/marketing/websites)
+- [Tracker and custom events](https://dms.antelopejs.com/docs/modules/marketing/tracking)
+- [Extending and HTTP API](https://dms.antelopejs.com/docs/modules/marketing/extending)
+- [Troubleshooting](https://dms.antelopejs.com/docs/modules/marketing/faq)
+
+How the module is built and why is in [`docs/design`](./packages/dms-marketing/docs/design/architecture.md).
 
 The guide's sources live in [`packages/dms-marketing/docs`](./packages/dms-marketing/docs). [`KNOWN-ISSUES.md`](./packages/dms-marketing/KNOWN-ISSUES.md) lists the defects found end to end, how each was closed, and the two still open in the DMS core. The module ships the `dms-marketing` Claude Code skill in [`packages/dms-marketing/skills`](./packages/dms-marketing/skills), declared under `antelopeJs.skills`.
 
@@ -90,8 +95,11 @@ pnpm frontend:dev   # dashboard, in a second terminal
 <details>
 <summary>Repository notes</summary>
 
-- The admin pages are declared backend-side as trees of DMS blocks. `frontend-vue/` is a Vue frontend module whose `dms.frontend.ts` declares the `DmsMarketing` component prefix, registers every component of `app/components/` under it, and ships its own i18n catalogs ([Architecture](https://dms.antelopejs.com/docs/modules/marketing/architecture/frontend#frontend-layout)).
+- The admin pages are declared backend-side as trees of DMS blocks. `frontend-vue/` is a Vue frontend module whose `dms.frontend.ts` declares the `DmsMarketing` component prefix, registers every component of `app/components/` under it, and ships its own i18n catalogs ([Frontend layout](./packages/dms-marketing/docs/design/frontend.md)).
 - The module implements the interface, so it caps its range below the next minor (`>=<interface version> <0.<minor + 1>.0`). Release the interface first. Its release commit runs `sync`, which moves the module's range to the new minor. Then release the module. `release.yml` releases both.
+- After an edit under `packages/dms-marketing/src/`, the playground's backend compiles and reloads. After an edit of the interface or of `static/`, or after you delete a source file, restart `pnpm dev`.
+- On a fresh database, the playground seeds three websites, 120 days of daily statistics, 30 days of raw events, funnels, an A/B test and a page snapshot (`playground/src/seed.ts` and `demo-data.ts`). Start it with `DMS_MARKETING_DEMO=0` to skip them. The demo site's tag records every visit, and its pages refuse framing as production sites do.
+- The playground allows CORS for the console on port 3001, and for `DMS_CLIENT_BASE_URL` when you set it.
 - Declare `zod` as `^4.5.0`, the range `@antelopejs/dms` and `@antelopejs/interface-dms` declare, so a project installs one zod copy that the module and the DMS share.
 
 </details>

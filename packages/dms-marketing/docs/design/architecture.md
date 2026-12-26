@@ -1,16 +1,12 @@
----
-title: Architecture
-description: How a visit moves through the Marketing module, the storage choices behind it, the anonymous identity, the phasing and the known limits.
-mode: explanation
----
+# Architecture
 
-This section explains how the module is built and why. It is for people who develop the module or integrate against its API. Feature behaviour for dashboard users is in [Usage](/docs/modules/marketing/usage/overview).
+This folder explains how the module is built and why, for people who develop it. The published guide starts at the [introduction](../1.introduction.md).
 
 ## Follow one visit through the system
 
 A visitor opens `/pricing`, then submits a signup form. The tracker sends a pageview and a `signup_submitted` custom event. Ingestion validates the events, assigns them to a tenant and a session, and updates the daily counters. The Overview reads those counters. A funnel reads the retained events to check their order.
 
-That split explains a common surprise. After raw events expire, traffic totals still exist, but the old funnel journey can no longer be computed. [Data flow](#data-flow) shows which table owns what, and [HTTP API](/docs/modules/marketing/architecture/http-api) lists the endpoints. Read the snapshot and assignment contracts only when you integrate those features.
+That split explains a common surprise. After raw events expire, traffic totals still exist, but the old funnel journey can no longer be computed. [Data flow](#data-flow) shows which table owns what, and [HTTP API](./http-api.md) lists the endpoints. Read the snapshot and assignment contracts only when you integrate those features.
 
 ## Data flow
 
@@ -32,7 +28,7 @@ POST /api/marketing/snapshot ◄──── one serialized page rendering per s
         └─► marketing_page_snapshots      opt-in, masked, one per (website, path, layout)
 ```
 
-`marketing_events` and `marketing_counts` are event streams (`src/db/tables/marketing_events.table.ts` and `marketing_counts.table.ts`). The module reads and writes them only through `@antelopejs/interface-event-store`, so the project decides [where the raw events live](/docs/modules/marketing/configuration#where-the-raw-events-live). An event store may take a moment to confirm an append and a few seconds to show it, so `POST /collect` answers before the events are stored. When the server stops, the module waits up to 5 seconds for the events and counts it still has to write, and logs an error if some are left. A failed append is logged and loses the raw events of that batch, while the session and the daily rollup keep counting it. An import waits for its appends and fails with them.
+`marketing_events` and `marketing_counts` are event streams (`src/db/tables/marketing_events.table.ts` and `marketing_counts.table.ts`). The module reads and writes them only through `@antelopejs/interface-event-store`, so the project decides [where the raw events live](../3.configuration.md#where-the-raw-events-live). An event store may take a moment to confirm an append and a few seconds to show it, so `POST /collect` answers before the events are stored. When the server stops, the module waits up to 5 seconds for the events and counts it still has to write, and logs an error if some are left. A failed append is logged and loses the raw events of that batch, while the session and the daily rollup keep counting it. An import waits for its appends and fails with them.
 
 ## Key choices
 
@@ -54,7 +50,7 @@ Each rollup row has an origin: live traffic, one import, or the copy of the stat
 
 **Thin events.** Storage holds no headers, no bodies, no IP and no user agent. The tracker reports an absolute URL, and the server stores the path alone. Ingestion drops the query string after it extracts the UTM parameters onto the session. The hostname only tells an internal navigation from an acquisition referrer. A referrer that matches the website's `domain`, or any hostname the batch was tracked from, is dropped and never counted as a source.
 
-**Page content only as opt-in snapshots.** `marketing_page_snapshots` is the one table that holds page content. A website must opt in. Form values and marked elements are masked before anything leaves the visitor's browser. One capture per website, path and layout is kept, under a retention of its own. The table exists because the heatmap needs a backdrop and most production sites refuse to be framed. It stays a static, masked rendering, never a recording. See [Page snapshots and heatmaps](/docs/modules/marketing/architecture/snapshots-and-heatmaps) and [Pages and heatmaps](/docs/modules/marketing/usage/pages-and-heatmaps#page-snapshots).
+**Page content only as opt-in snapshots.** `marketing_page_snapshots` is the one table that holds page content. A website must opt in. Form values and marked elements are masked before anything leaves the visitor's browser. One capture per website, path and layout is kept, under a retention of its own. The table exists because the heatmap needs a backdrop and most production sites refuse to be framed. It stays a static, masked rendering, never a recording. See [Page snapshots and heatmaps](./snapshots-and-heatmaps.md) and [Pages and heatmaps](../5.heatmaps.md#page-snapshots).
 
 **Country without the IP.** With `geoipDatabasePath` configured, the module resolves the collect request's IP to an ISO country code against a local MaxMind `.mmdb` file (`services/geoip.ts`) and stores the code on the session. The IP itself is still never stored, and no network call happens. The option is opt-in on purpose. The module ships no GeoIP data, so the operator who mounts a database (GeoLite2 under its EULA, or a commercial one) accepts its licensing terms and owns the compliance analysis. Without the option, sessions carry no country and the Overview hides the card.
 
@@ -72,7 +68,7 @@ These measures reduce the personal data stored. They do not establish a legal co
 
 1. **Audience measurement.** Shipped. Dashboards on rollups, and website CRUD.
 2. **Funnels and retention.** Funnels shipped, computed at read time. Session cohorts and daily funnel snapshots are pending.
-3. **A/B tests.** Shipped. Server-side deterministic assignment (`experiments.js`), exposure capture, and the results read per funnel step (z-test and SRM check). The split is part of the funnel itself (`marketing_funnels.experiment`) and is scored against the funnel's own steps, so there is one definition, one page and no goal to pick. A first version was withdrawn at `cf93e20`. It shipped storage and a GrowthBook definitions endpoint without CRUD, and relied on a client SDK that hashes a `visitorId` the client never has. The current version assigns on the server instead. See [A/B assignment](/docs/modules/marketing/architecture/ab-assignment).
+3. **A/B tests.** Shipped. Server-side deterministic assignment (`experiments.js`), exposure capture, and the results read per funnel step (z-test and SRM check). The split is part of the funnel itself (`marketing_funnels.experiment`) and is scored against the funnel's own steps, so there is one definition, one page and no goal to pick. A first version was withdrawn at `cf93e20`. It shipped storage and a GrowthBook definitions endpoint without CRUD, and relied on a client SDK that hashes a `visitorId` the client never has. The current version assigns on the server instead. See [A/B assignment](./ab-assignment.md).
 4. **Heatmaps.** Shipped. Click and scroll-depth overlays over a page snapshot the tracker captures. A per-selector view is the remaining overlay.
 5. **Session replay, optional.** Not started. The plan is rrweb behind explicit consent, with masked inputs, short retention and sampling.
 
@@ -89,12 +85,12 @@ These measures reduce the personal data stored. They do not establish a legal co
 - The refused-host memory behind the install guide is per instance and in memory, for an hour and up to 5 hosts per site. Behind a load balancer, the instance that answers the poll may not be the one that refused the beacon.
 - [KNOWN-ISSUES.md](https://github.com/AntelopeJS/dms-marketing/blob/main/packages/dms-marketing/KNOWN-ISSUES.md) lists the defects found end to end and how they were closed.
 
-## Pages in this section
+## Pages in this folder
 
-- [Tenancy and access](/docs/modules/marketing/architecture/tenancy-and-access) covers the tenant schema, the lifecycle hooks, retention and the two auth levels.
-- [HTTP API](/docs/modules/marketing/architecture/http-api) is the event contract and the complete route table.
-- [Context and period](/docs/modules/marketing/architecture/context-and-period) explains the website, period and live state the analytics pages share.
-- [Page snapshots and heatmaps](/docs/modules/marketing/architecture/snapshots-and-heatmaps) covers the snapshot contract and how clicks are anchored and drawn.
-- [A/B assignment](/docs/modules/marketing/architecture/ab-assignment) covers how visitors get an arm and what the design accepts.
-- [Inter-module interface](/docs/modules/marketing/architecture/interface) explains what other modules can call and how the interface is released.
-- [Frontend layout](/docs/modules/marketing/architecture/frontend) maps the pages, blocks and Vue layer.
+- [Tenancy and access](./tenancy-and-access.md) covers the tenant schema, the lifecycle hooks, retention and the two auth levels.
+- [HTTP API](./http-api.md) covers the ingestion guards and the complete route table.
+- [Context and period](./context-and-period.md) explains the website, period and live state the analytics pages share.
+- [Page snapshots and heatmaps](./snapshots-and-heatmaps.md) covers the snapshot contract and how clicks are anchored and drawn.
+- [A/B assignment](./ab-assignment.md) covers how visitors get an arm and what the design accepts.
+- [Inter-module interface](./interface.md) explains what other modules can call and how the interface is released.
+- [Frontend layout](./frontend.md) maps the pages, blocks and Vue layer.

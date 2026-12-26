@@ -9,7 +9,7 @@ import { journeys as defaultPeriod } from "./parts/overview-period.mjs";
 /** Built when a journey reads, so it counts from the day that journey runs. */
 const week = () => period(6, 0);
 
-/** The Overview: context, period, comparison and the blocks (4.usage/1.overview.md, 7.architecture/4.context-and-period.md). */
+/** The Overview: context, period, comparison and the blocks (4.traffic.md, design/context-and-period.md). */
 export const journeys = [
   ...context,
   {

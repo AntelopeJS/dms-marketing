@@ -2,7 +2,7 @@ import { check, clickUntil, list, mkt, same } from "../../../packages/dms-market
 
 /** @typedef {import("../../../packages/dms-marketing/tests/journeys/marketing.mjs").Ctx} Ctx */
 
-/** The Websites page in the browser (4.usage/7.websites.md). */
+/** The Websites page in the browser (8.websites.md). */
 export const journeys = [
   {
     id: "the-websites-page-adds-lists-pauses-and-resumes-a-site",

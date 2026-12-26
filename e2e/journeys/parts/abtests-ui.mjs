@@ -4,7 +4,7 @@ import { shop } from "../../../packages/dms-marketing/tests/journeys/parts/funne
 
 /** @typedef {import("../../../packages/dms-marketing/tests/journeys/marketing.mjs").Ctx} Ctx */
 
-/** The A/B report in the browser (4.usage/6.ab-tests.md). */
+/** The A/B report in the browser (7.ab-tests.md). */
 export const journeys = [
   {
     id: "the-ab-report-reads-each-arm-and-stops-the-test-behind-a-confirmation",
