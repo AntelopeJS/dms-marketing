@@ -1,12 +1,16 @@
 const assert = require("node:assert/strict");
+const { mock } = require("node:test");
 const test = it;
 const {
   ingestPreparedBatch,
   prepareEvents,
 } = require("../dist/services/collect");
+const { MarketingEventsModel } = require("../dist/db");
+const { summarizeFunnels } = require("../dist/services/funnel-report");
 const {
   funnelResultsIn,
   funnelTemplates,
+  periodResults,
 } = require("../dist/services/funnels");
 const { MAX_COLLECT_BATCH_SIZE } = require("../dist/types/constants");
 const {
@@ -26,8 +30,24 @@ const TENANT = "funnel-results";
 const DAY = 86_400_000;
 const HEAVY_EVENTS = 6000;
 const PATHS_PAST_FILTER = 600;
+const MAX_FILTERED_PATHS = 500;
 
 /** @typedef {Awaited<ReturnType<typeof seedFixture>>} Fixture */
+
+/** Records the paths that each export of plain funnels asks for, by period. */
+function recordReads() {
+  const { mock: recorded } = mock.method(
+    MarketingEventsModel.prototype,
+    "funnelEvents",
+  );
+  return () =>
+    Map.groupBy(
+      recorded.calls
+        .map(({ arguments: [query] }) => query)
+        .filter(({ withExposures }) => !withExposures),
+      ({ until }) => until.getTime(),
+    );
+}
 
 /**
  * @param {Fixture} site
@@ -213,6 +233,40 @@ describe("funnel results over sessions that skip, repeat and reorder steps", () 
     await assertSameAsReference(TENANT, fixture);
     await assertSameAsReference(TENANT, live);
   });
+
+  test("the funnels of a list read each period once, and count what each counts alone", async () => {
+    const [window, , compare] = WINDOWS.map((period, index) => ({
+      ...period,
+      firstDay: index,
+      lastDay: index,
+    }));
+    /** @param {string} list */
+    const named = (list) =>
+      live.funnels.map((funnel) => ({
+        ...funnel,
+        _id: `${list} ${funnel.name}`,
+      }));
+    const readsByPeriod = recordReads();
+    const listed = await summarizeFunnels(
+      named("listed"),
+      TENANT,
+      window,
+      compare,
+    );
+    assert.deepEqual(
+      [...readsByPeriod().values()].map((reads) => reads.length),
+      [1, 1],
+    );
+    const alone = await Promise.all(
+      named("alone").map((funnel) =>
+        summarizeFunnels([funnel], TENANT, window, compare),
+      ),
+    );
+    /** @param {(typeof listed)[number]} row */
+    const figures = (row) => ({ ...row, id: undefined });
+    assert.deepEqual(listed.map(figures), alone.flat().map(figures));
+    assert.notEqual(listed[0].conversion, listed[1].conversion);
+  });
 });
 
 describe("a split over a crowd and one session of thousands of events", () => {
@@ -287,6 +341,27 @@ describe("a step that matches more paths than one read filters on", () => {
         [PATHS_PAST_FILTER, PATHS_PAST_FILTER],
         [PATHS_PAST_FILTER / 3, PATHS_PAST_FILTER / 3 + PATHS_PAST_FILTER],
       ],
+    );
+    /** @param {string[]} prefixes */
+    const ending = (...prefixes) => ({
+      websiteId,
+      steps: [...prefixes, "/end"].map((value) => ({ kind: "url", value })),
+      conversionWindowMs: DAY,
+      experiment: null,
+    });
+    const funnels = [
+      ending("/blog/1*", "/blog/2*", "/blog/3*"),
+      ending("/blog/4*", "/blog/5*", "/shop/1*"),
+    ];
+    const readsByPeriod = recordReads();
+    const together = await periodResults(funnels, TENANT, WINDOWS[0]);
+    const reads = [...readsByPeriod().values()].flat();
+    assert.ok(reads.every(({ paths }) => paths?.length <= MAX_FILTERED_PATHS));
+    assert.deepEqual(
+      together,
+      await Promise.all(
+        funnels.map((funnel) => funnelResultsIn(funnel, TENANT, WINDOWS[0])),
+      ),
     );
   });
 });
