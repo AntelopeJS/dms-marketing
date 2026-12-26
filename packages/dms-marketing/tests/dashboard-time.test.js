@@ -105,29 +105,17 @@ test("a change names the period it is measured against", () => {
 });
 
 test("countries are listed whenever the period has some, GeoIP or not", () => {
-  /** @param {import("../dist/services/rollups").RollupRead["rows"]} rows */
-  const read = (rows) => ({
-    window: window(2),
-    rows,
-    compare: null,
-    compareRows: [],
-    compareDays: [],
+  /** @param {import("../dist/types").TopEntries} topCountries */
+  const read = (topCountries) => ({
+    tops: { ...byDimension(() => ({})), topCountries },
+    compareTops: null,
   });
-  /** @param {import("../dist/services/rollups").RollupRead["rows"]} rows */
-  const tabs = (rows) =>
-    topGroupPayload(read(rows), "audience").map((tab) => tab.id);
-  assert.deepEqual(tabs([row(0, 3), row(1, 2)]), ["languages", "browsers"]);
-  const day = row(1, 2);
-  const imported = {
-    ...day,
-    tops: { ...day.tops, topCountries: { BE: 2 } },
-  };
-  assert.deepEqual(tabs([row(0, 3), imported]), [
-    "countries",
-    "languages",
-    "browsers",
-  ]);
-  const countries = topGroupPayload(read([imported]), "audience")[0];
+  /** @param {ReturnType<typeof read>} tops */
+  const tabs = (tops) => topGroupPayload(tops, "audience").map((tab) => tab.id);
+  assert.deepEqual(tabs(read({})), ["languages", "browsers"]);
+  const imported = read({ BE: 2 });
+  assert.deepEqual(tabs(imported), ["countries", "languages", "browsers"]);
+  const countries = topGroupPayload(imported, "audience")[0];
   assert.deepEqual(
     countries.items.map((item) => [item.id, item.value]),
     [["BE", 2]],

@@ -51,6 +51,7 @@ import {
   rankEntries,
   type RollupRead,
   readRollupsWithComparison,
+  readTopsWithComparison,
   shareOf,
   sumRollups,
 } from "@/services/rollups";
@@ -85,6 +86,22 @@ async function readScope<List extends TopDimension = never>(
     lists,
   );
   return { website: resolved, read, comparison: comparisonKindOf(query) };
+}
+
+async function readOverviewTops(
+  context: RequestContext,
+  user: User,
+  website: QueryParameter,
+) {
+  const resolved = await resolveContextWebsite(context, user, website);
+  const query = periodQueryOf(context.url);
+  const read = await readTopsWithComparison(
+    resolved,
+    resolveQueryWindow(query),
+    resolveCompareWindow(query),
+    OVERVIEW_LISTS,
+  );
+  return { website: resolved, read };
 }
 
 const TOP_LIST_DIMENSIONS: ReadonlySet<TopDimension> = new Set([
@@ -162,7 +179,7 @@ export class BlocksController extends Controller(`${API_BASE_PATH}/blocks`) {
     @Context() context: RequestContext,
     @Parameter("website", "query") website?: QueryParameter,
   ) {
-    const { read } = await readScope(context, user, website, OVERVIEW_LISTS);
+    const { read } = await readOverviewTops(context, user, website);
     return { items: devicesPayload(read) };
   }
 
@@ -176,11 +193,10 @@ export class BlocksController extends Controller(`${API_BASE_PATH}/blocks`) {
     if (!isTopGroup(group)) {
       throw new HTTPResult(HTTP_BAD_REQUEST, INVALID_METRIC_MESSAGE);
     }
-    const { website: site, read } = await readScope(
+    const { website: site, read } = await readOverviewTops(
       context,
       user,
       website,
-      OVERVIEW_LISTS,
     );
     const tabs = topGroupPayload(read, group);
     const goals = group === "events" ? await goalEventNames(site) : new Set();
