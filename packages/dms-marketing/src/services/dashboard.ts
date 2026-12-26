@@ -22,13 +22,13 @@ import { HOURS_PER_DAY, hourlyValues } from "./hourly-traffic";
 import type { ComparisonKind, QueryWindow } from "./period";
 import {
   dailyValues,
-  mergeDimension,
   percentChange,
   rankEntries,
   type RollupRead,
   type RollupTotals,
   shareOf,
   sumRollups,
+  type TopsRead,
 } from "./rollups";
 
 /** The four volume KPIs of the overview, by the id the page sends. */
@@ -412,13 +412,11 @@ function eventFunnelLink(name: string): string {
 }
 
 function topTab(
-  read: RollupRead<OverviewList>,
+  read: TopsRead<OverviewList>,
   tab: TopTabDefinition,
 ): TopTabPayload {
-  const merged = mergeDimension(read.rows, tab.dimension);
-  const previous = read.compare
-    ? mergeDimension(read.compareRows, tab.dimension)
-    : undefined;
+  const merged = read.tops[tab.dimension];
+  const previous = read.compareTops?.[tab.dimension];
   const total = Object.values(merged).reduce(
     (sum, value) => sum + Math.max(0, value),
     0,
@@ -447,9 +445,13 @@ const GROUP_PREFIX = "$page.marketing.overview.groups.";
  * lookup stamped them, but also when an import declared it, so a deployment
  * without a GeoIP database still lists what it has.
  */
-function hasCountries(read: RollupRead<"topCountries">): boolean {
-  const rows = [...read.rows, ...read.compareRows];
-  return Object.keys(mergeDimension(rows, "topCountries")).length > 0;
+function hasCountries({
+  tops,
+  compareTops,
+}: TopsRead<"topCountries">): boolean {
+  return [tops, compareTops].some(
+    (read) => read !== null && Object.keys(read.topCountries).length > 0,
+  );
 }
 
 const TOP_GROUPS = {
@@ -527,7 +529,7 @@ const TOP_GROUPS = {
   ],
 } satisfies Record<
   string,
-  (read: RollupRead<OverviewList>) => TopTabDefinition[]
+  (read: TopsRead<OverviewList>) => TopTabDefinition[]
 >;
 
 /** A group of top lists the overview and the acquisition page draw as tabs. */
@@ -538,7 +540,7 @@ export function isTopGroup(value: unknown): value is TopGroup {
 }
 
 export function topGroupPayload(
-  read: RollupRead<OverviewList>,
+  read: TopsRead<OverviewList>,
   group: TopGroup,
 ): TopTabPayload[] {
   const build = new Map(Object.entries(TOP_GROUPS)).get(group);
@@ -568,11 +570,9 @@ const DEVICE_ICONS = new Map([
 
 const DEFAULT_DEVICE_ICON = "i-ph-devices";
 
-export function devicesPayload(read: RollupRead<"topDevices">): TopRow[] {
-  const merged = mergeDimension(read.rows, "topDevices");
-  const previous = read.compare
-    ? mergeDimension(read.compareRows, "topDevices")
-    : undefined;
+export function devicesPayload(read: TopsRead<"topDevices">): TopRow[] {
+  const merged = read.tops.topDevices;
+  const previous = read.compareTops?.topDevices;
   const total = Object.values(merged).reduce(
     (sum, value) => sum + Math.max(0, value),
     0,

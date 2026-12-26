@@ -143,6 +143,27 @@ export class MarketingCountsModel {
     return days;
   }
 
+  /** The entries of some lists added up over the days of a range. */
+  async getTopTotals(
+    range: DayRange,
+    dimensions: readonly TopDimension[],
+  ): Promise<Record<TopDimension, TopEntries>> {
+    const buckets = bucketsOf(range);
+    const rows = await GetEventRollup(ListDays, this.tenantId).read({
+      ...buckets,
+      filter: [
+        ...buckets.filter,
+        { field: "list", op: "in", value: dimensions },
+      ],
+      groupBy: ["list", "key"],
+    });
+    const totals = byDimension<TopEntries>(() => ({}));
+    for (const { list, key, count } of rows) {
+      if (isTopDimension(list) && key && count) totals[list][key] = count;
+    }
+    return totals;
+  }
+
   /** The days that have counters, oldest first, with every list. */
   async getDays(range: DayRange): Promise<WebsiteDay[]> {
     const [counters, tops] = await Promise.all([

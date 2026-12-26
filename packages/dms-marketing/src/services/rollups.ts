@@ -6,6 +6,7 @@ import {
   type TopDimension,
   type TopEntries,
 } from "@/types";
+import { MS_PER_DAY } from "@/types/constants";
 import { elapsedShare, type QueryWindow, windowDays } from "./period";
 
 export type RollupTotals = Omit<MarketingDayCounters, "day">;
@@ -31,6 +32,16 @@ export interface RollupRead<List extends TopDimension = never> {
   compareDays: WebsiteDay<List>[];
 }
 
+/** The lists of one window, each added up over its days. */
+export interface TopsRead<List extends TopDimension> {
+  tops: Record<List, TopEntries>;
+  /**
+   * Those of the comparison window, its last day cut as in
+   * {@link RollupRead.compareRows}. Null when {@link RollupRead.compare} is.
+   */
+  compareTops: Record<List, TopEntries> | null;
+}
+
 const EMPTY_TOTALS: RollupTotals = {
   pageviews: 0,
   sessions: 0,
@@ -45,6 +56,7 @@ const topsUnderWay = new Map<
   string,
   Promise<ReadonlyMap<number, WebsiteDay["tops"]>>
 >();
+const topTotalsUnderWay = new Map<string, Promise<WebsiteDay["tops"]>>();
 
 function joinRead<Rows>(
   underWay: Map<string, Promise<Rows>>,
@@ -117,10 +129,78 @@ export async function readRollupsWithComparison<
   return { window, rows, compare, compareRows, compareDays: stored };
 }
 
+function readTopTotals(
+  { _id: websiteId, tenantId }: Website,
+  { firstDay, lastDay }: Pick<QueryWindow, "firstDay" | "lastDay">,
+  lists: readonly TopDimension[],
+): Promise<WebsiteDay["tops"]> {
+  const id = JSON.stringify([tenantId, websiteId, firstDay, lastDay, lists]);
+  return joinRead(topTotalsUnderWay, id, () =>
+    new MarketingCountsModel(tenantId).getTopTotals(
+      { websiteId, firstDay, lastDay },
+      lists,
+    ),
+  );
+}
+
+async function readCompareTops(
+  website: Website,
+  compare: QueryWindow,
+  share: number,
+  lists: readonly TopDimension[],
+): Promise<WebsiteDay["tops"] | null> {
+  const { firstDay, lastDay } = compare;
+  const parts =
+    share < 1
+      ? [
+          { firstDay, lastDay: lastDay - MS_PER_DAY, share: 1 },
+          { firstDay: lastDay, lastDay, share },
+        ]
+      : [{ firstDay, lastDay, share }];
+  const [counters, ...totals] = await Promise.all([
+    readDays(website, compare, []),
+    ...parts
+      .filter((part) => part.firstDay <= part.lastDay)
+      .map(async (part) => ({
+        tops: scaleTops(await readTopTotals(website, part, lists), part.share),
+      })),
+  ]);
+  return counters.length > 0
+    ? byDimension((dimension) => mergeDimension(totals, dimension))
+    : null;
+}
+
+/**
+ * The `lists` of a window and of its comparison, whatever the day. The store
+ * adds the days up, so it answers one row per value and not one per value and
+ * day. Calls for the same days and lists share the read under way.
+ */
+export async function readTopsWithComparison<List extends TopDimension>(
+  website: Website,
+  window: QueryWindow,
+  compare: QueryWindow | null,
+  lists: readonly List[],
+): Promise<TopsRead<List>> {
+  const [tops, compareTops] = await Promise.all([
+    readTopTotals(website, window, lists),
+    compare
+      ? readCompareTops(website, compare, elapsedShare(window), lists)
+      : null,
+  ]);
+  return { tops, compareTops };
+}
+
 function scaleEntries(entries: TopEntries, share: number): TopEntries {
   return Object.fromEntries(
     Object.entries(entries).map(([key, count]) => [key, count * share]),
   );
+}
+
+function scaleTops(
+  tops: WebsiteDay["tops"],
+  share: number,
+): WebsiteDay["tops"] {
+  return byDimension((dimension) => scaleEntries(tops[dimension], share));
 }
 
 /** A day's counts cut to `share` of it, as if read that far into the day. */
@@ -133,7 +213,7 @@ function scaleRow(row: WebsiteDay, share: number): WebsiteDay {
     customEvents: row.customEvents * share,
     bouncedSessions: row.bouncedSessions * share,
     sessionDurationMs: row.sessionDurationMs * share,
-    tops: byDimension((dimension) => scaleEntries(row.tops[dimension], share)),
+    tops: scaleTops(row.tops, share),
   };
 }
 

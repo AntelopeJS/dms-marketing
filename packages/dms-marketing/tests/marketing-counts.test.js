@@ -5,7 +5,10 @@ const { EnsureWebsite } = require("@antelopejs/interface-dms-marketing");
 const { MarketingCountsModel } = require("../dist/db");
 const { BlocksController } = require("../dist/routes/blocks");
 const { campaignKey } = require("../dist/services/acquisition");
-const { readRollups } = require("../dist/services/rollups");
+const {
+  readRollups,
+  readTopsWithComparison,
+} = require("../dist/services/rollups");
 const { byDimension } = require("../dist/types");
 const { MAX_ENTRIES_PER_TOP_MAP } = require("../dist/types/constants");
 
@@ -263,5 +266,63 @@ describe("the reads of one page", () => {
     );
     assert.deepEqual(pages.tops.topPages, { "/a": 1 });
     assert.deepEqual(countries.tops.topCountries, { FR: 1 });
+  });
+});
+
+describe("the top lists of the Overview", () => {
+  test("the top lists add up over the days, the last day of the comparison counting for the part of today gone by", async () => {
+    const website = { _id: WEBSITE, tenantId: "counts-totals" };
+    const window = {
+      firstDay: TODAY - DAY,
+      lastDay: TODAY,
+      inProgress: true,
+    };
+    const compare = {
+      firstDay: TODAY - 3 * DAY,
+      lastDay: TODAY - 2 * DAY,
+      inProgress: false,
+    };
+    /** @param {number} day @param {string} key @param {number} views */
+    const viewed = (day, key, views) =>
+      count(day, { list: "topPages", key, count: views });
+    const counts = new MarketingCountsModel(website.tenantId);
+    await counts.append([
+      viewed(TODAY - 4 * DAY, "/a", 100),
+      viewed(compare.firstDay, "/a", 5),
+      viewed(compare.lastDay, "/a", 8),
+      viewed(compare.lastDay, "/b", 4),
+      viewed(window.firstDay, "/a", 3),
+      viewed(window.firstDay, "/b", 1),
+      viewed(window.lastDay, "/a", -1),
+      viewed(window.lastDay, "/c", 2),
+    ]);
+    const gone = () => (Date.now() - TODAY) / DAY;
+    const read = () =>
+      readTopsWithComparison(website, window, compare, ["topPages"]);
+    const getTopTotals = mock.method(
+      MarketingCountsModel.prototype,
+      "getTopTotals",
+    );
+    const before = gone();
+    const [{ tops, compareTops }, twin] = await Promise.all([read(), read()]);
+    const after = gone();
+    const reads = getTopTotals.mock.callCount();
+    getTopTotals.mock.restore();
+    assert.equal(reads, 3);
+    assert.deepEqual(twin.tops, tops);
+    assert.deepEqual(tops.topPages, { "/a": 2, "/b": 1, "/c": 2 });
+    const { "/a": a = 0, "/b": b = 0 } = compareTops?.topPages ?? {};
+    assert.ok(a >= 5 + 8 * before && a <= 5 + 8 * after, `/a counts ${a}`);
+    assert.ok(b >= 4 * before && b <= 4 * after, `/b counts ${b}`);
+
+    const empty = {
+      ...compare,
+      firstDay: TODAY - 9 * DAY,
+      lastDay: TODAY - 8 * DAY,
+    };
+    const alone = await readTopsWithComparison(website, window, empty, [
+      "topPages",
+    ]);
+    assert.equal(alone.compareTops, null);
   });
 });
