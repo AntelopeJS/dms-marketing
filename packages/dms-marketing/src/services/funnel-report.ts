@@ -9,7 +9,7 @@ import {
   RAW_COVERAGE_CACHE_TTL_MS,
 } from "@/types/constants";
 import { BoundedCache } from "./bounded-cache";
-import { type FunnelResults, funnelResultsIn } from "./funnels";
+import { type FunnelResults, funnelResultsIn, periodResults } from "./funnels";
 import type { QueryWindow } from "./period";
 import {
   mergeDimension,
@@ -290,38 +290,50 @@ function summaryKey(
 }
 
 /**
- * One row of the list. `compare` is the comparison window, already dropped
- * by the caller when raw events do not cover it.
+ * The rows of the list, in the order of `funnels`, all of one website.
+ * `compare` is the comparison window, already dropped by the caller when raw
+ * events do not cover it.
  */
-export function summarizeFunnel(
-  funnel: Funnel,
+export function summarizeFunnels(
+  funnels: readonly Funnel[],
   tenantId: string,
   window: QueryWindow,
   compare: QueryWindow | null,
-): Promise<FunnelSummaryRow> {
-  const key = summaryKey(funnel, tenantId, window, compare);
-  const hit = summaryCache.get(key);
-  if (hit) {
-    return hit.value;
-  }
-  const pending = computeSummary(funnel, tenantId, window, compare);
-  summaryCache.set(key, pending);
-  pending.catch(() => summaryCache.delete(key));
-  return pending;
+): Promise<FunnelSummaryRow[]> {
+  const wanted = funnels.map((funnel) => {
+    const key = summaryKey(funnel, tenantId, window, compare);
+    return { funnel, key, cached: summaryCache.get(key)?.value };
+  });
+  const inPeriod = wanted.flatMap(({ funnel, cached }) =>
+    !cached && readsPeriod(funnel) ? [funnel] : [],
+  );
+  const current = periodResults(inPeriod, tenantId, window);
+  const previous = compare && periodResults(inPeriod, tenantId, compare);
+  const summarize = async (funnel: Funnel) => {
+    const index = inPeriod.indexOf(funnel);
+    if (index === -1) {
+      const results = await funnelResultsIn(funnel, tenantId, window);
+      return summaryOf(funnel, results, null);
+    }
+    const [results, before] = await Promise.all([current, previous]);
+    return summaryOf(funnel, results[index], before?.[index] ?? null);
+  };
+  return Promise.all(
+    wanted.map(({ funnel, key, cached }) => {
+      if (cached) return cached;
+      const pending = summarize(funnel);
+      summaryCache.set(key, pending);
+      pending.catch(() => summaryCache.delete(key));
+      return pending;
+    }),
+  );
 }
 
-async function computeSummary(
+function summaryOf(
   funnel: Funnel,
-  tenantId: string,
-  window: QueryWindow,
-  compare: QueryWindow | null,
-): Promise<FunnelSummaryRow> {
-  const [results, previous] = await Promise.all([
-    funnelResultsIn(funnel, tenantId, window),
-    compare && readsPeriod(funnel)
-      ? funnelResultsIn(funnel, tenantId, compare)
-      : Promise.resolve(null),
-  ]);
+  results: FunnelResults,
+  previous: FunnelResults | null,
+): FunnelSummaryRow {
   const { entered, completed } = endToEnd(results);
   const conversion = conversionOf(results);
   const before = conversionOf(previous);

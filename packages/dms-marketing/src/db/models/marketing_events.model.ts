@@ -131,6 +131,26 @@ function within(
   };
 }
 
+type FunnelRow = Pick<
+  MarketingEvent,
+  "sessionId" | "timestamp" | "kind" | "url" | "name"
+> & { data?: unknown };
+
+/** Made one at a time, so that none of them outlives its count. */
+function* funnelEventsOf(page: Iterable<FunnelRow>): Generator<FunnelEvent> {
+  for (const { sessionId, timestamp, kind, url, name = null, data } of page) {
+    const at = timestamp.getTime();
+    if (kind === "pageview") {
+      yield { sessionId, at, kind, path: url };
+    } else if (kind === "custom") {
+      yield { sessionId, at, kind, name };
+    } else if (kind === "exposure") {
+      const variation = exposureSchema.safeParse(data).data?.variation ?? null;
+      yield { sessionId, at, kind, experiment: name, variation };
+    }
+  }
+}
+
 function heatmapEvents(
   websiteId: string,
   url?: string,
@@ -317,7 +337,9 @@ export class MarketingEventsModel {
    * that share a timestamp follow their ids: for those of one batch, the order
    * of the batch.
    */
-  async *funnelEvents(query: FunnelEventQuery): AsyncGenerator<FunnelEvent> {
+  async *funnelEvents(
+    query: FunnelEventQuery,
+  ): AsyncGenerator<Iterable<FunnelEvent>> {
     const { paths, names, withExposures } = query;
     const pages = this.events.export({
       ...within(query, {
@@ -337,23 +359,7 @@ export class MarketingEventsModel {
       ],
       pageSize: FUNNEL_PAGE_SIZE,
     });
-    for await (const page of pages) {
-      for (const { sessionId, timestamp, kind, url, name, data } of page) {
-        const base = { sessionId, at: timestamp.getTime() };
-        if (kind === "pageview") {
-          yield { ...base, kind, path: url };
-        } else if (kind === "custom") {
-          yield { ...base, kind, name: name ?? null };
-        } else if (kind === "exposure") {
-          yield {
-            ...base,
-            kind,
-            experiment: name ?? null,
-            variation: exposureSchema.safeParse(data).data?.variation ?? null,
-          };
-        }
-      }
-    }
+    for await (const page of pages) yield funnelEventsOf(page);
   }
 
   /** Where an import's events landed. Only read to resume a stopped import. */

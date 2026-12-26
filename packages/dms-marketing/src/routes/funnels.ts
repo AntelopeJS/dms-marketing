@@ -34,7 +34,7 @@ import {
   type FunnelSummaryRow,
   rawCoverageStart,
   readsPeriod,
-  summarizeFunnel,
+  summarizeFunnels,
 } from "@/services/funnel-report";
 import {
   type FunnelCoverage,
@@ -132,10 +132,11 @@ async function summarizeWebsiteFunnels(
   ]);
   const comparable =
     coverage.previous || coverage.since === null ? null : compare;
-  const rows = await Promise.all(
-    funnels.map((funnel) =>
-      summarizeFunnel(funnel, site.tenantId, window, comparable),
-    ),
+  const rows = await summarizeFunnels(
+    funnels,
+    site.tenantId,
+    window,
+    comparable,
   );
   return { rows, coverage, comparison: comparisonKindOf(query) };
 }
