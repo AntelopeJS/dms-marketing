@@ -66,4 +66,20 @@ export const journeys = [
       await ctx.verify("the funnel is gone", [same("funnels", list(left.body, "results").length, 0)]);
     },
   },
+  {
+    id: "the-funnel-report-reads-again-when-a-visit-arrives",
+    title: "the report of a funnel counts a session that arrives, without a reload",
+    entryPoint: "/modules/marketing/funnel",
+    async run(/** @type {Ctx} */ ctx) {
+      const site = await shop(ctx);
+      await declare(ctx, site, { id: "arrivals", steps: [{ kind: "url", value: "/landing" }, { kind: "url", value: "/pricing" }] });
+      await session(ctx, site, "first", [{ path: "/landing", ago: 60_000 }]);
+      const tab = await ctx.tab();
+      await tab.signIn("admin");
+      await tab.goto(`/modules/marketing/funnel?id=arrivals&website=${site.id}`);
+      await ctx.verify("the report scores the first session", [await reads(tab, /\b1 session\b/, { timeoutMs: 60_000 })], { critical: true });
+      await session(ctx, site, "second", [{ path: "/landing", ago: 30_000 }]);
+      await ctx.verify("the report scores the session that arrived", [await reads(tab, /\b2 sessions\b/, { timeoutMs: 90_000 })]);
+    },
+  },
 ];

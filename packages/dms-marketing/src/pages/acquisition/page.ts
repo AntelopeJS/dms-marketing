@@ -12,7 +12,6 @@ import { MARKETING_MODULE_ID } from "@/types/constants";
 import {
   BLOCKS_API,
   blockMeta,
-  MARKETING_PERIOD_SCOPE,
   MarketingBlock,
   CONTEXT_PAGE_LIVE,
   LIVE_SCOPE,
@@ -208,7 +207,7 @@ export class MarketingAcquisitionPage extends PageController(
                 "i-ph-chart-bar-horizontal",
                 {
                   fetchUrl: websiteUrl(`${BLOCKS_API}/channels`),
-                  periodScope: MARKETING_PERIOD_SCOPE,
+                  ...LIVE_SCOPE,
                 },
               ),
               { colSpan: 2 },

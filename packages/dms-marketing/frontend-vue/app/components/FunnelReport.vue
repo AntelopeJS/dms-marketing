@@ -20,8 +20,9 @@ import { MS_PER_DAY, fractionDigits } from '../constants'
 /**
  * The page of one funnel (`?id=`): its title and actions, then the funnel
  * report, or the A/B test report once the funnel carries a started split.
- * Reads the results with the period scope; a split ignores the period and is
- * read over its own runs, which its subtitle says.
+ * Reads the results with the period scope, again on each event of
+ * `realtimeTopic`; a split ignores the period and is read over its own runs,
+ * which its subtitle says.
  *
  * The report belongs to the funnel's website: opened under another one (a
  * link, the reader's saved site), the page URL is put on the funnel's; a site
@@ -30,10 +31,16 @@ import { MS_PER_DAY, fractionDigits } from '../constants'
 const props = withDefaults(
   defineProps<{
     periodScope?: string
+    realtimeTopic?: string
     componentId?: string
     pageId?: string
   }>(),
-  { periodScope: undefined, componentId: undefined, pageId: undefined },
+  {
+    periodScope: undefined,
+    realtimeTopic: undefined,
+    componentId: undefined,
+    pageId: undefined,
+  },
 )
 
 const MS_PER_HOUR = 3_600_000
@@ -67,6 +74,7 @@ const { data, isLoading, error, refresh } =
   useChartFetch<MarketingFunnelResults>({
     fetchUrl: '/api/marketing/funnels/{{query.id}}/results',
     periodScope: props.periodScope,
+    realtimeTopic: props.realtimeTopic,
     watchSource: () => reloadToken.value,
   })
 
