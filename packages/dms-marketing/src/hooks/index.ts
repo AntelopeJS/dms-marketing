@@ -1,3 +1,4 @@
+import { CROSS_INSTANCE } from "@antelopejs/interface-database";
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import type {
   TenantDataExportContribution,
@@ -113,7 +114,7 @@ export function registerMarketingHookListeners(): void {
 async function forgetUserPreferences(
   payload: UserDeletedHookPayload,
 ): Promise<void> {
-  for (const tenantId of payload.tenantIds) {
-    await GetModel(MarketingPreferencesModel, tenantId).forget(payload.userId);
-  }
+  await GetModel(MarketingPreferencesModel, CROSS_INSTANCE).forget(
+    payload.userId,
+  );
 }

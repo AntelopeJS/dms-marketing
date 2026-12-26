@@ -114,7 +114,10 @@ async function preferredWebsiteId(
   tenantId: string,
   user: User,
 ): Promise<string | undefined> {
-  return GetModel(MarketingPreferencesModel, tenantId).getWebsiteId(user._id);
+  return GetModel(MarketingPreferencesModel, tenantId).getWebsiteId(
+    tenantId,
+    user._id,
+  );
 }
 
 /**
@@ -173,8 +176,10 @@ export async function selectContextWebsite(
   websiteId: string,
 ): Promise<void> {
   const website = await requireTenantWebsite(context, websiteId);
-  await GetModel(
-    MarketingPreferencesModel,
-    getRequestTenantId(context),
-  ).setWebsiteId(user._id, website._id);
+  const tenantId = getRequestTenantId(context);
+  await GetModel(MarketingPreferencesModel, tenantId).setWebsiteId(
+    tenantId,
+    user._id,
+    website._id,
+  );
 }
