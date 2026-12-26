@@ -7,8 +7,9 @@ import { fractionDigits } from '../constants'
 
 /**
  * The channel split of the period: a stacked share bar, then one row per
- * channel with its sessions, share and change vs the comparison window. A
- * row opens the channel's tab of the campaigns table.
+ * channel with its sessions, share and change vs the comparison window,
+ * read again on each event of `realtimeTopic`. A row opens the channel's
+ * tab of the campaigns table.
  */
 interface ChannelRow {
   id: string
@@ -30,10 +31,16 @@ const props = withDefaults(
   defineProps<{
     fetchUrl: string
     periodScope?: string
+    realtimeTopic?: string
     componentId?: string
     pageId?: string
   }>(),
-  { periodScope: undefined, componentId: undefined, pageId: undefined },
+  {
+    periodScope: undefined,
+    realtimeTopic: undefined,
+    componentId: undefined,
+    pageId: undefined,
+  },
 )
 
 /** The channels the route always lists, each in its row: the skeleton's. */
@@ -48,6 +55,7 @@ const router = useDmsRouter()
 const { data, isLoading, error, refresh } = useChartFetch<ChannelsResponse>({
   fetchUrl: props.fetchUrl,
   periodScope: props.periodScope,
+  realtimeTopic: props.realtimeTopic,
 })
 
 const rows = computed(() => data.value?.items ?? [])

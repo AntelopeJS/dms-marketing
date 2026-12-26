@@ -73,6 +73,8 @@ function blocksOf(Page) {
 
 /** Blocks that read a route and take a `realtimeTopic`. */
 const TOPIC_BLOCKS = new Set([
+  "DmsMarketingChannelsCard",
+  "DmsMarketingFunnelReport",
   "DmsMarketingTopListTabs",
   "dms-banner-block",
   "dms-chart-card",
@@ -83,10 +85,16 @@ const TOPIC_BLOCKS = new Set([
 const KPI_CARD = "dms-kpi-card";
 
 /**
- * A block reading a route: a fetch URL, or a source table's own.
+ * A block reading a route: a fetch URL, a source table's own, or a period it
+ * reads over.
  * @param {Block} block
  */
-const readsData = (block) => !!(block.options.fetchUrl || block.options.source);
+const readsData = (block) =>
+  !!(
+    block.options.fetchUrl ||
+    block.options.source ||
+    block.options.periodScope
+  );
 
 test("every analytics page under the context bar is live, through the DMS gate", () => {
   for (const [id, Page] of Object.entries(LIVE_PAGES)) {
@@ -131,7 +139,7 @@ test("each block reading data follows the arrivals topic", () => {
       );
     }
   }
-  assert.ok(checked >= 17, `${checked} blocks checked`);
+  assert.ok(checked >= 19, `${checked} blocks checked`);
 });
 
 test("the KPI cards follow the arrivals topic themselves", () => {
