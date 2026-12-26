@@ -39,6 +39,7 @@ import {
   type FunnelStep,
 } from "@/db/tables/funnels.table";
 import { invalidateExperimentDefinitions } from "@/services/experiment-definitions";
+import { findTenantFunnel } from "@/services/tenant-funnel";
 import { requireTenantWebsite } from "@/services/tenant-website";
 import {
   API_BASE_PATH,
@@ -95,6 +96,11 @@ function badRequest(message: string): HTTPResult {
 
 function tenantFunnels(ctx: RequestContext): FunnelsModel {
   return GetModel(FunnelsModel, getRequestTenantId(ctx));
+}
+
+async function storedId(ctx: RequestContext, id: string): Promise<string> {
+  const funnel = await findTenantFunnel(getRequestTenantId(ctx), id);
+  return funnel?._id ?? id;
 }
 
 /**
@@ -290,7 +296,7 @@ function withEditChecks<Answer>(
 ) {
   return forwardWrite(base, async function (ctx, params, body, ...rest) {
     const parsed = parseBody(body);
-    const current = await tenantFunnels(ctx).get(params.id);
+    const current = await findTenantFunnel(getRequestTenantId(ctx), params.id);
     if (!current) {
       throw badRequest(NOT_FOUND_MESSAGE);
     }
@@ -308,7 +314,7 @@ function withEditChecks<Answer>(
     const result = await base.func.call(
       this,
       ctx,
-      params,
+      { ...params, id: current._id },
       Buffer.from(JSON.stringify({ ...normalized, experiment })),
       ...rest,
     );
@@ -337,8 +343,14 @@ function withDeleteInvalidation(
       params: Parameters.DeleteParameters,
       ...rest: unknown[]
     ) {
-      const websiteIds = await tenantFunnels(ctx).listWebsiteIdsOf(params.id);
-      const result: unknown = await base.func.call(this, ctx, params, ...rest);
+      const id = await Promise.all(params.id.map((one) => storedId(ctx, one)));
+      const websiteIds = await tenantFunnels(ctx).listWebsiteIdsOf(id);
+      const result: unknown = await base.func.call(
+        this,
+        ctx,
+        { ...params, id },
+        ...rest,
+      );
       for (const websiteId of websiteIds) {
         invalidateExperimentDefinitions(websiteId);
       }
@@ -347,8 +359,17 @@ function withDeleteInvalidation(
   };
 }
 
+const readRoute: typeof TableViewRoutes.Get = {
+  ...TableViewRoutes.Get,
+  func: async function (this: unknown, ctx, params, ...rest) {
+    const id = await storedId(ctx, params.id);
+    return TableViewRoutes.Get.func.call(this, ctx, { ...params, id }, ...rest);
+  },
+};
+
 const funnelsRoutes = {
   ...TableViewRoutes.All,
+  get: readRoute,
   new: withNewChecks(TableViewRoutes.New),
   edit: withEditChecks(TableViewRoutes.Edit),
   delete: withDeleteInvalidation(TableViewRoutes.Delete),
