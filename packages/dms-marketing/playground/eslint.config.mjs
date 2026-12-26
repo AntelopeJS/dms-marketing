@@ -19,7 +19,7 @@ const DEMO_VARIABLES = [
 ];
 
 export default [
-  { ignores: ["dist/**", "src/demo-site/palette.ts"] },
+  { ignores: [".antelope/**", "dist/**", "src/demo-site/palette.ts"] },
   { files: ["**/*.ts"], languageOptions: { parser: tsParser } },
   ...dms.configs.recommended,
   { settings: { dms: { variables: DEMO_VARIABLES } } },

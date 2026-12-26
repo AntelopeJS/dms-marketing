@@ -4,11 +4,11 @@
  * nothing but the palette: one exported template string declaring a `:root`
  * block of `--demo-*` colour variables, whose names are exactly the variables
  * the ESLint config lists as known and whose values are all colours. The config
- * must exempt that file and nothing else: one `ignores` entry, listing
- * `dist/**` and `src/demo-site/palette.ts`, no other mention of `demo-site`
- * and no rule turned off. Takes the playground directory as an optional
- * argument, for a check of a copy. Prints the violations only; exits 1 when
- * there are any.
+ * must exempt that file and no other source: one `ignores` entry, listing the
+ * generated `.antelope/**` and `dist/**` and `src/demo-site/palette.ts`, no
+ * other mention of `demo-site` and no rule turned off. Takes the playground
+ * directory as an optional argument, for a check of a copy. Prints the
+ * violations only; exits 1 when there are any.
  *
  * @packageDocumentation
  */
@@ -29,7 +29,11 @@ const DECLARATION = /^ {2}(--demo-[a-z-]+): ([^;\n]+);$/gm;
 const LISTED_VARIABLE = /"(--demo-[a-z-]+)"/g;
 const IGNORES_KEY = /\bignores\s*:/g;
 const IGNORES_ENTRY = /\bignores\s*:\s*\[([^\]]*)\]/;
-const EXPECTED_IGNORES = ["dist/**", "src/demo-site/palette.ts"];
+const EXPECTED_IGNORES = [
+  ".antelope/**",
+  "dist/**",
+  "src/demo-site/palette.ts",
+];
 const HEX_COLOUR = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
 const COLOUR_FUNCTION =
   /^(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix)\([-\w\s.,%/#()+]+\)$/i;
