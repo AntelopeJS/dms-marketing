@@ -16,6 +16,8 @@ const realGetModel = models.GetModel;
 
 const DAY = 86_400_000;
 const TODAY = Math.floor(Date.now() / DAY) * DAY;
+/** The clock of each test, so the code reads `TODAY` however late the run is. */
+const NOW = TODAY + DAY / 2;
 
 /**
  * @param {string} websiteId
@@ -59,7 +61,10 @@ async function copy() {
 }
 
 describe("the copy of the statistics 0.16.0 stored", () => {
-  beforeEach(() => mock.method(models, "GetModel", realGetModel));
+  beforeEach(() => {
+    mock.method(models, "GetModel", realGetModel);
+    mock.timers.enable({ apis: ["Date"], now: NOW });
+  });
   afterEach(() => {
     mock.restoreAll();
     mock.timers.reset();
@@ -122,7 +127,7 @@ describe("the copy of the statistics 0.16.0 stored", () => {
       tops: { ...byDimension(() => ({})), topPages: { "/a": 9 } },
     };
     await old.update(`${websiteId}:${TODAY}`, whole);
-    mock.timers.enable({ apis: ["Date"], now: Date.now() + DAY });
+    mock.timers.tick(DAY);
     await copy();
     assert.deepEqual(await counts.getDays({ websiteId }), [
       dayOf(oldRow(websiteId, TODAY, whole)),
