@@ -12,6 +12,7 @@ import {
 } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import PagePreviewLegend from '../app/build/components/page-preview/PagePreviewLegend.vue'
+import FunnelBuilder from '../app/components/FunnelBuilder.vue'
 import FunnelFigure from '../app/components/FunnelFigure.vue'
 import InstallGuide from '../app/components/InstallGuide.vue'
 import WebsiteCreate from '../app/components/WebsiteCreate.vue'
@@ -368,5 +369,38 @@ describe('where a funnel says to look next', () => {
     const text = await figure(['url', 100, 100], ['custom', 0, 0])
     expect(text).toContain('page.marketing.funnel.next.unseen')
     expect(text).not.toContain('page.marketing.funnel.next.first')
+  })
+})
+
+describe('the funnel builder', () => {
+  it('shows the code of every variation of the test', async () => {
+    setDmsRouteQuery({ id: 'checkout' })
+    request = async () => ({
+      computation: { steps: [], events: 0, totalSessions: 0 },
+    })
+    reads.set('/api/marketing/context', {
+      websites: [SITE],
+      selectedId: SITE.id,
+    })
+    reads.set('/api/marketing/tables/funnels/get', {
+      _id: 'checkout',
+      name: 'Checkout',
+      websiteId: SITE.id,
+      steps: [{ kind: 'url', value: '/' }],
+      conversionWindowHours: 24,
+      experiment: {
+        key: 'hero',
+        status: 'draft',
+        runs: [],
+        variations: ['control', 'bold', 'quiet'].map((key) => ({
+          key,
+          weight: 1,
+        })),
+      },
+    })
+    const root = await mount(() => h(FunnelBuilder))
+    const snippet = root.querySelector('pre')?.textContent
+    expect(snippet).toContain('bold')
+    expect(snippet).toContain('quiet')
   })
 })

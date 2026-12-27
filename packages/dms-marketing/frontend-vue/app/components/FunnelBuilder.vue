@@ -308,7 +308,7 @@ const snippet = computed(() =>
   variationSnippet(
     experimentKey.value.trim() || 'experiment-key',
     variations.value[0]?.key.trim() || 'control',
-    [variations.value[1]?.key.trim() || 'variation'],
+    variations.value.slice(1).map((arm) => arm.key.trim() || 'variation'),
     snippetComments.value,
   ),
 )
