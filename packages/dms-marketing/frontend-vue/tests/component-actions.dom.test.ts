@@ -403,4 +403,9 @@ describe('the funnel builder', () => {
     expect(snippet).toContain('bold')
     expect(snippet).toContain('quiet')
   })
+
+  it('offers a retry when the websites could not be read', async () => {
+    const root = await mount(() => h(FunnelBuilder))
+    expect(root.textContent).toContain('page.marketing.common.retry')
+  })
 })
