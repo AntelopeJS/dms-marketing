@@ -109,6 +109,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [linux, windows]
+        suite: [unit, journeys]
         exclude: ${{ fromJSON(needs.select.outputs.exclude-os) }}
     defaults:
       run:
@@ -165,10 +166,11 @@ jobs:
       # DMS_PREBUILT below makes the test script and the harness's
       # `installCommand` reuse it instead of building twice more.
       - run: pnpm --dir packages/dms-marketing build
-      # `ajs module test .` boots the module against a real DMS, a
-      # mongodb-memory replica set and the api module, once for the unit
-      # tests and once for the HTTP journeys (`tests/*.journeys.js`).
-      - run: pnpm --dir packages/dms-marketing test:backend
+      # Each suite boots the module against a real DMS, a mongodb-memory
+      # replica set and the api module: the unit tests in one job, the HTTP
+      # journeys (`tests/*.journeys.js`) in the other. Together they are
+      # `test:backend`.
+      - run: pnpm --dir packages/dms-marketing test:${{ matrix.suite }}
         env:
           DMS_PREBUILT: "1"
       - uses: AntelopeJS/.github/.github/actions/module-locks-committed@v2
