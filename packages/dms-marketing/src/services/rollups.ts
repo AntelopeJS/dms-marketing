@@ -1,3 +1,4 @@
+import { getConfig } from "@/config";
 import { MarketingCountsModel, type WebsiteDay, withTops } from "@/db";
 import type { Website } from "@/db/tables/websites.table";
 import {
@@ -6,16 +7,16 @@ import {
   type TopDimension,
   type TopEntries,
 } from "@/types";
-import { MS_PER_DAY } from "@/types/constants";
+import { MS_PER_DAY, TOP_MAPS_RETENTION_DAYS } from "@/types/constants";
 import { elapsedShare, type QueryWindow, windowDays } from "./period";
 
 export type RollupTotals = Omit<MarketingDayCounters, "day">;
 
 /**
  * The rollup rows of one window, the comparison window's beside it. A
- * comparison window with no row at all (before the site existed, past the
- * retention) is no comparison: `compare` is null rather than a window of
- * zeros every change would be measured against.
+ * comparison window with no row at all (before the site existed), or with days
+ * past the retention, is no comparison: `compare` is null rather than a window
+ * of missing days every change would be measured against.
  */
 export interface RollupRead<List extends TopDimension = never> {
   window: QueryWindow;
@@ -109,9 +110,10 @@ export async function readRollupsWithComparison<
 >(
   website: Website,
   window: QueryWindow,
-  compare: QueryWindow | null,
+  comparison: QueryWindow | null,
   lists: readonly List[] = [],
 ): Promise<RollupRead<List>> {
+  const compare = keptWindow(comparison, getConfig().statisticsRetention);
   const [rows, stored] = await Promise.all([
     readDays(website, window, lists),
     compare ? readDays(website, compare, lists) : [],
@@ -127,6 +129,19 @@ export async function readRollupsWithComparison<
         )
       : stored;
   return { window, rows, compare, compareRows, compareDays: stored };
+}
+
+/**
+ * The comparison window, when the store still keeps every day of it: one that
+ * lost its first days to the retention would read as growth.
+ */
+function keptWindow(
+  compare: QueryWindow | null,
+  retentionMs: number,
+): QueryWindow | null {
+  return compare && compare.firstDay >= Date.now() - retentionMs
+    ? compare
+    : null;
 }
 
 function readTopTotals(
@@ -178,9 +193,16 @@ async function readCompareTops(
 export async function readTopsWithComparison<List extends TopDimension>(
   website: Website,
   window: QueryWindow,
-  compare: QueryWindow | null,
+  comparison: QueryWindow | null,
   lists: readonly List[],
 ): Promise<TopsRead<List>> {
+  const compare = keptWindow(
+    comparison,
+    Math.min(
+      getConfig().statisticsRetention,
+      TOP_MAPS_RETENTION_DAYS * MS_PER_DAY,
+    ),
+  );
   const [tops, compareTops] = await Promise.all([
     readTopTotals(website, window, lists),
     compare
