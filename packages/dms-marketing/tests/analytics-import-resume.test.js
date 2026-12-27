@@ -107,4 +107,24 @@ describe("a resumed analytics import writes what an uninterrupted one does", () 
 
     assert.deepEqual(written(site), written(whole));
   });
+
+  test("past a day whose events were all dropped", async () => {
+    const history = [
+      click(at(0, 10, 0)),
+      view(at(1, 10, 0)),
+      view(at(2, 9, 0)),
+    ];
+    const whole = website("dropped-whole");
+    const expected = await load(whole, "history", history);
+
+    const site = website("dropped-resumed");
+    await stopped(
+      () => load(site, "history", history),
+      (time) => time === at(2, 9, 0),
+    );
+    const resumed = await load(site, "history", history);
+
+    assert.deepEqual(resumed, expected);
+    assert.deepEqual(written(site), written(whole));
+  });
 });

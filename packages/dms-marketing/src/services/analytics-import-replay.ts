@@ -322,24 +322,27 @@ async function commitDay(
   website: Website,
   { importId, row }: HeldImport,
   countedDays: ImportedDay[],
-  counted: WebsiteDay,
+  counted: WebsiteDay | undefined,
 ): Promise<void> {
-  await row.requireHeld();
-  await requireWebsite(website);
-  await new MarketingCountsModel(website.tenantId).storeDays(
-    website._id,
-    originOf(importId),
-    [counted],
-  );
+  if (counted) {
+    await row.requireHeld();
+    await requireWebsite(website);
+    await new MarketingCountsModel(website.tenantId).storeDays(
+      website._id,
+      originOf(importId),
+      [counted],
+    );
+  }
   if (!(await row.write({ countedDays }))) throw overtaken();
 }
 
 /**
  * Replays the history day by day, skipping the days already counted. A day
  * stores its statistics in the place of what an earlier attempt stored there,
- * then names itself in the import row. Only a call whose row no other call took
- * over stores them, so the ones a slow call stores late are the ones its taker
- * computes: a day counts once wherever an attempt stopped.
+ * then names itself in the import row; a day whose events were all dropped is
+ * named alone. Only a call whose row no other call took over stores statistics,
+ * so the ones a slow call stores late are the ones its taker computes: a day
+ * counts once wherever an attempt stopped.
  *
  * @param resumed The import row as the call found it, or undefined for a new
  * import
@@ -366,10 +369,13 @@ export async function replayAll(
     if (committed.has(day)) continue;
     const { deltas, counts } = await replayDay(website, held, ofDay);
     addCounts(total, counts);
-    if (deltas.length > 0) {
-      countedDays.push({ day, ...counts });
-      await commitDay(website, held, countedDays, countedDay(day, deltas));
-    }
+    countedDays.push({ day, ...counts });
+    await commitDay(
+      website,
+      held,
+      countedDays,
+      deltas.length > 0 ? countedDay(day, deltas) : undefined,
+    );
   }
   return total;
 }
