@@ -38,6 +38,10 @@ test("a state or a pseudo-element is tested on its element", () => {
   assert.equal(testedSelector(".a > ::before"), ".a>*");
   assert.equal(testedSelector("::selection"), "*");
   assert.equal(testedSelector(".a:not(:hover)"), ".a");
+  assert.equal(testedSelector(".a:not(:hover, :focus) > .b"), ".a>.b");
+  assert.equal(testedSelector(".a:not(.b, :hover)"), ".a");
+  assert.equal(testedSelector(".a:not(:is(.b, .c), :hover)"), ".a");
+  assert.equal(testedSelector(".a:not(.b, .c)"), ".a:not(.b, .c)");
   assert.equal(testedSelector("details:open > summary"), "details>summary");
   assert.equal(testedSelector("li:nth-child(2n + 1)"), "li:nth-child(2n + 1)");
 });

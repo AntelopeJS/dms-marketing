@@ -14,7 +14,9 @@ const COMBINATOR_SPACING_PATTERN = /\s*([>+~])\s*/g;
 
 /** A compound the stripping left empty stands for any element. */
 const EMPTY_COMPOUND_PATTERN = /(^|[\s>+~(,])(?=$|[\s>+~),])/g;
-const NEGATED_ANY_PATTERN = /:not\(\*\)/g;
+/** A `:not()` whose list holds `*` excludes everything; its other members may hold one level of parentheses. */
+const NEGATED_ANY_PATTERN =
+  /:not\((?:(?:[^()]|\([^()]*\))*,)?\s*\*(?:\s+\*)*\s*(?:,(?:[^()]|\([^()]*\))*)?\)/g;
 const ESCAPED_COLON_PATTERN = /\\:/g;
 
 /** Stands in for an escaped colon while pseudo-classes are stripped. */
