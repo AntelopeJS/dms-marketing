@@ -2,7 +2,11 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { Logging } from "@antelopejs/interface-core/logging";
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import { getConfig } from "@/config";
-import { MarketingEventsModel, MarketingSessionsModel } from "@/db";
+import {
+  MarketingEventsModel,
+  MarketingSessionsModel,
+  type SessionActivityDelta,
+} from "@/db";
 import type { NewMarketingEvent } from "@/db/tables/marketing_events.table";
 import type { MarketingSession } from "@/db/tables/marketing_sessions.table";
 import type { Website } from "@/db/tables/websites.table";
@@ -26,7 +30,11 @@ import { hidesDashboardPath } from "./dashboard-tracking";
 import { runningExperimentKeys } from "./experiment-definitions";
 import { lookupCountry } from "./geoip";
 import { noteCollected } from "./realtime";
-import { resolveSession, type SessionResolution } from "./sessionize";
+import {
+  forgetSession,
+  resolveSession,
+  type SessionResolution,
+} from "./sessionize";
 import { getVisitorHashSecret } from "./settings";
 import {
   extractReferrerDomain,
@@ -214,13 +222,21 @@ export async function ingestPreparedBatch(
     : storing.catch((err: unknown) => {
         Logging.Error("[dms-marketing] raw events write failed:", err);
       });
-  const previous = snapshotSession(resolution.session);
-  await touchSession(context, resolution, docs);
+  const { session } = resolution;
+  const previous = snapshotSession(session);
+  const activity = touchSession(context, resolution, docs);
+  const delta = statsDelta(context, resolution, docs, previous);
+  try {
+    await GetModel(MarketingSessionsModel, website.tenantId).recordActivity(
+      session._id,
+      activity,
+    );
+  } catch (err) {
+    forgetSession(session);
+    throw err;
+  }
 
-  const written = Promise.all([
-    stored,
-    recordRollup(context, resolution, docs, previous),
-  ]);
+  const written = Promise.all([stored, recordRollup(context, docs, delta)]);
   const notify = () => noteCollected(website.tenantId, held ? 0 : docs.length);
   void written.then(notify, notify);
   return {
@@ -403,29 +419,23 @@ function snapshotSession(session: MarketingSession): SessionSnapshot {
 }
 
 /**
+ * Moves the session on and returns what to store of it. Synchronous, so that a
+ * batch of the same visit that arrives meanwhile starts from this one's state.
+ *
  * An expired session joined by a batch without a pageview only counts the
  * events: advancing `lastSeenAt` would let the next pageview join it instead
  * of opening a new session, and such a batch never moves the exit page.
  */
-async function touchSession(
+function touchSession(
   context: BatchContext,
   resolution: SessionResolution,
   docs: NewMarketingEvent[],
-): Promise<void> {
+): SessionActivityDelta {
   const { session, extendsSession } = resolution;
   const pageviews = docs.filter((doc) => doc.kind === "pageview");
   const lastPageview = extendsSession
     ? pageviews[pageviews.length - 1]
     : undefined;
-  await GetModel(
-    MarketingSessionsModel,
-    context.website.tenantId,
-  ).recordActivity(session._id, {
-    pageviews: pageviews.length,
-    events: docs.length,
-    lastSeenAt: extendsSession ? context.now : undefined,
-    exitUrl: lastPageview?.url,
-  });
   session.pageviewsCount += pageviews.length;
   session.eventsCount += docs.length;
   if (extendsSession) {
@@ -434,6 +444,12 @@ async function touchSession(
   if (lastPageview) {
     session.exitUrl = lastPageview.url;
   }
+  return {
+    pageviews: pageviews.length,
+    events: docs.length,
+    lastSeenAt: extendsSession ? context.now : undefined,
+    exitUrl: lastPageview?.url,
+  };
 }
 
 interface RollupBatch {
@@ -546,12 +562,12 @@ function durationDelta(batch: RollupBatch, now: Date): number {
   return gap < getConfig().sessionIdleTimeout ? Math.max(0, gap) : 0;
 }
 
-function recordRollup(
+function statsDelta(
   context: BatchContext,
   resolution: SessionResolution,
   docs: NewMarketingEvent[],
   previous: SessionSnapshot,
-): Promise<void> {
+): MarketingStatsDelta {
   const batch: RollupBatch = {
     pageviews: docs.filter((doc) => doc.kind === "pageview"),
     customEvents: docs.filter((doc) => doc.kind === "custom"),
@@ -560,7 +576,7 @@ function recordRollup(
     isNewSession: resolution.isNewSession,
     isNewVisitor: resolution.isNewVisitor,
   };
-  const delta: MarketingStatsDelta = {
+  return {
     pageviews: batch.pageviews.length,
     sessions: resolution.isNewSession ? 1 : 0,
     newVisitors: resolution.isNewVisitor ? 1 : 0,
@@ -570,6 +586,13 @@ function recordRollup(
     tops: collectTops(batch),
     drops: collectDrops(batch),
   };
+}
+
+function recordRollup(
+  context: BatchContext,
+  docs: NewMarketingEvent[],
+  delta: MarketingStatsDelta,
+): Promise<void> {
   if (context.identity.imported) {
     context.identity.imported.holdRollup(delta);
     return Promise.resolve();

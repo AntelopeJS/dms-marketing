@@ -72,6 +72,11 @@ export function forgetWebsiteSessions(websiteId: string): void {
   }
 }
 
+/** Drops a cached session whose activity was not stored: the row is behind it. */
+export function forgetSession(session: MarketingSession): void {
+  sessionCache.delete(cacheKey(session.websiteId, session.visitorId));
+}
+
 function cacheSession(key: string, session: MarketingSession): void {
   setBounded(sessionCache, key, session, SESSION_CACHE_MAX_ENTRIES);
 }
