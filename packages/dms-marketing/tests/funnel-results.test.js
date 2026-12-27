@@ -234,6 +234,22 @@ describe("funnel results over sessions that skip, repeat and reorder steps", () 
     });
   });
 
+  test("a started split reads the same whatever the period", async () => {
+    const now = Date.now();
+    mock.method(Date, "now", () => now);
+    for (const name of ["running split", "stopped split"]) {
+      const funnel = funnelNamed(live, name);
+      const results = await funnelResultsIn(funnel, TENANT, WINDOWS[0]);
+      assert.ok(results.computation.totalSessions > 0, name);
+      const before = { since: new Date(0), until: new Date(DAY) };
+      assert.deepEqual(
+        await funnelResultsIn(funnel, TENANT, before),
+        results,
+        name,
+      );
+    }
+  });
+
   test("collected and older events read as the whole raw window does", async () => {
     await ingestWave(fixture.website);
     await assertSameAsReference(TENANT, fixture);
@@ -252,6 +268,8 @@ describe("funnel results over sessions that skip, repeat and reorder steps", () 
         ...funnel,
         _id: `${list} ${funnel.name}`,
       }));
+    const now = Date.now();
+    mock.method(Date, "now", () => now);
     const readsByPeriod = recordReads();
     const listed = await summarizeFunnels(
       named("listed"),
@@ -283,6 +301,8 @@ describe("a split over a crowd and one session of thousands of events", () => {
     const site = await seedFixture(TENANT, "funnel-results-heavy", false);
     await collectCrowd(site.website);
     await collectHeavy(site.website);
+    const now = Date.now();
+    mock.method(Date, "now", () => now);
     for (const name of ["running split", "stopped split"]) {
       const funnel = funnelNamed(site, name);
       const results = await funnelResultsIn(funnel, TENANT, WINDOWS[0]);

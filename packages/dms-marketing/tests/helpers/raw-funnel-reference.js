@@ -331,8 +331,9 @@ function servedMs(runs) {
  */
 async function referenceFunnelResults(events, funnel, window) {
   const experiment = funnel.experiment;
-  const runs = experiment ? runWindows(experiment, window.until) : null;
-  const read = runs ? readWindow(runs, funnel, window.until) : window;
+  const now = new Date(Date.now());
+  const runs = experiment ? runWindows(experiment, now) : null;
+  const read = runs ? readWindow(runs, funnel, now) : window;
   const kinds = runs
     ? ["pageview", "custom", "exposure"]
     : ["pageview", "custom"];
