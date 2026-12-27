@@ -182,7 +182,7 @@ export class DocumentSerializer {
   private serializeLink(element: HTMLLinkElement): string {
     const rel = (element.getAttribute("rel") || "").toLowerCase().split(/\s+/);
     const sheet = element.sheet;
-    if (!rel.includes("stylesheet") || sheet?.disabled) {
+    if (!rel.includes("stylesheet") || element.disabled || sheet?.disabled) {
       return "";
     }
     const href = element.href;
