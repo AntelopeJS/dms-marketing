@@ -411,6 +411,7 @@ async function remove(): Promise<void> {
         <UInputTags
           id="website-hosts"
           v-model="draft.hosts"
+          add-on-blur
           class="w-full font-label"
           :placeholder="'staging.example.com'"
           v-bind="fieldErrors.aria('extraDomains')"

@@ -13,6 +13,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import InstallGuide from '../app/components/InstallGuide.vue'
 import WebsiteCreate from '../app/components/WebsiteCreate.vue'
+import WebsiteSettings from '../app/components/WebsiteSettings.vue'
 import { installLink } from '../app/composables/useMarketingRoutes'
 import { present } from './present'
 import { setDmsRouteQuery, useDmsRouter } from './stubs/frontend-module'
@@ -270,4 +271,28 @@ describe('the developer instructions of the install guide', () => {
       expect(copy.dataset.icon).toBe(icon)
     },
   )
+})
+
+describe('the settings of a website', () => {
+  it('save a host typed without Enter', async () => {
+    const bodies: (object | undefined)[] = []
+    request = async (_url, options) => {
+      bodies.push(options?.body)
+      return {}
+    }
+    const root = await mount(() =>
+      h(WebsiteSettings, {
+        rowData: { ...SITE, _id: SITE.id },
+      }),
+    )
+    const hosts = present([...root.querySelectorAll('input')].at(-1))
+    hosts.value = 'staging.example.com'
+    hosts.dispatchEvent(new FocusEvent('blur'))
+    await settle()
+    button(root, 'page.marketing.common.save_changes').click()
+    await settle()
+    expect(bodies).toEqual([
+      expect.objectContaining({ extraDomains: ['staging.example.com'] }),
+    ])
+  })
 })
