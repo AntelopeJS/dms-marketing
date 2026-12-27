@@ -47,13 +47,15 @@ async function copyWebsite(tenantId: string, websiteId: string) {
   );
   const days = rows.filter(({ day }) => day < today || day !== copied);
   for (let start = 0; start < days.length; start += DAYS_PER_WRITE) {
-    if (isModulesStopping()) return;
+    if (isModulesStopping()) break;
     await counts.storeDays(
       websiteId,
       "statistics",
       days.slice(start, start + DAYS_PER_WRITE).map(dayOf),
     );
   }
+  const isPurged = (await old.getNewestDay(websiteId)) === undefined;
+  if (isPurged) await counts.deleteDaysFrom(websiteId, "statistics", 0);
 }
 
 /**
@@ -63,7 +65,9 @@ async function copyWebsite(tenantId: string, websiteId: string) {
  *
  * A pass goes on from the newest day copied before, and copies yesterday again:
  * an instance of 0.16.0 may still count there while a deployment replaces it.
- * Today goes in once, then again after it has ended. Failures are per website.
+ * Today goes in once, then again after it has ended. A purge deletes the old rows
+ * first, so a pass that finds none left takes back what it copied meanwhile.
+ * Failures are per website.
  */
 export async function copyOldStatistics(
   onError: (failure: Error) => void,
