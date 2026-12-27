@@ -61,6 +61,15 @@ test("a host another site declares is a conflict, tied to its field", () => {
   assert.equal(extra.website.name, "Shop");
 });
 
+test("two sites on different IPv6 addresses do not conflict", () => {
+  const sites = [site("v6", "V6", "[::1]")];
+  assert.equal(findHostConflict(site("new", "New", "[::2]"), sites), undefined);
+  assert.equal(
+    findHostConflict(site("new", "New", "[::1]"), sites)?.hostname,
+    "[::1]",
+  );
+});
+
 test("a site never conflicts with itself, nor a subdomain with its apex", () => {
   const sites = [site("shop", "Shop", "example.com")];
   assert.equal(
