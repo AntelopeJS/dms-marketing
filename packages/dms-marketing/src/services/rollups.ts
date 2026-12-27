@@ -251,13 +251,13 @@ export function mergeDimension<List extends TopDimension>(
   rows: ReadonlyArray<Pick<WebsiteDay<List>, "tops">>,
   dimension: List,
 ): TopEntries {
-  const merged: TopEntries = {};
+  const merged = new Map<string, number>();
   for (const row of rows) {
     for (const [key, count] of Object.entries(row.tops[dimension])) {
-      merged[key] = (merged[key] ?? 0) + count;
+      merged.set(key, (merged.get(key) ?? 0) + count);
     }
   }
-  return merged;
+  return Object.fromEntries(merged);
 }
 
 export interface RankedEntry {
