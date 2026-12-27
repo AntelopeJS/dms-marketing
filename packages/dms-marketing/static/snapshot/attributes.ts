@@ -146,6 +146,13 @@ export function serializeAttributes(
     out += ` ${name}="${escapeAttribute(value)}"`;
   }
   if (
+    element instanceof HTMLImageElement &&
+    element.currentSrc &&
+    !element.hasAttribute("src")
+  ) {
+    out += ` src="${escapeAttribute(imageSource(element, ""))}"`;
+  }
+  if (
     element === options.scrollRoot &&
     !element.hasAttribute(SCROLL_ROOT_ATTRIBUTE)
   ) {
