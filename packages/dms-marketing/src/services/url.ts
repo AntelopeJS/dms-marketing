@@ -16,6 +16,8 @@ const UTM_FIELD_KEYS: ReadonlyArray<keyof UtmFields> = [
 
 const UTM_PARAM_PREFIX = "utm_";
 const WWW_PREFIX = "www.";
+/** An IPv6 address keeps its brackets, and the colons between them. */
+const IPV6_HOST_PREFIX = /^\[[^\]]*\]/;
 
 export interface ParsedTrackedUrl {
   path: string;
@@ -83,7 +85,8 @@ export function toBareHostname(value: string | undefined): string | undefined {
   const host =
     url?.hostname && url.hostname !== RELATIVE_HOSTNAME
       ? url.hostname
-      : value.split("/")[0].split(":")[0];
+      : (IPV6_HOST_PREFIX.exec(value)?.[0] ??
+        value.split("/")[0].split(":")[0]);
   const lower = host.toLowerCase();
   const bare = lower.startsWith(WWW_PREFIX)
     ? lower.slice(WWW_PREFIX.length)
