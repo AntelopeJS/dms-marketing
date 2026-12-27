@@ -19,6 +19,7 @@ const test = it;
 
 const TENANT = "default";
 const DAY = 86_400_000;
+const CLAIM_POLL_MS = 1000;
 const OWNER = { _id: "owner" };
 const controller = new WebsitesController();
 const request = () => ({ rawRequest: { headers: {} } });
@@ -158,9 +159,23 @@ function pauseAt(Model, method) {
   return { reached: reached.promise, resume: resumed.resolve };
 }
 
-/** Makes the polls of a claim follow one another at once. */
+/**
+ * Makes the polls of a claim follow one another at once. The DMS sleeps through
+ * the same function in this process, and still does.
+ */
 function pollAtOnce() {
-  return mock.method(timers, "setTimeout", async () => {});
+  const { setTimeout: sleep } = timers;
+  const polls = { count: 0 };
+  mock.method(
+    timers,
+    "setTimeout",
+    /** @param {Parameters<typeof sleep>} args */
+    async (...args) => {
+      if (args[0] !== CLAIM_POLL_MS) return sleep(...args);
+      polls.count += 1;
+    },
+  );
+  return polls;
 }
 
 describe("removing a website's data while an analytics import runs", () => {
@@ -212,7 +227,7 @@ describe("removing a website's data while an analytics import runs", () => {
 
         await remove(id);
 
-        assert.equal(polls.mock.callCount(), 30);
+        assert.equal(polls.count, 30);
         const left = await held(id);
         assert.equal(left.events, name.includes("heatmap") ? 2 : 0);
         assert.ok(!left.imports.includes(`${id}:`));
