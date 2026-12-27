@@ -6,9 +6,15 @@
  */
 import { describe, expect, it } from 'vitest'
 import * as server from '../../src/types/constants'
-import { normalizeStepPath } from '../../src/services/funnels/step-path'
+import {
+  normalizeStepPath,
+  stepPathMatcher,
+} from '../../src/services/funnels/step-path'
 import * as draft from '../app/utils/funnel-draft'
-import { normalizeFunnelStepPath } from '../app/utils/step-path'
+import {
+  funnelStepCounts,
+  normalizeFunnelStepPath,
+} from '../app/utils/step-path'
 import {
   MAX_WEBSITE_DOMAIN_LENGTH,
   MAX_WEBSITE_NAME_LENGTH,
@@ -81,6 +87,23 @@ describe('front rules mirror the server', () => {
       )
     }
   })
+
+  it.each([
+    ['/pricing', '/pricing', true],
+    ['/pricing', '/Pricing/', true],
+    ['/pricing', '/pricing/plans', false],
+    ['/blog/*', '/Blog/hello', true],
+    ['/blog/*', '/blog', false],
+    ['*', '/anything', true],
+    ['/', '/', true],
+    ['/', '/pricing', false],
+  ])(
+    'counts a page step on the paths the server counts: %s on %s',
+    (step, path, counted) => {
+      expect(funnelStepCounts(step, path)).toBe(counted)
+      expect(stepPathMatcher(step)(path)).toBe(counted)
+    },
+  )
 
   it('caps a website name and domain as the server does', () => {
     expect(MAX_WEBSITE_NAME_LENGTH).toBe(server.MAX_NAME_LENGTH)
