@@ -64,7 +64,7 @@ const coverage = (period, previous) => ({
 });
 
 test("funnel rows list every step as a pill and sign the change in points", () => {
-  const { results } = funnelTablePayload([summary()], undefined);
+  const { results } = funnelTablePayload([summary()], []);
   assert.equal(results[0].steps.length, 4);
   assert.deepEqual(results[0].steps[3], {
     label: "order",
@@ -78,17 +78,14 @@ test("funnel rows list every step as a pill and sign the change in points", () =
 });
 
 test("no comparison draws no line rather than a 'New' badge", () => {
-  const { results } = funnelTablePayload(
-    [summary({ deltaPoints: null })],
-    undefined,
-  );
+  const { results } = funnelTablePayload([summary({ deltaPoints: null })], []);
   assert.equal(results[0].comparison, null);
 });
 
 test("a step never received replaces the detail with a warning", () => {
   const { results } = funnelTablePayload(
     [summary({ unseenStep: "order" })],
-    undefined,
+    [],
   );
   assert.equal(results[0].detail.tone, "warning");
   assert.equal(results[0].detail.text.params.step, "order");
@@ -109,16 +106,21 @@ function keyOf(text) {
 }
 
 test("the leader is named by its own letter, and only when ahead", () => {
-  const ahead = funnelTablePayload([runningTest({ index: 2 })], undefined);
+  const ahead = funnelTablePayload([runningTest({ index: 2 })], []);
   assert.equal(ahead.results[0].detail.text.params.letter, "C");
-  const behind = funnelTablePayload([runningTest({ uplift: -12 })], undefined);
+  const behind = funnelTablePayload([runningTest({ uplift: -12 })], []);
   assert.match(keyOf(behind.results[0].detail.text), /control_leads$/);
 });
 
 test("a kind filter narrows the table to funnels or tests", () => {
   const rows = [summary(), runningTest()];
-  assert.equal(funnelTablePayload(rows, "ab").total, 1);
-  assert.equal(funnelTablePayload(rows, "funnel").results[0]._id, "f1");
+  /** @param {string[]} filters */
+  const listed = (...filters) =>
+    funnelTablePayload(rows, filters).results.map((row) => row._id);
+  assert.deepEqual(listed("is:ab"), ["t1"]);
+  assert.deepEqual(listed("is_not:ab"), ["f1"]);
+  assert.deepEqual(listed("is_not_empty:"), ["f1", "t1"]);
+  assert.deepEqual(listed("is:ab", "is_not:ab"), []);
 });
 
 test("a row's links name the page's website and period as page tokens", () => {
@@ -134,7 +136,7 @@ test("a row's links name the page's website and period as page tokens", () => {
       "marketing.compareTo={{query.marketing.compareTo}}",
     ].join("&"),
   );
-  const { results } = funnelTablePayload([summary()], undefined);
+  const { results } = funnelTablePayload([summary()], []);
   assert.equal("context" in results[0], false);
 });
 
@@ -170,16 +172,12 @@ test("days raw events miss come before the winner; a missing comparison after", 
 });
 
 test("changes and a missing comparison are named after the comparison", () => {
-  const [year] = funnelTablePayload(
-    [summary()],
-    undefined,
-    "previous-year",
-  ).results;
+  const [year] = funnelTablePayload([summary()], [], "previous-year").results;
   assert.equal(
     year.comparison.text.key,
     "$page.marketing.compose.delta_previous_year",
   );
-  const [period] = funnelTablePayload([summary()], undefined).results;
+  const [period] = funnelTablePayload([summary()], []).results;
   assert.equal(period.comparison.text.key, "$page.marketing.compose.delta");
   assert.equal(
     winnerBanner([summary()], coverage(false, true), "previous-year").title,

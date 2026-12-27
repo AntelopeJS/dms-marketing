@@ -161,7 +161,10 @@ test("campaign rows carry their channel, daily sessions and the missing medium f
   assert.equal(second.missingMedium, true);
 
   const all = { offset: 0, limit: 25 };
-  const email = campaignTablePayload(report, { ...all, channel: "is:email" });
+  const email = campaignTablePayload(report, {
+    ...all,
+    channels: ["is:email"],
+  });
   assert.equal(email.total, 1);
   assert.equal(email.results[0]._id, sale);
   assert.equal(email.results[0].medium, "email");
@@ -253,31 +256,45 @@ test("tabs and filters narrow every row before the page is cut", () => {
   const page = { offset: 0, limit: 25 };
   assert.equal(campaignTablePayload(report, page).total, 125);
   assert.equal(campaignTablePayload(report, page).results.length, 25);
-  const email = campaignTablePayload(report, { ...page, channel: "is:email" });
+  const email = campaignTablePayload(report, {
+    ...page,
+    channels: ["is:email"],
+  });
   assert.equal(email.total, 5);
   assert.equal(email.results.length, 5);
   assert.equal(
-    campaignTablePayload(report, { ...page, channel: "is_not:paid" }).total,
+    campaignTablePayload(report, { ...page, channels: ["is_not:paid"] }).total,
     5,
   );
   assert.equal(
-    campaignTablePayload(report, { ...page, channel: "is_empty:" }).total,
+    campaignTablePayload(report, { ...page, channels: ["is_empty:"] }).total,
     0,
   );
   assert.equal(
-    campaignTablePayload(report, { ...page, channel: "is_not_empty:" }).total,
+    campaignTablePayload(report, { ...page, channels: ["is_not_empty:"] })
+      .total,
     125,
+  );
+  assert.equal(
+    campaignTablePayload(report, {
+      ...page,
+      channels: ["is:paid", "is_not:paid"],
+    }).total,
+    0,
   );
   const sorted = campaignTablePayload(report, {
     ...page,
-    channel: "is:email",
+    channels: ["is:email"],
     sortKey: "campaign",
     sortDirection: "desc",
   });
   assert.equal(sorted.results[0].campaign, "e4");
   assert.equal(
-    campaignTablePayload(report, { offset: 0, limit: 1, channel: "is:email" })
-      .total,
+    campaignTablePayload(report, {
+      offset: 0,
+      limit: 1,
+      channels: ["is:email"],
+    }).total,
     5,
   );
 });

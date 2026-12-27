@@ -19,6 +19,7 @@ import {
   sumRollups,
 } from "./rollups";
 import { type QueryWindow, windowDays } from "./period";
+import { selectMatcher } from "./select-filter";
 
 interface ChannelRow {
   id: MarketingChannel;
@@ -194,8 +195,8 @@ interface CampaignTableRow {
 /** The list query of the campaigns table, as the stock table sends it. */
 export interface CampaignTableQuery {
   search?: string;
-  /** `filter_channel`: `<mode>:<value>`. */
-  channel?: string;
+  /** Each `filter_channel`: `<mode>:<value>`. */
+  channels?: readonly string[];
   sortKey?: string;
   sortDirection?: string;
   offset?: number;
@@ -214,34 +215,6 @@ function matches(row: CampaignRow, needle: string): boolean {
   return [row.source, row.medium, row.campaign].some((part) =>
     part?.toLowerCase().includes(needle),
   );
-}
-
-/**
- * The modes the table offers on a select column. Every row has a channel, so
- * "is empty" keeps none and "is not empty" all; an unknown mode filters
- * nothing.
- */
-function channelMatcher(
-  filter: string | undefined,
-): (channel: MarketingChannel) => boolean {
-  if (!filter) {
-    return () => true;
-  }
-  const separator = filter.indexOf(":");
-  const mode = separator < 0 ? filter : filter.slice(0, separator);
-  const values = new Set(
-    separator < 0 ? [] : filter.slice(separator + 1).split(","),
-  );
-  switch (mode) {
-    case "is":
-      return (channel) => values.has(channel);
-    case "is_not":
-      return (channel) => !values.has(channel);
-    case "is_empty":
-      return () => false;
-    default:
-      return () => true;
-  }
 }
 
 function byField(key: SortKey): (a: CampaignRow, b: CampaignRow) => number {
@@ -264,7 +237,7 @@ export function campaignTablePayload(
   query: CampaignTableQuery,
 ) {
   const needle = query.search?.trim().toLowerCase() ?? "";
-  const inChannel = channelMatcher(query.channel);
+  const inChannel = selectMatcher(query.channels);
   const matching = report.rows.filter(
     (row) => inChannel(row.channel) && (!needle || matches(row, needle)),
   );

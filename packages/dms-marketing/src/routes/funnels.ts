@@ -56,7 +56,7 @@ import {
   funnelTemplates,
   type ReadableFunnel,
 } from "@/services/funnels";
-import { queryString, type QueryParameter } from "@/services/query-param";
+import type { QueryParameter } from "@/services/query-param";
 import { requireTenantFunnel } from "@/services/tenant-funnel";
 import {
   API_BASE_PATH,
@@ -160,16 +160,18 @@ export class FunnelsController extends Controller(`${API_BASE_PATH}/funnels`) {
   async rows(
     @AuthTenantMember() user: User,
     @Context() context: RequestContext,
-    @Parameter("filter_kind", "query") kindFilter?: QueryParameter,
     @Parameter("website", "query") website?: QueryParameter,
   ) {
-    const kind = queryString(kindFilter)?.replace(/^is:/, "");
     const { rows, comparison } = await summarizeWebsiteFunnels(
       context,
       user,
       website,
     );
-    return funnelTablePayload(rows, kind, comparison);
+    return funnelTablePayload(
+      rows,
+      context.url.searchParams.getAll("filter_kind"),
+      comparison,
+    );
   }
 
   /**

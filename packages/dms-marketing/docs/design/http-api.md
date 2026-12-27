@@ -61,7 +61,7 @@ The module declares these five routes to the DMS as its `publicEndpoints` (`src/
 | `GET /blocks/tops?group=` | tenant member | One tabbed top-list card: `content`, `acquisition`, `audience` or `events` (goal events flagged). |
 | `GET /blocks/top?dimension=&limit=` | tenant member | One `TopListCard` over a rollup dimension, such as referrers or UTM contents and terms. `limit` defaults to 5, at most 50. |
 | `GET /blocks/channels` | tenant member | Sessions per channel, with share and change. |
-| `GET /blocks/campaigns/rows?search=&filter_channel=is:<channel>` | tenant member | The UTM campaign table (`TableView.fromSource`), `{ results, total }`, paged. Per (source, medium, campaign, channel) key: share, daily sessions, derived channel and the missing-medium flag. |
+| `GET /blocks/campaigns/rows?search=&filter_channel=<mode>:<channel>` | tenant member | The UTM campaign table (`TableView.fromSource`), `{ results, total }`, paged. `<mode>` is `is`, `is_not`, `is_empty` or `is_not_empty`, and a repeated filter narrows further. Per (source, medium, campaign, channel) key: share, daily sessions, derived channel and the missing-medium flag. |
 | `GET /blocks/campaigns/notice?kind=tagged\|missing` | tenant member | The notice beside the campaign table, for a stock `Banner`: the share of sessions tagged, or the sessions tagged without a medium. `null` when there is none. |
 | `GET /blocks/collection-notice` | tenant member | The "collection paused" notice over the Websites grid and in the install guide, for a stock `Banner`. `null` while the module collects. |
 | `GET /blocks/website-notice` | tenant member | The notice over an analytics page while its website has sent nothing yet, linking to the install guide, for a stock `Banner`. `null` in every other state, so once the first event arrived, and also for a paused or an imported-only site. |
@@ -84,7 +84,7 @@ The module declares these five routes to the DMS as its `publicEndpoints` (`src/
 
 | Route | Auth | Purpose |
 | --- | --- | --- |
-| `GET /funnels/rows?filter_kind=is:funnel\|ab` | tenant member | The funnels table (`TableView.fromSource`), `{ results, total }`. Per funnel: sessions entered, conversion and its change in points, or the A/B test's state. |
+| `GET /funnels/rows?filter_kind=<mode>:<funnel\|ab>` | tenant member | The funnels table (`TableView.fromSource`), `{ results, total }`, with the filter modes of the campaign table. Per funnel: sessions entered, conversion and its change in points, or the A/B test's state. |
 | `GET /funnels/winner` | tenant member | The banner above the funnels table, for a stock `Banner`. In order: the days of the period that raw events do not cover, else the running test ready to decide (significant, leader ahead, 7 days served, 50 conversions per arm), else a comparison left out. `null` otherwise. |
 | `GET /funnels/templates?website=` | tenant member | First-run templates from the period's raw journeys, `{ templates, truncated }`: the top custom events, each led by the page viewed most often before it, with the sessions that would enter. `truncated` is true when the period holds more journeys than one read keeps (`MAX_TEMPLATE_JOURNEY_ENTRIES`), and the templates then cover its first sessions only. |
 | `GET /funnels/:id/delete-confirmation` | tenant member | The list's delete dialog worded for the row. A running test says that it stops. |

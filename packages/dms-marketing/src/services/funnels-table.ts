@@ -10,6 +10,7 @@ import { MARKETING_MODULE_PATH } from "@/types/constants";
 import { deltaTone, percentOf, percentText } from "./composed";
 import type { ComparisonKind } from "./period";
 import type { FunnelSummaryRow } from "./funnel-report";
+import { selectMatcher } from "./select-filter";
 
 const ROW_PREFIX = "$page.marketing.funnels.row.";
 const WINNER_PREFIX = "$page.marketing.funnels.winner.";
@@ -181,16 +182,17 @@ function comparisonOf(
 }
 
 /**
- * `{ results, total }` for the funnels table, narrowed to one kind; each
- * change is named after the `comparison` it is measured against.
+ * `{ results, total }` for the funnels table, narrowed by the filters on the
+ * kind; each change is named after the `comparison` it is measured against.
  */
 export function funnelTablePayload(
   rows: FunnelSummaryRow[],
-  kind: string | undefined,
+  kindFilters: readonly string[],
   comparison: ComparisonKind = "previous-period",
 ) {
+  const ofKind = selectMatcher(kindFilters);
   const results = rows
-    .filter((row) => !kind || row.kind === kind)
+    .filter((row) => ofKind(row.kind))
     .map((row) => ({
       _id: row.id,
       name: row.name,
