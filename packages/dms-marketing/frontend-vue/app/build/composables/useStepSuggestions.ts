@@ -85,8 +85,10 @@ export function useStepSuggestions(
     const count = matchesFor(step).length
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault()
-      const offset = event.key === 'ArrowDown' ? 1 : -1
-      activeOption.value = (activeOption.value + offset + count) % count
+      activeOption.value =
+        event.key === 'ArrowDown'
+          ? (activeOption.value + 1) % count
+          : (activeOption.value <= 0 ? count : activeOption.value) - 1
     } else if (event.key === 'Enter' && activeOption.value >= 0) {
       event.preventDefault()
       const active = matchesFor(step)[activeOption.value]

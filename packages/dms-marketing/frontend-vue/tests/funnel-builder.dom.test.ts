@@ -2,6 +2,7 @@ import { computed, createApp, h, ref } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useMarketingApi } from '../app/composables/useMarketingApi'
 import { useDraftPreview } from '../app/build/composables/useDraftPreview'
+import { useStepSuggestions } from '../app/build/composables/useStepSuggestions'
 import type { StepDraft } from '../app/build/types/funnelBuilder'
 
 afterEach(() => {
@@ -76,5 +77,29 @@ describe('the sample hint of the funnel builder', () => {
     expect((await sampleHint([2000, 400]))?.duration).toBe(
       'months {"months":"2"} 2',
     )
+  })
+})
+
+describe('the step suggestions', () => {
+  it('start from the last one on Arrow Up, and wrap both ways', () => {
+    const pages = ['/a', '/b', '/c'].map((value) => ({ value, count: 1 }))
+    vi.stubGlobal('useApiData', () => ({
+      data: ref({ pages, events: [] }),
+      error: ref(null),
+    }))
+    const list = useStepSuggestions(ref('acme-shop'), 6, () => {}, 'step-')
+    const step: StepDraft = { uid: 1, kind: 'url', value: '' }
+    list.focusStep(step)
+    const active = [
+      'ArrowUp',
+      'ArrowUp',
+      'ArrowDown',
+      'ArrowDown',
+      'ArrowUp',
+    ].map((key) => {
+      list.onStepKeydown(new KeyboardEvent('keydown', { key }), step)
+      return list.activeOption.value
+    })
+    expect(active).toEqual([2, 1, 2, 0, 2])
   })
 })
