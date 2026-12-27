@@ -361,6 +361,32 @@ describe("collect sessions", () => {
     assert.equal(store.events.at(-1).sessionId, store.sessions[1]._id);
   });
 
+  test("batches of one visit that arrive together count what each one changed", async () => {
+    const opened = Date.UTC(2020, 0, 2, 12);
+    mock.timers.enable({ apis: ["Date"], now: opened });
+    const visitor = newVisitor();
+    await processCollectBatch(WEBSITE, [pageview()], visitor);
+    mock.timers.tick(10_000);
+    await Promise.all(
+      ["/pricing", "/docs"].map((path) =>
+        processCollectBatch(
+          WEBSITE,
+          [pageview(`https://example.com${path}`)],
+          visitor,
+        ),
+      ),
+    );
+    await stop();
+    const [day] = store.counts.daysOf(WEBSITE._id);
+    assert.equal(day.bouncedSessions, 0);
+    assert.equal(day.sessionDurationMs, 10_000);
+    assert.deepEqual(day.tops.topExitPages, {
+      "/landing": 0,
+      "/pricing": 0,
+      "/docs": 1,
+    });
+  });
+
   test("a session starts at its first event, not at the batch's arrival", async () => {
     const at = Date.now() - 4_000;
     await processCollectBatch(WEBSITE, [pageview(PAGE, { at })], newVisitor());

@@ -285,6 +285,13 @@ export interface MarketingFunnelListItem {
   experiment?: MarketingExperiment | string | null
 }
 
+/** The split a write asks for: without a status, the row keeps the one it has. */
+export type MarketingExperimentInput = Pick<
+  MarketingExperiment,
+  'key' | 'variations'
+> &
+  Partial<MarketingExperiment>
+
 /** What the definitions form writes; hours because that is the field the
  * data-api exposes (it owns the ms conversion). `experiment.status` is the
  * transition asked for — it must be legal from the row's current one. */
@@ -294,7 +301,7 @@ export interface MarketingFunnelInput {
   steps: MarketingFunnelStep[]
   /** Absent keeps the row's current window (edit) or the default (new). */
   conversionWindowHours?: number
-  experiment?: MarketingExperiment | null
+  experiment?: MarketingExperimentInput | null
 }
 
 export interface MarketingFunnelStepResult {

@@ -3,6 +3,17 @@ const { gzipSync } = require("node:zlib");
 const test = it;
 const { loadSnapshotModule } = require("./helpers/snapshot-module");
 const {
+  BASE,
+  atRule,
+  capture,
+  groupRule,
+  scope,
+  sheet,
+  styleRule,
+  textOf,
+  textsOf,
+} = require("./helpers/stylesheets");
+const {
   contentSize,
   createStyleCollector,
   splitSelectorList,
@@ -19,134 +30,7 @@ const {
   MIN_SNAPSHOT_MAX_BYTES,
 } = require("../dist/types/constants");
 
-const BASE = "https://shop.example.com/";
-
-/**
- * @typedef {object} FakeRule
- * @property {number} type
- * @property {string} cssText
- * @property {string} [selectorText]
- * @property {string[]} [style]
- * @property {FakeRule[]} [cssRules]
- */
-
 after(() => setConfig({}));
-
-/**
- * The text of a value the capture script returns untyped.
- * @param {unknown} value
- * @returns {string}
- */
-function textOf(value) {
-  const text = String(value);
-  assert.equal(text, value, "the capture script returns text");
-  return text;
-}
-
-/**
- * Each sheet's text, from what the capture script returns untyped.
- * @param {unknown} value
- * @returns {string[]}
- */
-function textsOf(value) {
-  assert.ok(Array.isArray(value), "the capture script returns a list");
-  return value.map(textOf);
-}
-
-/**
- * A style rule; custom properties come from its declarations.
- * @param {string} selectorText
- * @param {string} [declarations]
- * @param {FakeRule[]} [nested]
- * @returns {FakeRule}
- */
-function styleRule(selectorText, declarations = "", nested) {
-  const names = [...declarations.matchAll(/(--[\w-]+):\s*([^;]*);/g)];
-  const style = names.map((match) => match[1]);
-  style.getPropertyValue = (name) =>
-    names.find((match) => match[1] === name)?.[2].replace(/ !important$/, "");
-  style.getPropertyPriority = (name) =>
-    names.find((match) => match[1] === name)?.[2].endsWith("!important")
-      ? "important"
-      : "";
-  const body = nested ? nested.map((rule) => rule.cssText).join(" ") : "";
-  return {
-    type: 1,
-    selectorText,
-    style,
-    cssRules: nested,
-    cssText: `${selectorText} { ${declarations}${body ? ` ${body}` : ""} }`,
-  };
-}
-
-/**
- * @param {string} prelude
- * @param {FakeRule[]} rules
- * @param {number} [type]
- * @returns {FakeRule}
- */
-function groupRule(prelude, rules, type = 4) {
-  return {
-    type,
-    cssRules: rules,
-    cssText: `${prelude} { ${rules.map((rule) => rule.cssText).join(" ")} }`,
-  };
-}
-
-/**
- * @param {number} type
- * @param {string} cssText
- * @returns {FakeRule}
- */
-function atRule(type, cssText) {
-  return { type, cssText };
-}
-
-/**
- * A scope answering `querySelector` for the selectors listed as present;
- * `throws` lists what its parser would refuse. One element carries the
- * classes both name.
- * @param {string[]} present
- * @param {string[]} [throws]
- */
-function scope(present, throws = []) {
-  const classList = [...present, ...throws].flatMap((selector) =>
-    [...selector.matchAll(/\.((?:\\.|[\w-])+)/g)].map(([, name]) =>
-      name.replaceAll("\\", ""),
-    ),
-  );
-  return {
-    querySelectorAll: () => [{ classList }],
-    /** @param {string} selector */
-    querySelector(selector) {
-      if (throws.includes(selector)) {
-        throw new SyntaxError(selector);
-      }
-      return present.includes(selector) ? {} : null;
-    },
-  };
-}
-
-/** @param {FakeRule[]} rules */
-function sheet(rules) {
-  return { cssRules: rules };
-}
-
-/**
- * @param {FakeRule[][]} sheets
- * @param {string[]} present
- * @param {string[]} [throws]
- */
-function capture(sheets, present, throws) {
-  const styles = createStyleCollector();
-  const root = scope(present, throws);
-  /** @type {unknown[]} */
-  const segments = [];
-  for (const rules of sheets) {
-    segments.push(styles.sheetSegments(sheet(rules), BASE, root));
-  }
-  return { styles, finish: () => textsOf(styles.finish(segments)) };
-}
 
 test("a state or a pseudo-element is tested on its element", () => {
   assert.equal(testedSelector(".a:hover::before"), ".a");
@@ -154,6 +38,10 @@ test("a state or a pseudo-element is tested on its element", () => {
   assert.equal(testedSelector(".a > ::before"), ".a>*");
   assert.equal(testedSelector("::selection"), "*");
   assert.equal(testedSelector(".a:not(:hover)"), ".a");
+  assert.equal(testedSelector(".a:not(:hover, :focus) > .b"), ".a>.b");
+  assert.equal(testedSelector(".a:not(.b, :hover)"), ".a");
+  assert.equal(testedSelector(".a:not(:is(.b, .c), :hover)"), ".a");
+  assert.equal(testedSelector(".a:not(.b, .c)"), ".a:not(.b, .c)");
   assert.equal(testedSelector("details:open > summary"), "details>summary");
   assert.equal(testedSelector("li:nth-child(2n + 1)"), "li:nth-child(2n + 1)");
 });
@@ -224,7 +112,7 @@ test("a class named in brackets or escaped does not drop the rule", () => {
     BASE,
     root,
   );
-  const [css] = textsOf(styles.finish([segments]));
+  const [css] = textsOf(styles.finish([{ segments, media: "" }]));
   assert.deepEqual(
     css.split("\n").filter(Boolean),
     selectors.map((name) => `${name} {  }`),
@@ -329,6 +217,52 @@ test("custom properties nothing refers to are dropped, transitively kept", () =>
   assert.doesNotMatch(css, /--unused/);
 });
 
+test("a quoted CSS URL is read to its closing quote", () => {
+  const svg = `url("data:image/svg+xml,%3Crect fill='url(%23g)'/%3E")`;
+  const { finish } = capture(
+    [
+      [
+        styleRule(".a", `background: ${svg};`),
+        styleRule(".b", 'background: url("/img/photo (1).png");'),
+      ],
+    ],
+    [".a", ".b"],
+  );
+  const [css] = finish();
+  assert.ok(css.includes(svg));
+  assert.ok(css.includes(`url("${new URL("/img/photo (1).png", BASE).href}")`));
+});
+
+test("an imported stylesheet stays in the layer it is imported in", () => {
+  const imported = {
+    ...atRule(3, "@import"),
+    styleSheet: sheet([styleRule(".a", "color: red;")]),
+    media: { mediaText: "screen" },
+    layerName: "reset",
+  };
+  const { finish } = capture([[imported]], [".a"]);
+  assert.match(
+    finish()[0].replaceAll(/\s+/g, ""),
+    /^@mediascreen\{@layerreset\{\.a\{color:red;\}\}\}$/,
+  );
+});
+
+test("a custom property is told from another by its whole name", () => {
+  const { finish } = capture(
+    [
+      [
+        styleRule(".a", "--größe: 40px; font-size: var(--größe);"),
+        styleRule(".b", "--btn--bg: red; --bg: red; color: var(--btn--bg);"),
+      ],
+    ],
+    [".a", ".b"],
+  );
+  const [css] = finish();
+  assert.match(css, /--größe: 40px;/);
+  assert.match(css, /--btn--bg: red;/);
+  assert.doesNotMatch(css, / --bg:/);
+});
+
 test("a stylesheet identical to one already serialized is not repeated", () => {
   const rules = [styleRule(".used", "color: red;")];
   const { finish } = capture(
@@ -339,6 +273,17 @@ test("a stylesheet identical to one already serialized is not repeated", () => {
   assert.match(first, /\.used/);
   assert.match(second, /\.other/);
   assert.equal(third, "");
+});
+
+test("the same stylesheet under another media is kept", () => {
+  const rules = [styleRule(".a", "color: red;")];
+  const { finish } = capture(
+    [rules, rules, rules],
+    [".a"],
+    [],
+    [' media="print"', ' media="screen"', ' media="screen"'],
+  );
+  assert.deepEqual(finish().map(Boolean), [true, true, false]);
 });
 
 test("a sheet the browser refuses to read is reported, not guessed", () => {

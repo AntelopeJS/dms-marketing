@@ -9,6 +9,9 @@ const {
   WebsitesModel,
 } = require("../dist/db");
 const { copyOldStatistics } = require("../dist/services/statistics-copy");
+const {
+  purgeWebsiteCollectedData,
+} = require("../dist/services/tenant-website");
 const { byDimension } = require("../dist/types");
 
 /** Read while the files load, before any test has mocked it. */
@@ -60,7 +63,8 @@ async function copy() {
   await copyOldStatistics((failure) => assert.fail(failure));
 }
 
-describe("the copy of the statistics 0.16.0 stored", () => {
+/** The real models with the clock held at NOW, for each test of a suite. */
+function useRealModelsAtNow() {
   beforeEach(() => {
     mock.method(models, "GetModel", realGetModel);
     mock.timers.enable({ apis: ["Date"], now: NOW });
@@ -70,6 +74,10 @@ describe("the copy of the statistics 0.16.0 stored", () => {
     mock.timers.reset();
     setConfig();
   });
+}
+
+describe("the copy of the statistics 0.16.0 stored", () => {
+  useRealModelsAtNow();
 
   test("reads the same day by day, and changes no figure when it runs again", async () => {
     const websiteId = "copy-site";
@@ -116,23 +124,23 @@ describe("the copy of the statistics 0.16.0 stored", () => {
     ]);
   });
 
-  test("replaces a day copied before it ended once it has", async () => {
-    const websiteId = "copy-midnight";
-    const { old, counts } = await seed("copy-midnight", [
-      oldRow(websiteId, TODAY),
-    ]);
-    await copy();
-    const whole = {
-      pageviews: 9,
-      tops: { ...byDimension(() => ({})), topPages: { "/a": 9 } },
-    };
-    await old.update(`${websiteId}:${TODAY}`, whole);
-    mock.timers.tick(DAY);
-    await copy();
-    assert.deepEqual(await counts.getDays({ websiteId }), [
-      dayOf(oldRow(websiteId, TODAY, whole)),
-    ]);
-  });
+  for (const days of [1, 2]) {
+    test(`replaces a day copied before it ended, ${days} day(s) later`, async () => {
+      const websiteId = `copy-midnight-${days}`;
+      const { old, counts } = await seed(websiteId, [oldRow(websiteId, TODAY)]);
+      await copy();
+      const whole = {
+        pageviews: 9,
+        tops: { ...byDimension(() => ({})), topPages: { "/a": 9 } },
+      };
+      await old.update(`${websiteId}:${TODAY}`, whole);
+      mock.timers.tick(days * DAY);
+      await copy();
+      assert.deepEqual(await counts.getDays({ websiteId }), [
+        dayOf(oldRow(websiteId, TODAY, whole)),
+      ]);
+    });
+  }
 
   test("skips the days past the statistics retention, and fills what an old row lacks", async () => {
     setConfig({ statisticsRetention: 100 * DAY });
@@ -181,5 +189,34 @@ describe("the copy of the statistics 0.16.0 stored", () => {
       ["copying the statistics of website 'copy-broken' failed"],
     );
     assert.equal((await counts.getDays({ websiteId: "copy-whole" })).length, 1);
+  });
+});
+
+describe("the copy of the statistics of a website that is purged", () => {
+  useRealModelsAtNow();
+
+  test("leaves nothing of a website purged while it is copied", async () => {
+    const websiteId = "copy-purged";
+    const rows = Array.from({ length: 30 }, (_, age) =>
+      oldRow(websiteId, TODAY - (30 - age) * DAY),
+    );
+    const { counts } = await seed("copy-purged", rows);
+    const storeDays = counts.storeDays.bind(counts);
+    let writes = 0;
+    mock.method(
+      MarketingCountsModel.prototype,
+      "storeDays",
+      /** @param {Parameters<typeof storeDays>} args */
+      async (...args) => {
+        writes += 1;
+        if (writes === 2) {
+          await purgeWebsiteCollectedData("copy-purged", websiteId);
+        }
+        return storeDays(...args);
+      },
+    );
+    await copy();
+    assert.ok(writes > 1);
+    assert.deepEqual(await counts.getDays({ websiteId }), []);
   });
 });

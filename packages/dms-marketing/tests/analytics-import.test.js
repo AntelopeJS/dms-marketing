@@ -4,6 +4,7 @@ const test = it;
 const { Events } = require("@antelopejs/interface-core/modules");
 const models = require("@antelopejs/interface-database-decorators/model");
 const { MarketingCountsModel, MarketingSessionsModel } = require("../dist/db");
+const { splitCampaignKey } = require("../dist/services/acquisition");
 const { importAnalytics } = require("../dist/services/analytics-import");
 const { processCollectBatch } = require("../dist/services/collect");
 const MINUTE = 60_000;
@@ -72,7 +73,13 @@ describe("an analytics import", () => {
     assert.equal(rows.length, 2);
     assert.deepEqual(rows, dayRows(live._id));
     assert.equal(rows[0].sessions, 4);
-    assert.equal(rows[0].tops.topCampaigns !== undefined, true);
+    assert.deepEqual(
+      Object.entries(rows[0].tops.topCampaigns).map(([key, count]) => [
+        splitCampaignKey(key)?.campaign,
+        count,
+      ]),
+      [["spring", 1]],
+    );
     const ownEvents = store().events.filter(
       (e) => e.websiteId === imported._id,
     );

@@ -13,7 +13,7 @@
 (* holder's token and takes the claim over once the token stays          *)
 (* unchanged (claim.ts:148-203). The holder replaces its token every 5 s *)
 (* (claim.ts:72-105) and replays the history one UTC day at a time       *)
-(* (replay.ts:342-370).                                                  *)
+(* (replay.ts:350-381).                                                  *)
 (*                                                                       *)
 (* One database round trip is one step, and Node runs other calls at     *)
 (* every await, so steps of different calls interleave in any order. A   *)
@@ -51,8 +51,8 @@ VARIABLES
   holds,     \* holdClaim's `token` is set (claim.ts:77, 98)
   seen,      \* the holder of the claim the call read as `owner` (claim.ts:178)
   moved,     \* the claim's token changed since the call read `owner`
-  resuming,  \* `resumed !== undefined` (import.ts:444)
-  counted,   \* the days the call knows the row names (import.ts:444)
+  resuming,  \* `resumed !== undefined` (import.ts:447)
+  counted,   \* the days the call knows the row names (import.ts:447)
   day,       \* the day the call replays next
   answer,    \* what the call returned, or "error" when it rejected
   failed,    \* the call met a storage failure
@@ -163,8 +163,8 @@ NewFence(c) ==
 (* ------------------------------ acquiring ------------------------------*)
 
 (* `applied = get(rowId)`: a done import answers "skipped" before it     *)
-(* touches the claim (import.ts:399-402, 235-254). A running or failed   *)
-(* one is resumable, since every row here is ledgered (import.ts:230-233).*)
+(* touches the claim (import.ts:401-404, 237-256). A running or failed   *)
+(* one is resumable, since every row here is ledgered (import.ts:232-235).*)
 Begin(c) ==
   /\ pc[c] = "idle"
   /\ IF row = "done"
@@ -188,7 +188,7 @@ InsertClaim(c) ==
 (* `owner = get(claimRow._id)`; no row means the holder whose row the    *)
 (* insert hit has released it since, so the call inserts again           *)
 (* (claim.ts:178-183). The third such loss answers `unseen`, refused by  *)
-(* importAnalytics (import.ts:434-435); each loss needs another call's   *)
+(* importAnalytics (import.ts:437-438); each loss needs another call's   *)
 (* claim to come and go, so a call with two others never gets there.     *)
 ReadOwner(c) ==
   /\ pc[c] = "readOwner"
@@ -222,7 +222,7 @@ ReleaseOwner(c) ==
 
 (* One poll of watchClaim: the row is gone, so insert again; its token   *)
 (* changed, so the owner is alive and the call answers "in_progress"     *)
-(* (claim.ts:118-120, 194, import.ts:431-433).                           *)
+(* (claim.ts:118-120, 194, import.ts:434-436).                           *)
 Poll(c) ==
   /\ pc[c] = "watch"
   /\ \/ /\ claim = None
@@ -271,7 +271,7 @@ Renew(c) ==
 
 (* `current = get(rowId)`: done, release and answer "skipped"; otherwise *)
 (* resume from its fence and the days it names when the row exists       *)
-(* (import.ts:443-447). The fence covers both: a day named since makes   *)
+(* (import.ts:446-450). The fence covers both: a day named since makes   *)
 (* WriteRow lose.                                                        *)
 ReadCurrent(c) ==
   /\ pc[c] = "current"
@@ -286,7 +286,7 @@ ReadCurrent(c) ==
   /\ UNCHANGED data
 
 (* The release's error is ignored: another call's ownerFinished may have *)
-(* deleted the claim of this done import (import.ts:445).                *)
+(* deleted the claim of this done import (import.ts:448).                *)
 ReleaseSkip(c) ==
   /\ pc[c] = "releaseSkip"
   /\ ReleaseApplies(c)
@@ -295,9 +295,9 @@ ReleaseSkip(c) ==
   /\ Frozen
 
 (* A resume sets the row running while it carries the fence read; a new  *)
-(* one inserts it, failing on an existing row (import.ts:455, 348-369).  *)
+(* one inserts it, failing on an existing row (import.ts:458, 350-371).  *)
 (* A resume then discards, a new import starts from the first day        *)
-(* (replay.ts:348-356).                                                  *)
+(* (replay.ts:356-364).                                                  *)
 WriteRow(c) ==
   /\ pc[c] = "writeRow"
   /\ LET wins == IF resuming[c] THEN Fenced(c) ELSE row = "none"
@@ -312,7 +312,7 @@ WriteRow(c) ==
 
 (* A call whose row insert or fenced write lost reads the row back: none *)
 (* throws; a found row answers "skipped" when done, else "in_progress"   *)
-(* since it is ledgered (import.ts:316-340, 235-254).                    *)
+(* since it is ledgered (import.ts:318-342, 237-256).                    *)
 ReadBack(c) ==
   /\ pc[c] = "readBack"
   /\ IF row = "none"
@@ -325,7 +325,7 @@ ReadBack(c) ==
 
 (* The release is tried twice and its error ignored, also when another   *)
 (* call took the claim over before this one renewed; the call returns    *)
-(* what it read back (import.ts:323-327).                                *)
+(* what it read back (import.ts:325-329).                                *)
 ReleaseFound(c) ==
   /\ pc[c] = "releaseFound"
   /\ ReleaseApplies(c)
@@ -333,7 +333,7 @@ ReleaseFound(c) ==
   /\ UNCHANGED <<holds, seen, answer>>
   /\ Frozen
 
-(* The catch releases, then throws (import.ts:457-462).                  *)
+(* The catch releases, then throws (import.ts:460-465).                  *)
 ReleaseErr(c) ==
   /\ pc[c] = "releaseErr"
   /\ ReleaseApplies(c)

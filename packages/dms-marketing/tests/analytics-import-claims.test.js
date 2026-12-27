@@ -8,6 +8,7 @@ const { importAnalytics } = require("../dist/services/analytics-import");
 const {
   DAY_ONE,
   HISTORY,
+  NOW,
   at,
   batchFor,
   dayRows,
@@ -245,6 +246,7 @@ describe("the statistics of a resumed analytics import", () => {
       sessions: 0,
       events: 0,
       dropped: 0,
+      startedAt: new Date(NOW),
       ledgered: true,
     });
     store().importedBefore = countedDays.slice(0, 1);

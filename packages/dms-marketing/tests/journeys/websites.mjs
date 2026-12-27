@@ -177,6 +177,16 @@ export const journeys = [
         same("its visit is accepted", [after.status, after.accepted], [200, 1]),
         same("its refusals are forgotten, the others stay", list(left.body, "rejected").map((entry) => entry.hostname), ["h4.example.net", "h3.example.net", "h2.example.net", "h1.example.net"]),
       ]);
+      const together = await Promise.all([
+        ...["h4.example.net", "h3.example.net"].map((hostname) => mkt(ctx, `allow ${hostname}`, "POST", `/websites/${shop.id}/allow-host`, { body: { hostname } })),
+        mkt(ctx, "rename the site", "PUT", `/websites/${shop.id}`, { body: { name: "Renamed" } }),
+      ]);
+      const settled = await listed(ctx, shop.id);
+      await ctx.verify("changes sent together all stay", [
+        same("answers", together.map((answer) => answer.status), [200, 200, 200]),
+        same("extra hosts", [settled?.extraDomains].flat().sort(byText), ["h3.example.net", "h4.example.net", "h5.example.net"]),
+        same("name", settled?.name, "Renamed"),
+      ]);
     },
   },
   {

@@ -188,10 +188,12 @@ describe("the Websites table", () => {
   });
 
   test("an empty page reads nothing more", async () => {
+    const reads = mock.method(WebsitesModel.prototype, "getByTenant");
     const answer = listAnswerOf(
       await withCardRows(listing([])).func(DEFAULT_TENANT_CTX, {}),
     );
     assert.deepEqual(answer.results, []);
+    assert.equal(reads.mock.callCount(), 0);
   });
 
   test("a row read by id (a deep link) carries its card too", async () => {

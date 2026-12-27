@@ -387,14 +387,14 @@ export class MarketingEventsModel {
   async listBySession(
     websiteId: string,
     sessionId: string,
-  ): Promise<Pick<MarketingEvent, "kind" | "url" | "timestamp" | "day">[]> {
+  ): Promise<Pick<MarketingEvent, "_id" | "kind" | "url" | "timestamp">[]> {
     return Array.fromAsync(
       this.events.export({
         filter: [
           ofWebsite(websiteId),
           { field: "sessionId", op: "eq", value: sessionId },
         ],
-        fields: ["timestamp", "kind", "url", "day"],
+        fields: ["timestamp", "kind", "url"],
       }),
     ).then((pages) => pages.flat());
   }

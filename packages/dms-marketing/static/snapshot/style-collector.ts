@@ -1,3 +1,4 @@
+import { isString } from "../shared/guards";
 import {
   requiredClasses,
   selectorMatches,
@@ -9,7 +10,7 @@ import { absolutizeCss } from "./urls";
 const STYLE_RULE = 1;
 const IMPORT_RULE = 3;
 const KEYFRAMES_RULE = 7;
-const CSS_VARIABLE_PATTERN = /var\(\s*(--[\w-]+)/g;
+const CSS_VARIABLE_PATTERN = /var\(\s*(--[^\s,)]+)/g;
 const LAYER_PRELUDE_PATTERN = /^@layer\b/;
 
 /** A custom property declaration of a kept rule, as written in its text. */
@@ -26,6 +27,12 @@ interface RuleSegment {
 
 /** A piece of a sheet: a string kept as it is, or a style rule with its declarations set apart. */
 export type Segment = string | RuleSegment;
+
+/** A sheet waiting for its final text, with the media attribute it renders under. */
+export interface CollectedSheet {
+  readonly segments: readonly Segment[];
+  readonly media: string;
+}
 
 /** What a scope (document, shadow root) is known to match. */
 interface ScopeMatches {
@@ -160,16 +167,17 @@ export class StyleCollector {
     return this.ruleListSegments(rules, base, scope);
   }
 
-  /** Each sheet's final text; empty for one already rendered. */
-  finish(sheets: readonly (readonly Segment[])[]): string[] {
+  /** Each sheet's final text; empty for one already rendered under the same media. */
+  finish(sheets: readonly CollectedSheet[]): string[] {
     const reached = this.reachableVariables();
     const seen = new Set<string>();
-    return sheets.map((segments) => {
+    return sheets.map(({ segments, media }) => {
       const css = render(segments, reached);
-      if (seen.has(css)) {
+      const key = `${media}\n${css}`;
+      if (seen.has(key)) {
         return "";
       }
-      seen.add(css);
+      seen.add(key);
       return css;
     });
   }
@@ -215,7 +223,7 @@ export class StyleCollector {
       const value = style.getPropertyValue(name);
       const important =
         style.getPropertyPriority(name) === "important" ? " !important" : "";
-      const source = `${name}: ${value}${important};`;
+      const source = ` ${name}: ${value}${important};`;
       if (!rest.includes(source)) {
         continue;
       }
@@ -253,7 +261,10 @@ export class StyleCollector {
       return [this.keptText(absolutizeCss(rule.cssText, base))];
     }
     const media = rule.media?.mediaText;
-    return media ? [`@media ${media}{`, ...imported, "}"] : imported;
+    const layered = isString(rule.layerName)
+      ? [`@layer ${rule.layerName}{`, ...imported, "}"]
+      : imported;
+    return media ? [`@media ${media}{`, ...layered, "}"] : layered;
   }
 
   /** Nested rules included: each one only matches within (or on) an element its parent matches. */
