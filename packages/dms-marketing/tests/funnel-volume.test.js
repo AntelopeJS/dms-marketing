@@ -1,6 +1,7 @@
 const assert = require("node:assert/strict");
 const test = it;
 const { EnsureWebsite } = require("@antelopejs/interface-dms-marketing");
+const { PurgeWorkspace } = require("@antelopejs/interface-event-store");
 const { funnelResultsIn } = require("../dist/services/funnels");
 const { useRealModels } = require("./helpers/funnel-checks");
 const { eventStream } = require("./helpers/marketing-events");
@@ -57,6 +58,8 @@ describe("a funnel over more than 200,000 events", () => {
       }
     }
   });
+
+  after(() => PurgeWorkspace(TENANT));
 
   test("counts every event of the window", async function () {
     this.timeout(120_000);
