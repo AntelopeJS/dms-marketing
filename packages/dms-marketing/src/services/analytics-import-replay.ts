@@ -281,14 +281,14 @@ async function discardUncommitted(
     .map((session) => session._id);
   const crossing = new Set(discarded.map((event) => event.sessionId));
   for (const sessionId of opened) crossing.delete(sessionId);
-  const discardedDays = new Set(discarded.map((event) => event.day));
+  const discardedIds = new Set(discarded.map((event) => event._id));
   for (const sessionId of crossing) {
     const kept = (await events.listBySession(website._id, sessionId)).filter(
-      (event) => !discardedDays.has(event.day),
+      (event) => !discardedIds.has(event._id),
     );
     await sessions.restoreActivity(sessionId, kept);
   }
-  for (const day of discardedDays) {
+  for (const day of new Set(discarded.map((event) => event.day))) {
     await events.deleteImportedOnDay(website._id, importId, day);
   }
   await sessions.deleteMany(opened);
