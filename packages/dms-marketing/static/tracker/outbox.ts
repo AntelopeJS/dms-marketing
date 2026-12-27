@@ -57,7 +57,8 @@ export interface Outbox {
    * full. Nothing is queued while the page is excluded or the tag no longer
    * names the session's website: attribute writes are synchronous while the
    * observer that retargets the session is not, so until retargeting
-   * completes no new event goes in the old queue. An event that cannot be
+   * completes no new event goes in the old queue. A scroll depth still does:
+   * it was reached on the page the session's website owns. An event that cannot be
    * serialized is dropped alone, since page code is untyped.
    */
   enqueue(event: TrackerEvent): void;
@@ -109,7 +110,9 @@ export function createOutbox(session: TrackerSession): Outbox {
   }
 
   function enqueue(event: TrackerEvent): void {
-    if (!isAimed(session) || session.pageExcluded) {
+    const aimed =
+      event.kind === "scroll" ? !!session.websiteId : isAimed(session);
+    if (!aimed || session.pageExcluded) {
       return;
     }
     const body = serialized(event);
