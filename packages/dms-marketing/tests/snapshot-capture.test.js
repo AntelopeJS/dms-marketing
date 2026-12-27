@@ -217,6 +217,22 @@ test("custom properties nothing refers to are dropped, transitively kept", () =>
   assert.doesNotMatch(css, /--unused/);
 });
 
+test("a quoted CSS URL is read to its closing quote", () => {
+  const svg = `url("data:image/svg+xml,%3Crect fill='url(%23g)'/%3E")`;
+  const { finish } = capture(
+    [
+      [
+        styleRule(".a", `background: ${svg};`),
+        styleRule(".b", 'background: url("/img/photo (1).png");'),
+      ],
+    ],
+    [".a", ".b"],
+  );
+  const [css] = finish();
+  assert.ok(css.includes(svg));
+  assert.ok(css.includes(`url("${new URL("/img/photo (1).png", BASE).href}")`));
+});
+
 test("a stylesheet identical to one already serialized is not repeated", () => {
   const rules = [styleRule(".used", "color: red;")];
   const { finish } = capture(

@@ -1,6 +1,7 @@
 const OPAQUE_URL_PATTERN = /^(#|data:|blob:|about:)/i;
 const SCRIPT_URL_PATTERN = /^javascript:/i;
-const CSS_URL_PATTERN = /url\(\s*(['"]?)([^'")]*)\1\s*\)/g;
+const CSS_URL_PATTERN =
+  /url\(\s*(?:"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)'|([^'")]*))\s*\)/g;
 const CSS_IMPORT_PATTERN = /@import\s+(['"])([^'"]+)\1/g;
 
 /**
@@ -55,10 +56,17 @@ export function absolutizeSrcset(value: string, base: string): string {
 
 export function absolutizeCss(css: string, base: string): string {
   return css
-    .replace(CSS_URL_PATTERN, (_match, _quote: string, url: string) => {
-      const absolute = absoluteUrl(url, base);
-      return absolute === null ? "url()" : `url(${JSON.stringify(absolute)})`;
-    })
+    .replace(
+      CSS_URL_PATTERN,
+      (match, double?: string, single?: string, bare?: string) => {
+        const url = double ?? single ?? bare ?? "";
+        if (url.includes("\\") || OPAQUE_URL_PATTERN.test(url)) {
+          return match;
+        }
+        const absolute = absoluteUrl(url, base);
+        return absolute === null ? "url()" : `url(${JSON.stringify(absolute)})`;
+      },
+    )
     .replace(CSS_IMPORT_PATTERN, (match, _quote: string, url: string) => {
       const absolute = absoluteUrl(url, base);
       return absolute === null ? match : `@import ${JSON.stringify(absolute)}`;
