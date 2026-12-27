@@ -3,7 +3,7 @@ import type {
   MarketingWebsiteDeletionImpact,
   MarketingWebsitePurge,
 } from '../composables/useMarketingApi'
-import { formatNumber, formatShortDate } from './format'
+import { formatNumber, formatUtcDay } from './format'
 import type { Translate } from './translate'
 
 const PREFIX = 'page.marketing.websites.purge'
@@ -46,7 +46,7 @@ export function websitePurgeImpact(
     ]
   }
   const since =
-    impact.since === null ? null : formatShortDate(impact.since, locale)
+    impact.since === null ? null : formatUtcDay(impact.since, locale)
   const sinceLabel = (key: 'sessions' | 'pageviews') =>
     since === null
       ? t(`page.marketing.websites.delete.${key}`)

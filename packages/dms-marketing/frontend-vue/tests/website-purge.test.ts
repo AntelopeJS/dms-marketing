@@ -30,7 +30,7 @@ describe('a purge confirmation', () => {
   it('counts the traffic too for all the data, since the oldest day', () => {
     const lines = websitePurgeImpact(
       'all',
-      { ...IMPACT, since: Date.UTC(2026, 0, 5) },
+      { ...IMPACT, since: Date.UTC(2025, 10, 27) },
       t,
       'en-GB',
     )
@@ -41,8 +41,8 @@ describe('a purge confirmation', () => {
       '3',
       undefined,
     ])
-    expect(lines[0]?.label).toContain(
-      'page.marketing.websites.delete.sessions_since',
+    expect(lines[0]?.label).toBe(
+      'page.marketing.websites.delete.sessions_since {"date":"27 Nov 2025"}',
     )
     expect(lines.at(-1)?.label).toBe('page.marketing.websites.purge.kept')
   })
