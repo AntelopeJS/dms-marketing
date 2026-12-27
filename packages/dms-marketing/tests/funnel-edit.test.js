@@ -73,6 +73,17 @@ test("an edit without experiment still cannot move a running split", () => {
   );
 });
 
+test("a split sent without its status stays as it is stored", () => {
+  const stored = storedExperiment("stopped", [
+    { startedAt: 1_000, stoppedAt: 2_000 },
+  ]);
+  const { key, variations } = stored;
+  assert.deepEqual(
+    editedExperiment({ experiment: { key, variations } }, funnel(stored), SITE),
+    stored,
+  );
+});
+
 test("an explicit null experiment still clears a draft", () => {
   assert.equal(
     editedExperiment(

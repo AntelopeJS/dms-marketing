@@ -31,6 +31,7 @@ import type { useCopyDraft } from '../../composables/useCopyDraft'
 import type {
   useMarketingApi,
   MarketingExperiment,
+  MarketingExperimentInput,
 } from '../../composables/useMarketingApi'
 import type { StepDraft, VariationDraft } from '../types/funnelBuilder'
 import type { useDraftLoad } from './useDraftLoad'
@@ -108,24 +109,27 @@ async function showDraftIssues(options: DraftSaveOptions): Promise<boolean> {
   return true
 }
 
-function experimentPayload(
-  options: DraftSaveOptions,
-): MarketingExperiment | null {
+/** The split without its status: it may have started or stopped since the builder opened. */
+export function experimentPayload(
+  options: Pick<
+    DraftSaveOptions,
+    'splitEnabled' | 'frozen' | 'original' | 'experimentKey' | 'variations'
+  >,
+): MarketingExperimentInput | null {
   const { splitEnabled, frozen, original, experimentKey, variations } = options
   if (!splitEnabled.value) {
     return null
   }
   if (frozen.value && original.value) {
-    return original.value
+    const { key, variations: saved } = original.value
+    return { key, variations: saved }
   }
   return {
     key: experimentKey.value.trim(),
-    status: original.value?.status ?? 'draft',
     variations: variations.value.map((arm) => ({
       key: arm.key.trim(),
       weight: Number(arm.weight),
     })),
-    runs: original.value?.runs ?? [],
   }
 }
 

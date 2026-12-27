@@ -1,4 +1,6 @@
+import { computed, ref } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
+import { experimentPayload } from '../app/build/composables/useDraftSave'
 import {
   saveFunnel,
   type MarketingFunnelInput,
@@ -43,4 +45,22 @@ describe('saving a funnel', () => {
     expect(api.updateFunnel).toHaveBeenCalledWith('funnel-1', INPUT)
     expect(api.createFunnel).not.toHaveBeenCalled()
   })
+
+  it.each(['draft', 'running', 'stopped'] as const)(
+    'leaves the status of a %s test to the server, which may have changed it since',
+    (status) => {
+      const variations = [
+        { key: 'control', weight: 1 },
+        { key: 'bold', weight: 1 },
+      ]
+      const sent = experimentPayload({
+        splitEnabled: ref(true),
+        frozen: computed(() => status !== 'draft'),
+        original: ref({ key: 'hero', status, variations, runs: [] }),
+        experimentKey: ref('hero'),
+        variations: ref(variations.map((arm, uid) => ({ uid, ...arm }))),
+      })
+      expect(sent).toEqual({ key: 'hero', variations })
+    },
+  )
 })
