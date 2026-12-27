@@ -15,6 +15,13 @@ const test = it;
 
 /** @param {number} time */
 const view = (time) => ({ kind: "pageview", at: time, url: "/" });
+/** @param {number} time */
+const click = (time) => ({
+  kind: "click",
+  at: time,
+  url: "/",
+  data: { x: 0.5, y: 0.5 },
+});
 
 /**
  * Imports the events of one visitor.
@@ -77,6 +84,26 @@ describe("a resumed analytics import writes what an uninterrupted one does", () 
       (time) => time === at(0, 10, 20),
     );
     await load(site, "next", later);
+
+    assert.deepEqual(written(site), written(whole));
+  });
+
+  test("after a click that joined an expired visit", async () => {
+    const history = [
+      view(at(0, 22, 0)),
+      click(at(0, 23, 45)),
+      click(at(1, 0, 5)),
+      view(at(1, 0, 10)),
+    ];
+    const whole = website("expired-whole");
+    await load(whole, "history", history);
+
+    const site = website("expired-resumed");
+    await stopped(
+      () => load(site, "history", history),
+      (time) => time === at(1, 0, 10),
+    );
+    await load(site, "history", history);
 
     assert.deepEqual(written(site), written(whole));
   });

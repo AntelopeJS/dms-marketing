@@ -1,4 +1,5 @@
 import { GetModel } from "@antelopejs/interface-database-decorators";
+import { getConfig } from "@/config";
 import {
   MarketingCountsModel,
   MarketingEventsModel,
@@ -286,7 +287,11 @@ async function discardUncommitted(
     const kept = (await events.listBySession(website._id, sessionId)).filter(
       (event) => !discardedIds.has(event._id),
     );
-    await sessions.restoreActivity(sessionId, kept);
+    await sessions.restoreActivity(
+      sessionId,
+      kept,
+      getConfig().sessionIdleTimeout,
+    );
   }
   for (const day of new Set(discarded.map((event) => event.day))) {
     await events.deleteImportedOnDay(website._id, importId, day);

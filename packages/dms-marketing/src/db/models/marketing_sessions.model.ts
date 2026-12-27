@@ -131,21 +131,31 @@ export class MarketingSessionsModel extends BasicDataModel(
   }
 
   /**
-   * Sets a session's counters to what `events` add up to. No events left to
-   * count from, as past the raw events' retention, leaves it unchanged.
+   * Sets a session's counters to what `events`, oldest first, add up to. An
+   * event other than a pageview that came once the session had expired counts,
+   * and leaves it expired. No events left to count from, as past the raw events'
+   * retention, leaves the session unchanged.
    */
   async restoreActivity(
     sessionId: string,
     events: Pick<MarketingEvent, "kind" | "url" | "timestamp">[],
+    sessionIdleTimeoutMs: number,
   ): Promise<void> {
-    const last = events[events.length - 1];
-    if (!last) return;
+    const [first] = events;
+    if (!first) return;
+    let lastSeenAt = first.timestamp;
+    for (const { kind, timestamp } of events) {
+      const gap = timestamp.getTime() - lastSeenAt.getTime();
+      if (kind === "pageview" || gap < sessionIdleTimeoutMs) {
+        lastSeenAt = timestamp;
+      }
+    }
     const pageviews = events.filter((event) => event.kind === "pageview");
     const exit = pageviews.at(-1);
     await this.update(sessionId, {
       pageviewsCount: pageviews.length,
       eventsCount: events.length,
-      lastSeenAt: last.timestamp,
+      lastSeenAt,
       ...(exit && { exitUrl: exit.url }),
     });
   }

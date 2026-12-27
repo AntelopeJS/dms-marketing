@@ -73,16 +73,21 @@ function fakeSessions() {
       store.sessions = store.sessions.filter((s) => !ids.includes(s._id));
     },
     /**
-     * @param {string} id
-     * @param {Parameters<SessionsModel["restoreActivity"]>[1]} events
+     * The real one: what it counts is what a resume is tested for.
+     * @param {Parameters<SessionsModel["restoreActivity"]>} args
      */
-    async restoreActivity(id, events) {
-      const session = store.sessions.find((s) => s._id === id);
-      const pageviews = events.filter((e) => e.kind === "pageview");
-      session.pageviewsCount = pageviews.length;
-      session.eventsCount = events.length;
-      session.lastSeenAt = events[events.length - 1].timestamp;
-      session.exitUrl = pageviews[pageviews.length - 1].url;
+    restoreActivity(...args) {
+      return MarketingSessionsModel.prototype.restoreActivity.apply(this, args);
+    },
+    /**
+     * @param {string} id
+     * @param {Partial<MarketingSession>} patch
+     */
+    async update(id, patch) {
+      Object.assign(
+        store.sessions.find((s) => s._id === id),
+        patch,
+      );
     },
     /**
      * @param {string} websiteId
