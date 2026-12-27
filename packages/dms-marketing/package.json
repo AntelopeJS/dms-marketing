@@ -48,7 +48,8 @@
   "scripts": {
     "build": "pnpm --filter @antelopejs/interface-dms-marketing build && rimraf dist && tsc && tsc-alias && node scripts/build-static.mts",
     "test": "pnpm run test:backend && pnpm run test:layer",
-    "test:backend": "([ -n \"$DMS_PREBUILT\" ] || pnpm run build) && ajs module test . --timeout 30000 && pnpm run test:journeys",
+    "test:backend": "([ -n \"$DMS_PREBUILT\" ] || pnpm run build) && pnpm run test:unit && pnpm run test:journeys",
+    "test:unit": "ajs module test . --timeout 30000",
     "test:journeys": "ajs module test . --timeout 30000 $(printf -- '-f %s ' tests/*.journeys.js)",
     "test:layer": "pnpm run types:layer && cd frontend-vue && pnpm test",
     "dev": "ajs project run -w -p playground",
