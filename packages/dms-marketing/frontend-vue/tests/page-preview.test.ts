@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MarketingWebsite } from '../app/composables/useMarketingApi'
 import { useMarketingApi } from '../app/composables/useMarketingApi'
 import type { PagePreviewProps } from '../app/build/types/pagePreview'
+import { usePreviewEmptiness } from '../app/build/composables/usePreviewEmptiness'
+import { usePreviewReads } from '../app/build/composables/usePreviewReads'
 import { usePreviewSnapshot } from '../app/build/composables/usePreviewSnapshot'
 
 const WEBSITE: MarketingWebsite = {
@@ -83,5 +85,24 @@ describe('the capture of a page preview', () => {
     expect(frameDocument.value).toContain('pricing')
     props.website = { ...WEBSITE, snapshotsEnabled: false }
     expect(frameDocument.value).toBe('')
+  })
+})
+
+describe('a preview without clicks', () => {
+  function reason() {
+    const props = preview()
+    return usePreviewEmptiness({ props, t, ...usePreviewReads(props) })
+      .emptyState.value?.description
+  }
+
+  it('blames the sampling only when the page reported no sampled view', () => {
+    expect(reason()).toBe('page.marketing.pages.empty.no_clicks')
+    sampledViews = 0
+    expect(reason()).toBe('page.marketing.pages.empty.none_sampled_rate')
+  })
+
+  it('does not blame the sampling when the sampled views could not be read', () => {
+    scrollFails = true
+    expect(reason()).toBe('page.marketing.pages.empty.no_clicks')
   })
 })
