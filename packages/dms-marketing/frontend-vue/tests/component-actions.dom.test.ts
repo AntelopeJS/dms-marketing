@@ -11,10 +11,11 @@ import {
   type VNode,
 } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import PagePreviewLegend from '../app/build/components/page-preview/PagePreviewLegend.vue'
 import InstallGuide from '../app/components/InstallGuide.vue'
 import WebsiteCreate from '../app/components/WebsiteCreate.vue'
 import WebsiteSettings from '../app/components/WebsiteSettings.vue'
-import { installLink } from '../app/composables/useMarketingRoutes'
+import { funnelLink, installLink } from '../app/composables/useMarketingRoutes'
 import { present } from './present'
 import { setDmsRouteQuery, useDmsRouter } from './stubs/frontend-module'
 
@@ -294,5 +295,35 @@ describe('the settings of a website', () => {
     expect(bodies).toEqual([
       expect.objectContaining({ extraDomains: ['staging.example.com'] }),
     ])
+  })
+})
+
+describe('the "Used in" links of a page', () => {
+  it("open the funnel in the page's own context", async () => {
+    setDmsRouteQuery({ website: SITE.id })
+    const root = await mount(() =>
+      h(PagePreviewLegend, {
+        filled: false,
+        overlayMode: 'clicks',
+        mostClicked: [],
+        medianDepth: 0,
+        scrollFoldRatio: 0,
+        scrollViews: 0,
+        usedIn: [
+          {
+            _id: 'checkout',
+            name: 'Checkout',
+            websiteId: SITE.id,
+            steps: [],
+            conversionWindowHours: 24,
+          },
+        ],
+      }),
+    )
+    const link = present(
+      root.querySelector<HTMLElement>('[data-part="DmsAutoLink"]'),
+    ).dataset.to
+    expect(link).toContain(funnelLink('checkout'))
+    expect(link).toContain(`website=${SITE.id}`)
   })
 })
