@@ -81,6 +81,18 @@ function isEditable(element: Element): boolean {
   return element instanceof HTMLElement && element.isContentEditable;
 }
 
+/** The display a blocked element needs to hold its size: an inline one takes none, and neither its tag nor its inline style may be there to give it. */
+function blockedDisplay(element: Element, tag: string): string {
+  const { display } = getComputedStyle(element);
+  if (display === "inline") {
+    return "display:inline-block;";
+  }
+  const isLost =
+    tag !== element.localName ||
+    (element instanceof HTMLElement && element.style.display !== "");
+  return isLost ? `display:${display};` : "";
+}
+
 /**
  * The element's own box, nothing inside it. Id and class stay so the page's
  * CSS still lays it out, and click anchors still resolve to it. The box is
@@ -97,7 +109,7 @@ function serializeBlocked(element: Element): string {
       attributes += ` ${name}="${escapeAttribute(value)}"`;
     }
   }
-  const size = `box-sizing:border-box;width:${Math.round(box.width)}px;max-width:100%;height:${Math.round(box.height)}px`;
+  const size = `${blockedDisplay(element, tag)}box-sizing:border-box;width:${Math.round(box.width)}px;max-width:100%;height:${Math.round(box.height)}px`;
   return `<${tag}${attributes} style="${size};overflow:hidden"></${tag}>`;
 }
 
