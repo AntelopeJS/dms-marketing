@@ -168,7 +168,7 @@ export class DocumentSerializer {
       return "";
     }
     const segments = sheet
-      ? this.styles.sheetSegments(sheet, location.href, scopeOf(element))
+      ? this.styles.sheetSegments(sheet, document.baseURI, scopeOf(element))
       : null;
     if (segments === null) {
       const text = element.textContent ?? "";
@@ -199,7 +199,7 @@ export class DocumentSerializer {
     let out = "";
     for (const sheet of root.adoptedStyleSheets || []) {
       out += this.sheetPlaceholder(
-        this.styles.sheetSegments(sheet, location.href, root) || [],
+        this.styles.sheetSegments(sheet, document.baseURI, root) || [],
         "",
       );
     }

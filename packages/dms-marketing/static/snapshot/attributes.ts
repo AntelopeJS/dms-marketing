@@ -102,15 +102,15 @@ function resolvedValue(
       ? imageSource(element, value)
       : value;
   if (name === "srcset") {
-    return absolutizeSrcset(current, location.href);
+    return absolutizeSrcset(current, document.baseURI);
   }
   if (name === "style") {
-    return absolutizeCss(current, location.href);
+    return absolutizeCss(current, document.baseURI);
   }
   if (!URL_ATTRIBUTES.has(name)) {
     return current;
   }
-  const absolute = absoluteUrl(current, location.href);
+  const absolute = absoluteUrl(current, document.baseURI);
   if (absolute === null) {
     return null;
   }
