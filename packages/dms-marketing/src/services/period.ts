@@ -29,8 +29,10 @@ export interface QueryWindow {
   inProgress: boolean;
   /**
    * How far the reader's midnight sits before the UTC one (+2 h in Brussels
-   * in summer), read off the `from` bound the period scope sent: a day is
-   * drawn at its local midnight, under the date the reader picked.
+   * in summer), read off the bounds the period scope sent: a day is drawn at
+   * its local midnight, under the date the reader picked. When the clocks
+   * change in between, the smaller of the two: the larger would draw the days
+   * of the other side at 23:00 the day before.
    */
   localOffset: number;
 }
@@ -131,7 +133,12 @@ function boundedDays(
     return null;
   }
   const firstDay = firstDayOf(from);
-  return { firstDay, lastDay: lastDayOf(to), localOffset: firstDay - from };
+  const lastDay = lastDayOf(to);
+  return {
+    firstDay,
+    lastDay,
+    localOffset: Math.min(firstDay - from, lastDay + MS_PER_DAY - (to + 1)),
+  };
 }
 
 /**
