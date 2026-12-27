@@ -315,3 +315,21 @@ test("a batch too large for a beacon is sent all the same", () => {
   }
   assert.equal(tracker.sent().length, 21);
 });
+
+test("a pattern typed with accents or spaces excludes the encoded path", () => {
+  const tracker = loadTracker(
+    {
+      "data-website-id": "site",
+      "data-exclude-paths": "/r\u00e9glages/**, /my account, /d%C3%A9j%C3%A0/*",
+    },
+    "/r%C3%A9glages/profil",
+  );
+  tracker.track("private");
+  tracker.navigate("/my%20account");
+  tracker.navigate("/d%C3%A9j%C3%A0/vu");
+  tracker.navigate("/home");
+  assert.deepEqual(
+    tracker.sent().map((event) => `${event.kind} ${event.path}`),
+    ["pageview /home"],
+  );
+});
