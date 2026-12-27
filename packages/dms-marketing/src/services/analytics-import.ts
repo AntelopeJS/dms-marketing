@@ -157,17 +157,19 @@ function identifyEvents(
 /**
  * Every event that can be replayed, grouped by visitor and in time order;
  * the rest is counted as dropped: invalid as the collect endpoint judges it,
- * in the future, past the statistics retention, from a bot user agent, or
- * an exposure of a split that never started.
+ * in the future, past the statistics retention when the import started, from a
+ * bot user agent, or an exposure of a split that never started.
  */
 function acceptedEventsByVisitor(
   websiteId: string,
   importId: string,
+  resumed: MarketingImport | undefined,
   sessions: ImportSession[],
   experimentKeys: ReadonlySet<string>,
 ) {
   const now = Date.now();
-  const oldest = now - getConfig().statisticsRetention;
+  const oldest =
+    (resumed?.startedAt.getTime() ?? now) - getConfig().statisticsRetention;
   const newest = now + MAX_TRUSTED_CLIENT_CLOCK_SKEW_MS;
   const visitors = new Map<string, VisitorEvent[]>();
   let dropped = 0;
@@ -403,6 +405,7 @@ export async function importAnalytics(
   const { visitors, dropped } = acceptedEventsByVisitor(
     websiteId,
     importId,
+    applied,
     sessions,
     await startedExperimentKeys(tenantId, websiteId),
   );

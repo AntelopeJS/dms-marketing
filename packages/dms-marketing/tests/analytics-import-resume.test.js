@@ -1,6 +1,10 @@
 const assert = require("node:assert/strict");
+const { mock } = require("node:test");
+const { setConfig } = require("../dist/config");
 const { importAnalytics } = require("../dist/services/analytics-import");
 const {
+  DAY,
+  NOW,
   at,
   dayRows,
   eventsOf,
@@ -126,5 +130,21 @@ describe("a resumed analytics import writes what an uninterrupted one does", () 
 
     assert.deepEqual(resumed, expected);
     assert.deepEqual(written(site), written(whole));
+  });
+
+  test("once an event it counted is past the retention", async () => {
+    setConfig({
+      visitorHashSecret: "import-test",
+      statisticsRetention: 4 * DAY,
+    });
+    const site = website("edge");
+    const history = [view(NOW - 3.9 * DAY), view(at(1, 10, 0))];
+    await stopped(
+      () => load(site, "history", history),
+      (time) => time === at(1, 10, 0),
+    );
+    mock.timers.setTime(NOW + DAY / 2);
+    const { events, dropped } = await load(site, "history", history);
+    assert.deepEqual({ events, dropped }, { events: 2, dropped: 0 });
   });
 });
