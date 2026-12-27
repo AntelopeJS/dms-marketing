@@ -175,8 +175,8 @@ export class FunnelsController extends Controller(`${API_BASE_PATH}/funnels`) {
   }
 
   /**
-   * The stock `Banner` above the table: the test ready to decide, else the
-   * days of the period raw events do not cover.
+   * The stock `Banner` above the table: the days of the period raw events do
+   * not cover, else the test ready to decide, else a comparison left out.
    */
   @Get("/winner")
   async winner(

@@ -9,8 +9,7 @@ import { layout, trackerSnippet, write } from "./site-shell";
 
 /**
  * Second fixture website, created by the e2e smoke run rather than by the
- * seed. Its domain is `smoke.test`, which the module config maps back to this
- * origin so the heatmap has a backdrop to draw over.
+ * seed.
  */
 export const SMOKE_WEBSITE_ID = "smoke-site-1";
 
