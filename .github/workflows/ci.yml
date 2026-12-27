@@ -39,7 +39,12 @@ jobs:
       docs-typescript-project: packages/interface-dms-marketing/tsconfig.json
       module-locks: true
       renovate-sync: false
-      setup-commands: pnpm --dir packages/dms-marketing/playground install --frozen-lockfile --ignore-scripts
+      # Generates the Vue layer's types once: lint, typecheck and the layer
+      # tests each run `types:layer`, which DMS_LAYER_TYPES_READY turns off.
+      setup-commands: |
+        pnpm --dir packages/dms-marketing/playground install --frozen-lockfile --ignore-scripts
+        pnpm --dir packages/dms-marketing types:layer
+        echo "DMS_LAYER_TYPES_READY=1" >> "$GITHUB_ENV"
       test-job: true
       nightly: ${{ inputs.nightly == true }}
     permissions:
