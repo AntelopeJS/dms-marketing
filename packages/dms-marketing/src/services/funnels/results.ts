@@ -48,14 +48,14 @@ interface EventWindow {
  */
 function runWindows(
   experiment: FunnelExperiment,
-  until: number,
+  now: number,
 ): EventWindow[] | null {
   if (experiment.status === "draft") {
     return null;
   }
   return experiment.runs.map((run) => ({
     since: run.startedAt,
-    until: run.stoppedAt ?? until,
+    until: run.stoppedAt ?? now,
   }));
 }
 
@@ -69,12 +69,12 @@ function runWindows(
 function readWindow(
   runs: EventWindow[],
   funnel: ReadableFunnel,
-  until: number,
+  now: number,
 ): EventWindow {
   const { since, until: last } = coveredWindow(runs);
   return {
     since,
-    until: Math.min(last + funnel.conversionWindowMs, until),
+    until: Math.min(last + funnel.conversionWindowMs, now),
   };
 }
 
@@ -236,14 +236,14 @@ export async function funnelResultsIn(
   tenantId: string,
   window: Pick<QueryWindow, "since" | "until">,
 ): Promise<FunnelResults> {
-  const until = window.until.getTime();
+  const now = Date.now();
   const experiment = funnel.experiment;
-  const runs = experiment ? runWindows(experiment, until) : null;
+  const runs = experiment ? runWindows(experiment, now) : null;
   if (!experiment || !runs) {
     const [results] = await periodResults([funnel], tenantId, window);
     return results;
   }
-  const read = readWindow(runs, funnel, until);
+  const read = readWindow(runs, funnel, now);
   const events = new MarketingEventsModel(tenantId);
   const query = {
     websiteIds: [funnel.websiteId],

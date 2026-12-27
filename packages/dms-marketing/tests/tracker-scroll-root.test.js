@@ -135,6 +135,7 @@ function loadTracker(page) {
   const documentListeners = new Map();
   /** @type {Beacon[]} */
   const beacons = [];
+  let observer = () => {};
   const all = Object.values(page).filter((node) => node instanceof Element);
   /**
    * @param {Map<string, Listener[]>} listeners
@@ -196,6 +197,13 @@ function loadTracker(page) {
         this.body = parts.join("");
       }
     },
+    MutationObserver: class {
+      /** @param {() => void} callback */
+      constructor(callback) {
+        observer = callback;
+      }
+      observe() {}
+    },
     addEventListener: on(windowListeners),
   };
   context.window = context;
@@ -211,6 +219,12 @@ function loadTracker(page) {
     }
   };
   return {
+    beacons,
+    /** @param {string} id */
+    setWebsite(id) {
+      attrs.set("data-website-id", id);
+      observer();
+    },
     /** @param {Element} target */
     scroll: (target) => fire(documentListeners, "scroll", { target }),
     /**
@@ -304,4 +318,23 @@ test("a document that scrolls keeps being the scroll root", () => {
   page.panel.scrollTop = 1771;
   tracker.scroll(page.html);
   assert.deepEqual(tracker.sent("scroll"), [{ depth: 50 }]);
+});
+
+test("a website change sends the depth reached under the previous one", () => {
+  const page = shell();
+  const tracker = loadTracker(page);
+  page.panel.scrollTop = (2580 - 809) / 2;
+  tracker.scroll(page.panel);
+  tracker.setWebsite("next-site");
+  tracker.sent("scroll");
+  assert.deepEqual(
+    tracker.beacons.map(({ website, events }) => [
+      website,
+      ...events.map((event) => event.kind),
+    ]),
+    [
+      ["site", "pageview", "scroll"],
+      ["next-site", "pageview"],
+    ],
+  );
 });

@@ -64,13 +64,15 @@ export function createExperiments(
       if (exposedExperiments.has(experiment)) {
         return;
       }
-      exposedExperiments.add(experiment);
-      outbox.enqueue({
+      const queued = outbox.enqueue({
         ...eventBase(),
         kind: "exposure",
         name: experiment,
         data: { experiment, variation },
       });
+      if (queued) {
+        exposedExperiments.add(experiment);
+      }
     },
     reset() {
       assignmentsPromise = null;

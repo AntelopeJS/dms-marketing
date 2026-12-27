@@ -241,6 +241,7 @@ const firstDrop = computed(() => {
   const first = transitions.value[0]
   return first &&
     first.lost > 0 &&
+    !unseen.value.includes(stepLabel(1)) &&
     !props.results.funnel.experiment &&
     worst.value?.index !== 0
     ? first

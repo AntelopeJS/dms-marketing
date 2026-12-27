@@ -131,7 +131,7 @@ if (configText.replace(IGNORES_ENTRY, "").includes("demo-site")) {
     "eslint.config.mjs must not name src/demo-site outside its `ignores` entry",
   );
 }
-if (/["']off["']/.test(configText)) {
+if (/["'`]off["'`]|:\s*\[?\s*0\b/.test(configText)) {
   violations.push("eslint.config.mjs must not turn a rule off");
 }
 

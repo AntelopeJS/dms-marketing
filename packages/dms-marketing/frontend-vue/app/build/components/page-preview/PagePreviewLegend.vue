@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useI18n } from '#dms/frontend-module'
 import type { MarketingFunnelListItem } from '../../../composables/useMarketingApi'
+import { useContextLink } from '../../../composables/useContextLink'
 import { funnelLink } from '../../../composables/useMarketingRoutes'
 import { formatNumber } from '../../../utils/format'
 import { heatLegendGradient } from '../../../utils/heatmapPalette'
@@ -20,6 +21,7 @@ interface Props {
 defineProps<Props>()
 
 const { t, locale } = useI18n()
+const inContext = useContextLink()
 </script>
 
 <template>
@@ -116,7 +118,7 @@ const { t, locale } = useI18n()
       <DmsAutoLink
         v-for="funnel in usedIn"
         :key="funnel._id"
-        :to="funnelLink(funnel._id)"
+        :to="inContext(funnelLink(funnel._id))"
         class="flex items-center gap-2 rounded-lg border-thin border-default p-2.5 transition-colors hover:border-primary"
       >
         <DmsIconWell icon="i-ph-funnel" size="sm" tone="primary" />

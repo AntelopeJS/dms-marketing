@@ -41,13 +41,13 @@ interface ExperimentDecision {
   days: number;
   minDays: number;
   minConversions: number;
-  /** A full week served and every arm past the conversions floor. */
+  /** A full week served and every arm that gets traffic past the conversions floor. */
   ready: boolean;
 }
 
 export interface ExperimentResults {
   control: string;
-  /** Level each challenger is tested at (Bonferroni past two arms). */
+  /** Level each challenger is tested at (Bonferroni past two arms that get traffic). */
   alpha: number;
   variations: VariationResult[];
   srm: SrmCheck;
@@ -116,8 +116,12 @@ export class ExperimentTally {
         computation,
       };
     });
+    const weights = normalizedWeights(this.#experiment.variations);
     const control = counts[0];
-    const alpha = comparisonAlpha(counts.length);
+    const compared = counts.filter(
+      (arm, index) => arm === control || weights[index] > 0,
+    );
+    const alpha = comparisonAlpha(compared.length);
     const days = servedMs / MS_PER_DAY;
     return {
       control: control.key,
@@ -131,11 +135,11 @@ export class ExperimentTally {
         minConversions: MIN_DECISION_CONVERSIONS,
         ready:
           days >= MIN_DECISION_DAYS &&
-          counts.every((arm) => arm.conversions >= MIN_DECISION_CONVERSIONS),
+          compared.every((arm) => arm.conversions >= MIN_DECISION_CONVERSIONS),
       },
       srm: sampleRatioCheck(
         counts.map((arm) => arm.exposed),
-        normalizedWeights(this.#experiment.variations),
+        weights,
       ),
     };
   }

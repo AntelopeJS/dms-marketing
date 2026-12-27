@@ -96,9 +96,9 @@ pnpm frontend:dev   # dashboard, in a second terminal
 <summary>Repository notes</summary>
 
 - The admin pages are declared backend-side as trees of DMS blocks. `frontend-vue/` is a Vue frontend module whose `dms.frontend.ts` declares the `DmsMarketing` component prefix, registers every component of `app/components/` under it, and ships its own i18n catalogs ([Frontend layout](./packages/dms-marketing/docs/design/frontend.md)).
-- The module implements the interface, so it caps its range below the next minor (`>=<interface version> <0.<minor + 1>.0`). Release the interface first. Its release commit runs `sync`, which moves the module's range to the new minor. Then release the module. `release.yml` releases both.
+- The module implements the interface, so it names it as `workspace:~`, which `pnpm pack` writes as `~<interface version>`, below the next minor. Release the interface first. Its release commit runs `sync`, which refreshes the README compatibility table. Then release the module. `release.yml` releases both.
 - After an edit under `packages/dms-marketing/src/`, the playground's backend compiles and reloads. After an edit of the interface or of `static/`, or after you delete a source file, restart `pnpm dev`.
-- On a fresh database, the playground seeds three websites, 120 days of daily statistics, 30 days of raw events, funnels, an A/B test and a page snapshot (`playground/src/seed.ts` and `demo-data.ts`). Start it with `DMS_MARKETING_DEMO=0` to skip them. The demo site's tag records every visit, and its pages refuse framing as production sites do.
+- On a fresh database, the playground seeds four websites, 120 days of daily statistics, 30 days of raw events, funnels, an A/B test and a page snapshot (`playground/src/seed.ts` and `demo-data.ts`). Start it with `DMS_MARKETING_DEMO=0` to seed the demo site alone. The demo site's tag records every visit, and its pages refuse framing as production sites do.
 - The playground allows CORS for the console on port 3001, and for `DMS_CLIENT_BASE_URL` when you set it.
 - Declare `zod` as `^4.5.0`, the range `@antelopejs/dms` and `@antelopejs/interface-dms` declare, so a project installs one zod copy that the module and the DMS share.
 

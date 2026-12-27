@@ -108,7 +108,7 @@ function usePreviewHints(options: DraftPreviewOptions, read: PreviewHintsRead) {
             {
               months: formatNumber(months, locale.value, months < 1 ? 1 : 0),
             },
-            months <= 1 ? 1 : 2,
+            Math.round(months) <= 1 ? 1 : 2,
           )
     return {
       total: formatNumber(Math.round(total), locale.value),

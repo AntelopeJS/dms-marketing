@@ -1,9 +1,13 @@
-/** The patterns of `data-exclude-paths`: each a path starting with "/". */
+/** Any origin: only the path of a pattern resolved on it is read. */
+const PATTERN_ORIGIN = "http://pattern.invalid";
+
+/** The patterns of `data-exclude-paths`: each a path starting with "/", percent-encoded as `location.pathname` is. */
 export function parseExcludedPaths(attribute: string | null): string[] {
   return (attribute || "")
     .split(",")
     .map((pattern) => pattern.trim())
-    .filter((pattern) => pattern.charAt(0) === "/");
+    .filter((pattern) => pattern.charAt(0) === "/")
+    .map((pattern) => new URL(`${PATTERN_ORIGIN}${pattern}`).pathname);
 }
 
 function withoutTrailingSlash(path: string): string {

@@ -57,25 +57,45 @@ export interface Outbox {
    * full. Nothing is queued while the page is excluded or the tag no longer
    * names the session's website: attribute writes are synchronous while the
    * observer that retargets the session is not, so until retargeting
-   * completes no new event goes in the old queue.
+   * completes no new event goes in the old queue. A scroll depth still does:
+   * it was reached on the page the session's website owns. An event that
+   * cannot be serialized is dropped alone, since page code is untyped. Answers
+   * whether the event was queued.
    */
-  enqueue(event: TrackerEvent): void;
+  enqueue(event: TrackerEvent): boolean;
   /** Sends everything queued, in batches, under the session's website. */
   flush(): void;
 }
 
-/** text/plain is CORS-safelisted: no preflight, no CORS grant needed. */
+/**
+ * text/plain is CORS-safelisted: no preflight, no CORS grant needed. A beacon
+ * the browser refuses is over the size it lets outlive the page, a limit
+ * `keepalive` shares, so that body leaves with a plain request.
+ */
 function send(endpoint: string, body: string): void {
-  if (navigator.sendBeacon) {
-    navigator.sendBeacon(endpoint, new Blob([body], { type: "text/plain" }));
+  const beacons = !!navigator.sendBeacon;
+  if (
+    beacons &&
+    navigator.sendBeacon(endpoint, new Blob([body], { type: "text/plain" }))
+  ) {
     return;
   }
-  fetch(endpoint, { method: "POST", body, keepalive: true }).catch(() => {});
+  fetch(endpoint, { method: "POST", body, keepalive: !beacons }).catch(
+    () => {},
+  );
+}
+
+function serialized(event: TrackerEvent): string | null {
+  try {
+    return JSON.stringify(event);
+  } catch {
+    return null;
+  }
 }
 
 export function createOutbox(session: TrackerSession): Outbox {
   const endpoint = `${session.hostUrl}/api/marketing/collect`;
-  const queue: TrackerEvent[] = [];
+  const queue: string[] = [];
   let flushTimer: number | null = null;
 
   function flush(): void {
@@ -84,23 +104,31 @@ export function createOutbox(session: TrackerSession): Outbox {
       flushTimer = null;
     }
     while (queue.length > 0) {
-      const events = queue.splice(0, MAX_BATCH);
-      send(endpoint, JSON.stringify({ website: session.websiteId, events }));
+      const events = queue.splice(0, MAX_BATCH).join(",");
+      const website = JSON.stringify(session.websiteId);
+      send(endpoint, `{"website":${website},"events":[${events}]}`);
     }
   }
 
-  function enqueue(event: TrackerEvent): void {
-    if (!isAimed(session) || session.pageExcluded) {
-      return;
+  function enqueue(event: TrackerEvent): boolean {
+    const aimed =
+      event.kind === "scroll" ? !!session.websiteId : isAimed(session);
+    if (!aimed || session.pageExcluded) {
+      return false;
     }
-    queue.push(event);
+    const body = serialized(event);
+    if (body === null) {
+      return false;
+    }
+    queue.push(body);
     if (queue.length >= MAX_BATCH) {
       flush();
-      return;
+      return true;
     }
     if (!flushTimer) {
       flushTimer = setTimeout(flush, FLUSH_INTERVAL_MS);
     }
+    return true;
   }
 
   return { enqueue, flush };

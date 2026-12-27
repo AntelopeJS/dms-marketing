@@ -32,3 +32,17 @@ export function normalizeFunnelStepPath(raw: string): string {
   }
   return path.length > 1 && path.endsWith('/') ? path.slice(0, -1) : path
 }
+
+/** Comparable form of a path: lowercase, no trailing slash. */
+function pathKey(path: string): string {
+  const lower = path.toLowerCase()
+  return lower.length > 1 && lower.endsWith('/') ? lower.slice(0, -1) : lower
+}
+
+/** Whether a page step counts the views of `path`, as the server matches them. */
+export function funnelStepCounts(value: string, path: string): boolean {
+  const step = normalizeFunnelStepPath(value)
+  return step.endsWith('*')
+    ? path.toLowerCase().startsWith(step.slice(0, -1).toLowerCase())
+    : pathKey(path) === pathKey(step)
+}

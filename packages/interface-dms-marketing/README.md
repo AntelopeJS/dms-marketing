@@ -52,11 +52,12 @@ import { Hook, RegisterHook } from "@antelopejs/interface-dms/hooks";
 import { EnsureFunnel, EnsureWebsite } from "@antelopejs/interface-dms-marketing";
 
 async function writeShopContent(tenantId: string) {
-  await EnsureWebsite({ tenantId, id: "shop", name: "Shop", domain: "shop.example.com" });
+  const websiteId = `shop-${tenantId}`; // website ids are unique across every tenant
+  await EnsureWebsite({ tenantId, id: websiteId, name: "Shop", domain: "shop.example.com" });
   await EnsureFunnel({
     tenantId,
     id: "shop-checkout",
-    websiteId: "shop",
+    websiteId,
     name: "Checkout",
     steps: [
       { kind: "url", value: "/cart" },

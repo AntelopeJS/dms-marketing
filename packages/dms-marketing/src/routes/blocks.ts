@@ -274,7 +274,7 @@ export class BlocksController extends Controller(`${API_BASE_PATH}/blocks`) {
     const window = resolveQueryWindow(periodQueryOf(context.url));
     return campaignTablePayload(await readCampaignsReport(resolved, window), {
       search: queryString(params.get("search")),
-      channel: queryString(params.get("filter_channel")),
+      channels: params.getAll("filter_channel"),
       sortKey: queryString(params.get("sortKey")),
       sortDirection: queryString(params.get("sortDirection")),
       offset: number("offset"),

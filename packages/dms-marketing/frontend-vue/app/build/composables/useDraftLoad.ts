@@ -145,7 +145,11 @@ export function useDraftLoad(options: DraftLoadOptions) {
       if (isEdit) {
         await loadExisting()
       }
-      await loadWebsites().catch(() => undefined)
+      await loadWebsites().catch((error: unknown) => {
+        if (!isEdit) {
+          throw error
+        }
+      })
       const template = templateSteps(route.query.steps)
       if (!isEdit && template.length > 0) {
         steps.value = template.map((step) => ({ uid: uid(), ...step }))

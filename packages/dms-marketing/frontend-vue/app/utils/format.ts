@@ -156,6 +156,14 @@ export function formatShortDate(
   }).format(at)
 }
 
+/** "Sep 29, 2026": the UTC day `at` falls on, as the statistics count days. */
+export function formatUtcDay(at: number, locale: string): string {
+  return new Intl.DateTimeFormat(locale, {
+    dateStyle: 'medium',
+    timeZone: 'UTC',
+  }).format(at)
+}
+
 /**
  * "AS" for "Acme shop": the avatar of a website. Built from letters and
  * digits only, so a dash or a dot in the name never becomes an initial.

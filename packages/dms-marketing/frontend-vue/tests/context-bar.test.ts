@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Context from '../app/components/Context.vue'
 import WebsitePicker from '../app/components/WebsitePicker.vue'
 import type { MarketingContextPayload } from '../app/composables/useMarketingContext'
-import { setDmsRouteQuery } from './stubs/frontend-module'
+import { setDmsRouteQuery, useDmsRouter } from './stubs/frontend-module'
 
 const NOW = Date.UTC(2026, 9, 16, 12)
 
@@ -23,6 +23,7 @@ const CONTEXT: MarketingContextPayload = {
 }
 
 let contextData: Ref<MarketingContextPayload | null>
+let contextStatus: Ref<string>
 interface ReadOptions {
   refreshOnPageRefresh?: boolean
   refreshInterval?: number
@@ -41,6 +42,7 @@ let contextReads: number
 beforeEach(() => {
   vi.useFakeTimers({ now: NOW })
   contextData = ref(CONTEXT)
+  contextStatus = ref('success')
   readOptions = {}
   paused = ref(false)
   liveRefreshes = []
@@ -55,7 +57,7 @@ beforeEach(() => {
       return {
         data: contextData,
         error: ref(null),
-        status: ref('success'),
+        status: contextStatus,
         refresh: async () => {
           contextReads += 1
         },
@@ -103,6 +105,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.restoreAllMocks()
   vi.useRealTimers()
   vi.unstubAllGlobals()
 })
@@ -192,6 +195,18 @@ describe('the context gate', () => {
   it('holds the blocks until the URL names the website', async () => {
     const html = await render(Context)
     expect(html).not.toContain('blocks')
+  })
+
+  it('keeps the website just added in the URL while the list is read again', async () => {
+    const replace = vi.spyOn(useDmsRouter(), 'replace')
+    setDmsRouteQuery({ website: 'new-shop' })
+    contextStatus.value = 'pending'
+    await render(Context)
+    expect(replace).not.toHaveBeenCalled()
+
+    contextStatus.value = 'success'
+    await render(Context)
+    expect(replace).toHaveBeenCalledWith({ query: { website: 'acme-shop' } })
   })
 
   it('shows the first-run hero without a website', async () => {

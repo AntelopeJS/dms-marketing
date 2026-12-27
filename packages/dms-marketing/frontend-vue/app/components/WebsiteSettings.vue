@@ -10,7 +10,12 @@ import {
   type WebsiteSetting,
 } from '../composables/useMarketingRoutes'
 import { useWebsiteDeletionImpactRead } from '../composables/useMarketingReads'
-import { formatNumber, formatShortDate, initials } from '../utils/format'
+import {
+  formatNumber,
+  formatShortDate,
+  formatUtcDay,
+  initials,
+} from '../utils/format'
 import { hostConflictOf } from '../utils/host-conflict'
 import { snapshotDiscardConfirmation } from '../utils/snapshot-options'
 import { websiteCardOf, type WebsiteRow } from '../utils/website-card'
@@ -271,7 +276,7 @@ async function remove(): Promise<void> {
     return
   }
   const since =
-    impact.since === null ? null : formatShortDate(impact.since, locale.value)
+    impact.since === null ? null : formatUtcDay(impact.since, locale.value)
   const sinceLabel = (key: 'sessions' | 'pageviews') =>
     since === null
       ? t(`page.marketing.websites.delete.${key}`)
@@ -406,6 +411,7 @@ async function remove(): Promise<void> {
         <UInputTags
           id="website-hosts"
           v-model="draft.hosts"
+          add-on-blur
           class="w-full font-label"
           :placeholder="'staging.example.com'"
           v-bind="fieldErrors.aria('extraDomains')"

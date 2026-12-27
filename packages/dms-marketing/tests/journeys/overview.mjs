@@ -111,9 +111,12 @@ export const journeys = [
       const signup = list(list(events.body, "tabs")[0], "items")[0];
       await ctx.verify("custom events", [same("ranked by count", [signup?.id, signup?.value], ["signup", 1]), check("the event that ends a funnel carries a goal tag", JSON.stringify(signup).toLowerCase().includes("goal"), signup)]);
       const five = await block(ctx, site, "/blocks/top?dimension=topPages", week());
-      const over = await block(ctx, site, "/blocks/top?dimension=topPages&limit=51", week());
+      const wide = await shop(ctx);
+      const many = Array.from({ length: 51 }, (_, index) => index);
+      await history(ctx, wide, [{ visitor: "a", daysAgo: 2, minutes: many, paths: many.map((index) => `/p${index}`) }]);
+      const over = await block(ctx, wide, "/blocks/top?dimension=topPages&limit=51", week());
       const nonsense = await block(ctx, site, "/blocks/top?dimension=nonsense", week());
-      await ctx.verify("the generic top list", [same("rows", list(five.body, "items").length, 2), same("a limit past 50 is refused or capped", over.status === 400 || list(over.body, "items").length <= 50, true), same("an unknown dimension is refused", nonsense.status, 400)]);
+      await ctx.verify("the generic top list", [same("rows", list(five.body, "items").length, 2), same("a limit past 50 is capped: 51 pages, 50 rows", list(over.body, "items").length, 50), same("an unknown dimension is refused", nonsense.status, 400)]);
       const tied = await shop(ctx);
       await history(ctx, tied, [
         { visitor: "a", daysAgo: 3, minutes: [0], paths: ["/Zeta"] },

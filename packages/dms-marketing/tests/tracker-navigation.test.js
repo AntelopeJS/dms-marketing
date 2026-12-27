@@ -6,16 +6,21 @@ const { dashboardExcludedPaths } = require("../dist/frontend-module");
 
 const ORIGIN = "https://dms.example.com";
 
+/** What a browser lets `sendBeacon` and `keepalive` requests hold. */
+const BEACON_LIMIT = 64 * 1024;
+
 /**
  * @typedef {object} SentEvent
  * @property {string} website
  * @property {string} kind
  * @property {string} path
+ * @property {Record<string, unknown>} [data]
  */
 
 /**
  * @typedef {object} TrackerApi
- * @property {(name: string) => void} track
+ * @property {(name: string, data?: Record<string, unknown>) => void} track
+ * @property {(experiment: string, variation: string) => void} exposure
  */
 
 /** @typedef {import("./helpers/tracker").Beacon} Beacon */
@@ -71,9 +76,22 @@ function loadTracker(attributes, pathname) {
        * @param {{ body: string }} blob
        */
       sendBeacon(_url, blob) {
+        if (blob.body.length > BEACON_LIMIT) {
+          return false;
+        }
         beacons.push(parseBeacon(blob.body));
         return true;
       },
+    },
+    /**
+     * @param {string} _url
+     * @param {{ body: string, keepalive: boolean }} request
+     */
+    async fetch(_url, { body, keepalive }) {
+      if (keepalive && body.length > BEACON_LIMIT) {
+        throw new TypeError("Failed to fetch");
+      }
+      beacons.push(parseBeacon(body));
     },
     document: {
       currentScript: {
@@ -113,8 +131,17 @@ function loadTracker(attributes, pathname) {
   return {
     /** @param {string} url */
     navigate: (url) => context.history.pushState(null, "", url),
-    /** @param {string} name */
-    track: (name) => context.dmsMarketing.track(name),
+    /**
+     * @param {string} name
+     * @param {Record<string, unknown>} [data]
+     */
+    track: (name, data) => context.dmsMarketing.track(name, data),
+    /**
+     * @param {string} experiment
+     * @param {string} variation
+     */
+    exposure: (experiment, variation) =>
+      context.dmsMarketing.exposure(experiment, variation),
     /** @param {string | null} id */
     setWebsite(id) {
       if (id === null) {
@@ -137,6 +164,7 @@ function loadTracker(attributes, pathname) {
           website: beacon.website,
           kind: event.kind,
           path: new URL(event.url).pathname,
+          data: event.data,
         })),
       );
     },
@@ -253,4 +281,77 @@ test("a pause takes effect before mutation delivery and a tag can start paused",
   paused.setWebsite("site-b");
   await Promise.resolve();
   assert.deepEqual(pageviews(paused.sent()), ["site-b /start"]);
+});
+
+test("an event that cannot be serialized is dropped alone and never throws", () => {
+  const tracker = loadTracker({ "data-website-id": "site" }, "/a");
+  /** @type {Record<string, unknown>} */
+  const circular = {};
+  circular.self = circular;
+  tracker.track("circular", circular);
+  for (let sent = 0; sent < 23; sent++) {
+    tracker.track("bigint", { value: 1n });
+  }
+  tracker.navigate("/b");
+  tracker.track("after");
+  assert.deepEqual(
+    tracker.sent().map((event) => `${event.kind} ${event.path}`),
+    ["pageview /a", "pageview /b", "custom /b"],
+  );
+});
+
+test("an event keeps the data it was tracked with", () => {
+  const tracker = loadTracker({ "data-website-id": "site" }, "/a");
+  const data = { step: 1 };
+  tracker.track("step", data);
+  data.step = 2;
+  tracker.track("step", data);
+  assert.deepEqual(
+    tracker
+      .sent()
+      .filter((event) => event.kind === "custom")
+      .map((event) => event.data),
+    [{ step: 1 }, { step: 2 }],
+  );
+});
+
+test("a batch too large for a beacon is sent all the same", () => {
+  const tracker = loadTracker({ "data-website-id": "site" }, "/a");
+  for (let sent = 0; sent < 20; sent++) {
+    tracker.track("large", { text: "x".repeat(4000) });
+  }
+  assert.equal(tracker.sent().length, 21);
+});
+
+test("a pattern typed with accents or spaces excludes the encoded path", () => {
+  const tracker = loadTracker(
+    {
+      "data-website-id": "site",
+      "data-exclude-paths": "/r\u00e9glages/**, /my account, /d%C3%A9j%C3%A0/*",
+    },
+    "/r%C3%A9glages/profil",
+  );
+  tracker.track("private");
+  tracker.navigate("/my%20account");
+  tracker.navigate("/d%C3%A9j%C3%A0/vu");
+  tracker.navigate("/home");
+  assert.deepEqual(
+    tracker.sent().map((event) => `${event.kind} ${event.path}`),
+    ["pageview /home"],
+  );
+});
+
+test("an exposure an excluded page kept back is reported once on the next one", () => {
+  const tracker = loadTracker(
+    { "data-website-id": "site", "data-exclude-paths": "/private" },
+    "/private",
+  );
+  tracker.exposure("hero", "bold");
+  tracker.navigate("/public");
+  tracker.exposure("hero", "bold");
+  tracker.exposure("hero", "bold");
+  assert.deepEqual(
+    tracker.sent().map((event) => `${event.kind} ${event.path}`),
+    ["pageview /public", "exposure /public"],
+  );
 });

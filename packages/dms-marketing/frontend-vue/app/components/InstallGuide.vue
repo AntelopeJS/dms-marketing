@@ -95,7 +95,7 @@ async function createWebsite(): Promise<void> {
       name: name.value.trim(),
       domain: domain.value.trim(),
     })
-    await api.selectContextWebsite(created._id)
+    await api.selectContextWebsite(created._id).catch(() => undefined)
     websiteId.value = created._id
     await router.replace(installLink(created._id))
   } catch (error) {
@@ -209,7 +209,7 @@ async function resumeTracking(): Promise<void> {
 }
 
 async function openOverview(): Promise<void> {
-  await api.selectContextWebsite(websiteId.value)
+  await api.selectContextWebsite(websiteId.value).catch(() => undefined)
   await router.push(overviewLink(websiteId.value))
 }
 
@@ -243,7 +243,11 @@ const COPIED_FOR_MS = 1600
 const copied = ref(false)
 
 async function copy(text: string): Promise<void> {
-  await navigator.clipboard?.writeText(text)
+  try {
+    await navigator.clipboard.writeText(text)
+  } catch {
+    return
+  }
   copied.value = true
   setTimeout(() => (copied.value = false), COPIED_FOR_MS)
 }

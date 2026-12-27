@@ -129,3 +129,42 @@ test("a verdict is ready only past a week and the conversions floor", () => {
   assert.equal(late.decision.ready, true);
   assert.ok(late.variations[1].upliftLow > 0);
 });
+
+test("a variation that gets no traffic holds back neither the verdict nor the split check", () => {
+  /** @param {number[]} exposed */
+  const read = (exposed) => {
+    const sessions = new FunnelTally({
+      steps: [{ kind: "custom", value: "buy" }],
+      conversionWindowMs: DAY,
+    });
+    const arms = ["control", "bold", "off"];
+    const tally = new ExperimentTally({
+      key: "hero",
+      status: "running",
+      variations: arms.map((key) => ({ key, weight: key === "off" ? 0 : 1 })),
+      runs: [],
+    });
+    exposed.forEach((count, arm) => {
+      for (let i = 0; i < count; i++) {
+        const sessionId = `${arms[arm]}-${i}`;
+        tally.add({
+          sessionId,
+          kind: "exposure",
+          at: i,
+          experiment: "hero",
+          variation: arms[arm],
+        });
+        if (i % 3 === 0) {
+          sessions.add(event(sessionId, "custom", "buy", i + 1));
+        }
+      }
+    });
+    return tally.result(sessions, 8 * DAY);
+  };
+  const even = read([300, 300, 0]);
+  assert.equal(even.decision.ready, true);
+  assert.equal(even.alpha, 0.05);
+  assert.equal(even.srm.mismatch, false);
+  assert.notEqual(even.srm.pValue, null);
+  assert.equal(read([900, 300, 0]).srm.mismatch, true);
+});

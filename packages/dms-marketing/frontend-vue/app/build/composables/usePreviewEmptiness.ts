@@ -45,7 +45,11 @@ export function usePreviewEmptiness(options: PreviewEmptinessOptions) {
     if (!props.trackerEnabled) {
       return t('page.marketing.pages.empty.tracking_off')
     }
-    if (props.pageviews && scrollViews.value === 0) {
+    if (
+      props.pageviews &&
+      scrollDepth.value !== null &&
+      scrollViews.value === 0
+    ) {
       return props.sampleRateLabel === null
         ? t('page.marketing.pages.empty.none_sampled')
         : t('page.marketing.pages.empty.none_sampled_rate', {

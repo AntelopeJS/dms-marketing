@@ -40,6 +40,8 @@ function useRealModels() {
  */
 async function assertSameAsReference(tenantId, site) {
   const events = eventStream(tenantId);
+  const now = Date.now();
+  const { mock: clock } = mock.method(Date, "now", () => now);
   for (const funnel of site.funnels) {
     for (const window of WINDOWS) {
       assert.deepEqual(
@@ -56,6 +58,7 @@ async function assertSameAsReference(tenantId, site) {
       `templates over ${window.name}`,
     );
   }
+  clock.restore();
 }
 
 module.exports = {

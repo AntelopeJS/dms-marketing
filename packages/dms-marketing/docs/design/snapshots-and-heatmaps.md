@@ -34,7 +34,7 @@ The upload passes these checks in order:
 2. The configured `snapshotMaxBytes` (1 MiB by default) applies to the body as received, with 413 past it. A gzipped body inflates under `MAX_SNAPSHOT_INFLATED_BYTES` (32 MiB), with 413 past it.
 3. zod validates the body.
 4. An unknown website, or a site whose tracking is off, answers 404.
-5. The origin gate answers 403 for an undeclared host. Unlike collect, a request with neither `Origin` nor `Referer` is refused, because the capture's `fetch` always sends one.
+5. The origin gate answers 403 for an undeclared host. A request with neither `Origin` nor `Referer` gets the 403 too, where collect answers 200 and drops the batch, because the capture's `fetch` always sends one.
 6. The bot filter, and a budget of `MAX_SNAPSHOTS_PER_WINDOW_PER_SOURCE` (3) uploads a minute per website and IP.
 7. The page URL's host must be one that the site declares, because the console's **Open** link uses the stored origin.
 8. The negotiation itself. The upload must return the token that was handed out for that website, path and layout to the same visitor (the same anonymous hash). That visitor's open session must sit on that path, as its last pageview, which the tracker sends before it negotiates. The token is spent on use. The settings must also be those of the negotiation: the module reads the site's row again, before and after it stores the capture, and keeps none once snapshots are off or the text mask changed, on whichever instance the owner changed them.

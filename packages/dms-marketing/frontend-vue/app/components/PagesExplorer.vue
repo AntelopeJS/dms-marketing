@@ -20,6 +20,7 @@ import { installLink } from '../composables/useMarketingRoutes'
 import { PERIOD_SCOPE } from '../constants'
 import { parseFunnelStepsValue } from '../composables/useFunnelSteps'
 import { pageSnapshotBadge } from '../utils/page-snapshot'
+import { funnelStepCounts } from '../utils/step-path'
 import { useFillPanes } from '../build/composables/useFillPanes'
 import { useMarketingNow } from '../composables/useMarketingNow'
 import { normalizePagePath, selectedPageRow } from '../utils/heatmap'
@@ -321,7 +322,9 @@ watch(readScope, () => {
 const usedIn = computed(() =>
   funnels.value.filter((funnel) =>
     parseFunnelStepsValue(funnel.steps).some(
-      (step) => step.kind === 'url' && step.value === selectedPath.value,
+      (step) =>
+        step.kind === 'url' &&
+        funnelStepCounts(step.value, selectedPath.value ?? ''),
     ),
   ),
 )

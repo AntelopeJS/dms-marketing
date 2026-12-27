@@ -29,7 +29,8 @@ defineOptions({ name: 'DmsMarketingContext' })
  * the one saved, and the page renders on it, without a history entry: a server
  * render redirects to it. The redirect is watched with the query too, so a
  * block rewriting the URL for its own state (the heatmap path) keeps it, and it
- * is set up once the context is read.
+ * is set up once the context is read. A website the URL names and the list
+ * lacks waits for a read under way: it may have just been added.
  *
  * A navigation in the browser waits for the URL to name the website, so the
  * page opens on its blocks, not on the gate's placeholder first. The blocks
@@ -53,6 +54,7 @@ const {
   context,
   failed,
   websites,
+  pending,
   linkedId,
   selectedId,
   selected,
@@ -63,16 +65,21 @@ const {
 
 await ready
 function linkSelected(id: string | null): Promise<void> | undefined {
-  if (id && route.query.website !== id) {
+  const isUnread = pending.value && !!route.query.website
+  if (id && route.query.website !== id && !isUnread) {
     return router.replace({ query: { ...route.query, website: id } })
   }
 }
 if (!import.meta.env.SSR) {
   await linkSelected(selectedId.value)
 }
-watch([selectedId, () => route.query], ([id]) => void linkSelected(id), {
-  immediate: true,
-})
+watch(
+  [selectedId, () => route.query, pending],
+  ([id]) => void linkSelected(id),
+  {
+    immediate: true,
+  },
+)
 
 provide(MARKETING_CONTEXT_KEY, {
   websites,

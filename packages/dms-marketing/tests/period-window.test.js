@@ -171,6 +171,33 @@ test("the reader's midnight is read off the bound the period scope sent", () => 
   );
 });
 
+test("a period across a clock change draws every day under its own date", () => {
+  for (const [from, to, dayOf] of [
+    ["2026-10-19T22:00:00.000Z", "2026-10-31T22:59:59.999Z", "Europe/Brussels"],
+    ["2026-03-19T23:00:00.000Z", "2026-04-04T21:59:59.999Z", "Europe/Brussels"],
+    [
+      "2026-10-20T04:00:00.000Z",
+      "2026-11-06T04:59:59.999Z",
+      "America/New_York",
+    ],
+    [
+      "2026-03-01T05:00:00.000Z",
+      "2026-03-16T03:59:59.999Z",
+      "America/New_York",
+    ],
+  ]) {
+    const window = resolveQueryWindow({ from, to });
+    const readerDate = new Intl.DateTimeFormat("en-CA", { timeZone: dayOf });
+    for (const day of windowDays(window)) {
+      assert.equal(
+        readerDate.format(day - window.localOffset),
+        new Date(day).toISOString().slice(0, 10),
+        dayOf,
+      );
+    }
+  }
+});
+
 test("no comparison bounds, no comparison window", () => {
   assert.equal(
     resolveCompareWindow({ from: start("2026-09-08"), to: end("2026-09-14") }),
