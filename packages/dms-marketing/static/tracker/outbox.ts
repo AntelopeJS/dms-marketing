@@ -65,13 +65,22 @@ export interface Outbox {
   flush(): void;
 }
 
-/** text/plain is CORS-safelisted: no preflight, no CORS grant needed. */
+/**
+ * text/plain is CORS-safelisted: no preflight, no CORS grant needed. A beacon
+ * the browser refuses is over the size it lets outlive the page, a limit
+ * `keepalive` shares, so that body leaves with a plain request.
+ */
 function send(endpoint: string, body: string): void {
-  if (navigator.sendBeacon) {
-    navigator.sendBeacon(endpoint, new Blob([body], { type: "text/plain" }));
+  const beacons = !!navigator.sendBeacon;
+  if (
+    beacons &&
+    navigator.sendBeacon(endpoint, new Blob([body], { type: "text/plain" }))
+  ) {
     return;
   }
-  fetch(endpoint, { method: "POST", body, keepalive: true }).catch(() => {});
+  fetch(endpoint, { method: "POST", body, keepalive: !beacons }).catch(
+    () => {},
+  );
 }
 
 function serialized(event: TrackerEvent): string | null {

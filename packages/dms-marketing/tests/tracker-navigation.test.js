@@ -6,6 +6,9 @@ const { dashboardExcludedPaths } = require("../dist/frontend-module");
 
 const ORIGIN = "https://dms.example.com";
 
+/** What a browser lets `sendBeacon` and `keepalive` requests hold. */
+const BEACON_LIMIT = 64 * 1024;
+
 /**
  * @typedef {object} SentEvent
  * @property {string} website
@@ -72,9 +75,22 @@ function loadTracker(attributes, pathname) {
        * @param {{ body: string }} blob
        */
       sendBeacon(_url, blob) {
+        if (blob.body.length > BEACON_LIMIT) {
+          return false;
+        }
         beacons.push(parseBeacon(blob.body));
         return true;
       },
+    },
+    /**
+     * @param {string} _url
+     * @param {{ body: string, keepalive: boolean }} request
+     */
+    async fetch(_url, { body, keepalive }) {
+      if (keepalive && body.length > BEACON_LIMIT) {
+        throw new TypeError("Failed to fetch");
+      }
+      beacons.push(parseBeacon(body));
     },
     document: {
       currentScript: {
@@ -290,4 +306,12 @@ test("an event keeps the data it was tracked with", () => {
       .map((event) => event.data),
     [{ step: 1 }, { step: 2 }],
   );
+});
+
+test("a batch too large for a beacon is sent all the same", () => {
+  const tracker = loadTracker({ "data-website-id": "site" }, "/a");
+  for (let sent = 0; sent < 20; sent++) {
+    tracker.track("large", { text: "x".repeat(4000) });
+  }
+  assert.equal(tracker.sent().length, 21);
 });
