@@ -95,7 +95,7 @@ export function usePreviewSnapshot(options: PreviewSnapshotOptions) {
   )
 
   const snapshot = computed(() =>
-    snapshotRead.error.value
+    !isSnapshotAsked.value || snapshotRead.error.value
       ? null
       : (snapshotRead.data.value?.snapshot ?? null),
   )
