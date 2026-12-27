@@ -241,7 +241,7 @@ export function draftIssues(
  * Entered sessions a split needs before a relative `lift` on `rate` can be
  * told from noise: each arm needs `sampleSizePerArm`, and the arm with the
  * smallest share of the traffic is the one that takes longest to get it.
- * Null without two arms that receive traffic.
+ * Null without two arms that receive traffic, and on a rate no lift can raise.
  */
 export function splitSampleSize(
   rate: number,
@@ -251,7 +251,7 @@ export function splitSampleSize(
   const served = weights.filter(
     (weight): weight is number => isWeight(weight) && weight > 0,
   )
-  if (rate <= 0 || served.length < MIN_VARIATIONS) {
+  if (rate <= 0 || rate >= 1 || served.length < MIN_VARIATIONS) {
     return null
   }
   const total = served.reduce((sum, weight) => sum + weight, 0)

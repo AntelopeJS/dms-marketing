@@ -192,6 +192,10 @@ describe('split sample size', () => {
     expect(splitSampleSize(0.04, 0.2, [1, 0])).toBeNull()
     expect(splitSampleSize(0, 0.2, [1, 1])).toBeNull()
   })
+
+  it('says nothing of a rate no lift can raise', () => {
+    expect(splitSampleSize(1, 0.2, [1, 1])).toBeNull()
+  })
 })
 
 describe('variation snippet', () => {
