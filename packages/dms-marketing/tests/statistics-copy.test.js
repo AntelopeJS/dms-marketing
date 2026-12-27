@@ -116,23 +116,23 @@ describe("the copy of the statistics 0.16.0 stored", () => {
     ]);
   });
 
-  test("replaces a day copied before it ended once it has", async () => {
-    const websiteId = "copy-midnight";
-    const { old, counts } = await seed("copy-midnight", [
-      oldRow(websiteId, TODAY),
-    ]);
-    await copy();
-    const whole = {
-      pageviews: 9,
-      tops: { ...byDimension(() => ({})), topPages: { "/a": 9 } },
-    };
-    await old.update(`${websiteId}:${TODAY}`, whole);
-    mock.timers.tick(DAY);
-    await copy();
-    assert.deepEqual(await counts.getDays({ websiteId }), [
-      dayOf(oldRow(websiteId, TODAY, whole)),
-    ]);
-  });
+  for (const days of [1, 2]) {
+    test(`replaces a day copied before it ended, ${days} day(s) later`, async () => {
+      const websiteId = `copy-midnight-${days}`;
+      const { old, counts } = await seed(websiteId, [oldRow(websiteId, TODAY)]);
+      await copy();
+      const whole = {
+        pageviews: 9,
+        tops: { ...byDimension(() => ({})), topPages: { "/a": 9 } },
+      };
+      await old.update(`${websiteId}:${TODAY}`, whole);
+      mock.timers.tick(days * DAY);
+      await copy();
+      assert.deepEqual(await counts.getDays({ websiteId }), [
+        dayOf(oldRow(websiteId, TODAY, whole)),
+      ]);
+    });
+  }
 
   test("skips the days past the statistics retention, and fills what an old row lacks", async () => {
     setConfig({ statisticsRetention: 100 * DAY });

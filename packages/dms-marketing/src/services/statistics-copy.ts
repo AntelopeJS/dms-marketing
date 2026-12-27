@@ -36,7 +36,6 @@ async function copyWebsite(tenantId: string, websiteId: string) {
   const now = Date.now();
   const today = getUtcMidnight(new Date(now));
   const yesterday = today - MS_PER_DAY;
-  if (copied !== undefined && copied >= newest && newest < yesterday) return;
   const oldestKept = getUtcMidnight(
     new Date(now - getConfig().statisticsRetention),
   );
