@@ -58,10 +58,11 @@ export interface Outbox {
    * names the session's website: attribute writes are synchronous while the
    * observer that retargets the session is not, so until retargeting
    * completes no new event goes in the old queue. A scroll depth still does:
-   * it was reached on the page the session's website owns. An event that cannot be
-   * serialized is dropped alone, since page code is untyped.
+   * it was reached on the page the session's website owns. An event that
+   * cannot be serialized is dropped alone, since page code is untyped. Answers
+   * whether the event was queued.
    */
-  enqueue(event: TrackerEvent): void;
+  enqueue(event: TrackerEvent): boolean;
   /** Sends everything queued, in batches, under the session's website. */
   flush(): void;
 }
@@ -109,24 +110,25 @@ export function createOutbox(session: TrackerSession): Outbox {
     }
   }
 
-  function enqueue(event: TrackerEvent): void {
+  function enqueue(event: TrackerEvent): boolean {
     const aimed =
       event.kind === "scroll" ? !!session.websiteId : isAimed(session);
     if (!aimed || session.pageExcluded) {
-      return;
+      return false;
     }
     const body = serialized(event);
     if (body === null) {
-      return;
+      return false;
     }
     queue.push(body);
     if (queue.length >= MAX_BATCH) {
       flush();
-      return;
+      return true;
     }
     if (!flushTimer) {
       flushTimer = setTimeout(flush, FLUSH_INTERVAL_MS);
     }
+    return true;
   }
 
   return { enqueue, flush };

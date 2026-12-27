@@ -20,6 +20,7 @@ const BEACON_LIMIT = 64 * 1024;
 /**
  * @typedef {object} TrackerApi
  * @property {(name: string, data?: Record<string, unknown>) => void} track
+ * @property {(experiment: string, variation: string) => void} exposure
  */
 
 /** @typedef {import("./helpers/tracker").Beacon} Beacon */
@@ -135,6 +136,12 @@ function loadTracker(attributes, pathname) {
      * @param {Record<string, unknown>} [data]
      */
     track: (name, data) => context.dmsMarketing.track(name, data),
+    /**
+     * @param {string} experiment
+     * @param {string} variation
+     */
+    exposure: (experiment, variation) =>
+      context.dmsMarketing.exposure(experiment, variation),
     /** @param {string | null} id */
     setWebsite(id) {
       if (id === null) {
@@ -331,5 +338,20 @@ test("a pattern typed with accents or spaces excludes the encoded path", () => {
   assert.deepEqual(
     tracker.sent().map((event) => `${event.kind} ${event.path}`),
     ["pageview /home"],
+  );
+});
+
+test("an exposure an excluded page kept back is reported once on the next one", () => {
+  const tracker = loadTracker(
+    { "data-website-id": "site", "data-exclude-paths": "/private" },
+    "/private",
+  );
+  tracker.exposure("hero", "bold");
+  tracker.navigate("/public");
+  tracker.exposure("hero", "bold");
+  tracker.exposure("hero", "bold");
+  assert.deepEqual(
+    tracker.sent().map((event) => `${event.kind} ${event.path}`),
+    ["pageview /public", "exposure /public"],
   );
 });
