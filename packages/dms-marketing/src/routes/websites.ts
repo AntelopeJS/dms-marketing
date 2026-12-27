@@ -52,7 +52,6 @@ import {
   API_BASE_PATH,
   HTTP_BAD_REQUEST,
   HTTP_CONFLICT,
-  MAX_EXTRA_DOMAINS,
   WEBSITES_REALTIME_TOPIC,
 } from "@/types/constants";
 import type { JsonBody } from "@/types/json";
@@ -177,16 +176,20 @@ export class WebsitesController extends Controller(
     @JSONBody() body: JsonBody,
     @Context() context: RequestContext,
   ) {
+    const current = await requireTenantWebsite(context, id);
+    const { hostname } = validated(body, allowHostSchema);
+    current.extraDomains = distinctExtraHosts(current.domain, [
+      ...(current.extraDomains ?? []),
+      hostname,
+    ]);
+    await assertHostsFree(current);
+    if (hostname !== current.domain) {
+      await GetModel(WebsitesModel).addExtraDomain(id, hostname);
+    }
     const website = await requireTenantWebsite(context, id);
-    const data = validated(body, allowHostSchema);
-    const hosts = new Set(website.extraDomains ?? []);
-    if (!hosts.has(data.hostname) && hosts.size >= MAX_EXTRA_DOMAINS) {
+    if (![website.domain, ...(website.extraDomains ?? [])].includes(hostname)) {
       throw new HTTPResult(HTTP_BAD_REQUEST, INVALID_WEBSITE_MESSAGE);
     }
-    hosts.add(data.hostname);
-    website.extraDomains = distinctExtraHosts(website.domain, [...hosts]);
-    await assertHostsFree(website);
-    await GetModel(WebsitesModel).update(website);
     invalidateWebsiteCache(id);
     forgetAcceptedSources(website);
     publishWebsiteChange("updated", id);
@@ -256,14 +259,22 @@ export class WebsitesController extends Controller(
         data.snapshotsEnabled !== website.snapshotsEnabled) ||
       (data.snapshotMaskText !== undefined &&
         data.snapshotMaskText !== (website.snapshotMaskText ?? false));
-    if (data.snapshotsEnabled !== undefined) {
+    const ownerSetSnapshots =
+      data.snapshotsEnabled !== undefined &&
       setSnapshotsByOwner(website, data.snapshotsEnabled);
-    }
     if (data.snapshotMaskText !== undefined) {
       website.snapshotMaskText = data.snapshotMaskText;
     }
     website.updatedAt = new Date();
-    await GetModel(WebsitesModel).update(website);
+    const { extraDomains, snapshotsSetBy, updatedAt } = website;
+    await GetModel(WebsitesModel).update(id, {
+      ...data,
+      ...((data.extraDomains !== undefined || data.domain !== undefined) && {
+        extraDomains,
+      }),
+      ...(ownerSetSnapshots && { snapshotsSetBy }),
+      updatedAt,
+    });
     if (snapshotOptionsChanged) {
       await deleteSnapshots(website.tenantId, website._id);
     }
