@@ -233,6 +233,20 @@ test("a quoted CSS URL is read to its closing quote", () => {
   assert.ok(css.includes(`url("${new URL("/img/photo (1).png", BASE).href}")`));
 });
 
+test("an imported stylesheet stays in the layer it is imported in", () => {
+  const imported = {
+    ...atRule(3, "@import"),
+    styleSheet: sheet([styleRule(".a", "color: red;")]),
+    media: { mediaText: "screen" },
+    layerName: "reset",
+  };
+  const { finish } = capture([[imported]], [".a"]);
+  assert.match(
+    finish()[0].replaceAll(/\s+/g, ""),
+    /^@mediascreen\{@layerreset\{\.a\{color:red;\}\}\}$/,
+  );
+});
+
 test("a stylesheet identical to one already serialized is not repeated", () => {
   const rules = [styleRule(".used", "color: red;")];
   const { finish } = capture(

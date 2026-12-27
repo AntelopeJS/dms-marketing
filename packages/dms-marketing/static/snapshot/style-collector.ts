@@ -1,3 +1,4 @@
+import { isString } from "../shared/guards";
 import {
   requiredClasses,
   selectorMatches,
@@ -253,7 +254,10 @@ export class StyleCollector {
       return [this.keptText(absolutizeCss(rule.cssText, base))];
     }
     const media = rule.media?.mediaText;
-    return media ? [`@media ${media}{`, ...imported, "}"] : imported;
+    const layered = isString(rule.layerName)
+      ? [`@layer ${rule.layerName}{`, ...imported, "}"]
+      : imported;
+    return media ? [`@media ${media}{`, ...layered, "}"] : layered;
   }
 
   /** Nested rules included: each one only matches within (or on) an element its parent matches. */
