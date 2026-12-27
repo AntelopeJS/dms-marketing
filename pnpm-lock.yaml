@@ -43,7 +43,7 @@ importers:
         version: 1.10.0
       '@antelopejs/tooling-configs':
         specifier: ~0.13.0
-        version: 0.13.0(knip@6.56.2(@clack/prompts@1.9.0))(mongodb-memory-server@11.5.0(bare-buffer@3.7.4))(oxfmt@0.84.0)(oxlint@1.99.0(oxlint-tsgolint@7.1.2000))(pixelmatch@8.0.0)(playwright-core@1.66.1)(sharp@0.35.6(@types/node@22.20.8))
+        version: 0.13.0(knip@6.58.0)(mongodb-memory-server@11.6.0(bare-buffer@3.7.4))(oxfmt@0.84.0)(oxlint@1.99.0(oxlint-tsgolint@7.1.2000))(pixelmatch@8.0.0)(playwright-core@1.66.1)(sharp@0.35.6(@types/node@22.20.8))
       '@playwright/test':
         specifier: ~1.66.0
         version: 1.66.1
@@ -52,13 +52,13 @@ importers:
         version: 22.20.8
       knip:
         specifier: ^6.34.0
-        version: 6.56.2(@clack/prompts@1.9.0)
+        version: 6.58.0
       lefthook:
         specifier: ^2.2.2
         version: 2.3.3
       mongodb-memory-server:
         specifier: ^11.3.0
-        version: 11.5.0(bare-buffer@3.7.4)
+        version: 11.6.0(bare-buffer@3.7.4)
       oxfmt:
         specifier: ^0.84.0
         version: 0.84.0
@@ -1533,8 +1533,8 @@ packages:
       debug:
         optional: true
 
-  formatly@0.12.3:
-    resolution: {integrity: sha512-jGtjZLVw6OXvfwqxrxYBc+x+CxmOcMT/KjZagmkrYCQTEtQxJPablRqZPFSNq75drNsHsadjb1djIsE9KE705w==}
+  formatly@0.14.1:
+    resolution: {integrity: sha512-4JWAuOhSHsXsmi+GSDjXmCzefEdX7uW2VwIcbREqalZYeVeOSwoE+ZkTyWzXHQnFdUt6muOlcrrRhUCUYeaCXA==}
     engines: {node: ^20.12.0 || >=22}
     hasBin: true
 
@@ -1545,8 +1545,8 @@ packages:
   get-func-name@2.0.2:
     resolution: {integrity: sha512-8vXOvuE167CtIc3OyItco7N/dpRtBbYOsPsXCz7X/PMnlGjYjSGuZJgM1Y7mmew7BKf9BqvLX2tnOVy1BBUsxQ==}
 
-  get-tsconfig@4.14.7:
-    resolution: {integrity: sha512-uT5DTS9DxGH3MRSl+tqgUAeHHOG9eiJQQS6U3fWoP3W2o3qeo8EZTGXVy97+/0RGZTykasxCr2coaVs/vGsujA==}
+  get-tsconfig@4.14.8:
+    resolution: {integrity: sha512-aqQA2jGYL4N1yJe7hVWK/XqClvOfnRf5xfUU/cvML3TSVv57LBHrpJmFjnH/6WjNYY8K94nwD51VdtpSmIAfLg==}
 
   globster@1.0.2:
     resolution: {integrity: sha512-v8H9jN8c5LfRsefPOHfLctPjjH1+HpsdF+p0GrhuCC7Nnk/Ha51m1+xto9oB172tWyVyQB/1AzucWwVXW7FTwA==}
@@ -1611,8 +1611,8 @@ packages:
   jws@4.0.1:
     resolution: {integrity: sha512-EKI/M/yqPncGUUh44xz0PxSidXFr/+r0pA70+gIYhjv+et7yxM+s29Y+VGDkovRofQem0fs7Uvf4+YmAdyRduA==}
 
-  knip@6.56.2:
-    resolution: {integrity: sha512-N20BDG8LLMj8x6KdNuEmzvXvYyJO/iEeCjNwcbt4SZ4Elx3ziWPrwqwtVpoXCssAi5sqdoM+8GD3FRZyPqLjJw==}
+  knip@6.58.0:
+    resolution: {integrity: sha512-8nsR2coSp3AS4uFclRFVX5DOAS3Fi9SFhPUj3ztW2M+xKzfVP7xXqx9drWlcOFj9hLACQt6rhVtmcjCiiGIHpg==}
     engines: {node: ^20.19.0 || >=22.12.0}
     hasBin: true
 
@@ -1736,12 +1736,12 @@ packages:
     resolution: {integrity: sha512-5I/pX3C2gPEz1EDdYMdZwBx1b/jE/f+J+KItSUJ02uQZ66bbe7kHKjv2uqCHJWaMCagem3dyfWqoAcv+XYZ6aw==}
     engines: {node: '>=20.19.0'}
 
-  mongodb-memory-server-core@11.5.0:
-    resolution: {integrity: sha512-pxZhfIe5mLdQM4Jfo2LLd98vgYftI4g+lfjPmpFjz1cb2F8rMdlQNWSJkrqnMltU25FaLuMqIps0x22AincK2A==}
+  mongodb-memory-server-core@11.6.0:
+    resolution: {integrity: sha512-OGRVwnbizCiPFaTtQBMOxJa7fofw3DKXN4hqe6rAXLpswlOhESwR65aOL0mDiZuqX48rC6IVkGD7fkhK34454w==}
     engines: {node: '>=20.19.0'}
 
-  mongodb-memory-server@11.5.0:
-    resolution: {integrity: sha512-UT/tFAoeDW2TTK3/QX4SW2Uw2+5bGUWrKhFB6IrcZQ18A/Z7KJNGTYlK1LobQ1rPakQr8VsRARqgTq9XnTnNBA==}
+  mongodb-memory-server@11.6.0:
+    resolution: {integrity: sha512-0rF6pcegYzc0ZIew4hW3FweILL1hIhAIzMafs7lFNnn7XfwFOclyXtmNaYRMGd3G6ZGVXtDrnauQBoHBECWggg==}
     engines: {node: '>=20.19.0'}
 
   mongodb@7.10.1:
@@ -1873,14 +1873,9 @@ packages:
   package-manager-detector@1.10.0:
     resolution: {integrity: sha512-FlC7wr4YYRfVyk1E3u3qwi7Vh6qVvPowYkHQSDEoSKCN0o0F7w0TzNfJSBb/1rwEQbU3c96Exx/2vMYiCIx+wQ==}
 
-  parse-standard-args@0.3.0:
-    resolution: {integrity: sha512-SH663jox6V7vxSZgroZJw9DgvSbcNHWOnjHjgvsPyj0/+OIbFraNJyDQbA+ATaAUIi0OGAmV27bIGUgcAEM41g==}
+  parse-standard-args@0.6.0:
+    resolution: {integrity: sha512-2fFKoQGwUKj78wdv8hIR3xGXVMqDW6hwdLts7rZXn5dcpmFu1VAYAqDYOYutcDyRR6EFhFWk51UpZJ1PiO6U/A==}
     engines: {node: '>=18.7.0'}
-    peerDependencies:
-      '@clack/prompts': '>=0.11'
-    peerDependenciesMeta:
-      '@clack/prompts':
-        optional: true
 
   parse5@7.3.0:
     resolution: {integrity: sha512-IInvU7fabl34qmi9gY8XOVxhYyMyuH2xUNpb2q8/Y+7552KlejkRvqvD19nMoUW/uQGGbqNpA6Tufu5FL5BZgw==}
@@ -2424,7 +2419,7 @@ snapshots:
       - snappy
       - socks
 
-  '@antelopejs/tooling-configs@0.13.0(knip@6.56.2(@clack/prompts@1.9.0))(mongodb-memory-server@11.5.0(bare-buffer@3.7.4))(oxfmt@0.84.0)(oxlint@1.99.0(oxlint-tsgolint@7.1.2000))(pixelmatch@8.0.0)(playwright-core@1.66.1)(sharp@0.35.6(@types/node@22.20.8))':
+  '@antelopejs/tooling-configs@0.13.0(knip@6.58.0)(mongodb-memory-server@11.6.0(bare-buffer@3.7.4))(oxfmt@0.84.0)(oxlint@1.99.0(oxlint-tsgolint@7.1.2000))(pixelmatch@8.0.0)(playwright-core@1.66.1)(sharp@0.35.6(@types/node@22.20.8))':
     dependencies:
       '@intlify/message-compiler': 11.6.0
       '@oxlint/plugins': 1.99.0
@@ -2455,8 +2450,8 @@ snapshots:
       '@typescript/typescript-sunos-x64': 7.1.2
       '@typescript/typescript-win32-arm64': 7.1.2
       '@typescript/typescript-win32-x64': 7.1.2
-      knip: 6.56.2(@clack/prompts@1.9.0)
-      mongodb-memory-server: 11.5.0(bare-buffer@3.7.4)
+      knip: 6.58.0
+      mongodb-memory-server: 11.6.0(bare-buffer@3.7.4)
       oxfmt: 0.84.0
       oxlint: 1.99.0(oxlint-tsgolint@7.1.2000)
       pixelmatch: 8.0.0
@@ -3307,21 +3302,19 @@ snapshots:
     optionalDependencies:
       debug: 4.4.3
 
-  formatly@0.12.3(@clack/prompts@1.9.0):
+  formatly@0.14.1:
     dependencies:
       fd-package-json: 2.0.0
       package-manager-detector: 1.10.0
-      parse-standard-args: 0.3.0(@clack/prompts@1.9.0)
+      parse-standard-args: 0.6.0
       tinyexec: 1.6.0
       zod: 4.6.7
-    transitivePeerDependencies:
-      - '@clack/prompts'
 
   get-caller-file@2.0.5: {}
 
   get-func-name@2.0.2: {}
 
-  get-tsconfig@4.14.7:
+  get-tsconfig@4.14.8:
     dependencies:
       resolve-pkg-maps: 1.0.0
 
@@ -3419,10 +3412,10 @@ snapshots:
       jwa: 2.0.2
       safe-buffer: 5.2.1
 
-  knip@6.56.2(@clack/prompts@1.9.0):
+  knip@6.58.0:
     dependencies:
-      formatly: 0.12.3(@clack/prompts@1.9.0)
-      get-tsconfig: 4.14.7
+      formatly: 0.14.1
+      get-tsconfig: 4.14.8
       globster: 1.0.2
       jiti: 2.7.0
       oxc-parser: 0.162.0
@@ -3432,8 +3425,6 @@ snapshots:
       strip-json-comments: 5.0.3
       unbash: 6.0.6
       yaml: 2.9.1
-    transitivePeerDependencies:
-      - '@clack/prompts'
 
   lefthook-android-arm64@2.3.3:
     optional: true
@@ -3532,7 +3523,7 @@ snapshots:
       '@types/whatwg-url': 13.0.0
       whatwg-url: 15.1.0
 
-  mongodb-memory-server-core@11.5.0(bare-buffer@3.7.4):
+  mongodb-memory-server-core@11.6.0(bare-buffer@3.7.4):
     dependencies:
       async-mutex: 0.5.0
       camelcase: 6.3.0
@@ -3559,9 +3550,9 @@ snapshots:
       - socks
       - supports-color
 
-  mongodb-memory-server@11.5.0(bare-buffer@3.7.4):
+  mongodb-memory-server@11.6.0(bare-buffer@3.7.4):
     dependencies:
-      mongodb-memory-server-core: 11.5.0(bare-buffer@3.7.4)
+      mongodb-memory-server-core: 11.6.0(bare-buffer@3.7.4)
       tslib: 2.9.1
     transitivePeerDependencies:
       - '@aws-sdk/credential-providers'
@@ -3716,11 +3707,9 @@ snapshots:
 
   package-manager-detector@1.10.0: {}
 
-  parse-standard-args@0.3.0(@clack/prompts@1.9.0):
+  parse-standard-args@0.6.0:
     dependencies:
       '@standard-schema/spec': 1.1.0
-    optionalDependencies:
-      '@clack/prompts': 1.9.0
 
   parse5@7.3.0:
     dependencies:
