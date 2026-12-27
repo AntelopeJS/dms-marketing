@@ -118,6 +118,22 @@ describe("the module config's collection switch", () => {
   });
 });
 
+for (const [why, config] of Object.entries({
+  "raw events shorter than snapshots": { rawEventsRetention: 7 * DAY },
+  "raw events longer than statistics": { rawEventsRetention: 800 * DAY },
+})) {
+  test(`a config with ${why} still lets a save change other settings`, async () => {
+    setConfig(config);
+    const model = firstStartModel();
+    await loadSettings(model);
+    await applySettingsForm(model, { trackerEnabled: false });
+    await applySettingsForm(model, { heatmapSamplePercent: 50 });
+    assert.equal(model.row.trackerEnabled, false);
+    assert.equal(model.row.heatmapSampleRate, 0.5);
+    applyConfigOverrides({});
+  });
+}
+
 test("snapshots kept longer than raw events are refused, not clamped", async () => {
   const model = fakeModel(storedRow());
   await assert.rejects(

@@ -229,14 +229,22 @@ function retentionIssue(
  * window would outlive every click it was captured for. Sessions back the
  * funnels and A/B results read from raw events: pruned first, they would
  * leave events without their visit. Refused rather than clamped, so the form
- * says why under the field instead of saving another number.
+ * says why under the field instead of saving another number. Only a pair the
+ * save changes is judged: the module configuration may hold one that does not
+ * fit, which must not keep an owner from pausing collection.
  */
 function assertCoherentRetention(
   next: SettingsDocument,
   values: SettingsFormValues,
 ): void {
   const raw = effectiveRetention(next, "rawEventsRetention");
-  if (effectiveRetention(next, "snapshotRetention") > raw) {
+  const changes = (id: string) =>
+    Object.hasOwn(values, id) ||
+    Object.hasOwn(values, "rawEventsRetentionDays");
+  if (
+    changes("snapshotRetentionDays") &&
+    effectiveRetention(next, "snapshotRetention") > raw
+  ) {
     throw retentionIssue(
       values,
       "snapshotRetentionDays",
@@ -244,7 +252,10 @@ function assertCoherentRetention(
       SNAPSHOT_ABOVE_RAW_MESSAGE,
     );
   }
-  if (effectiveRetention(next, "statisticsRetention") < raw) {
+  if (
+    changes("statisticsRetentionDays") &&
+    effectiveRetention(next, "statisticsRetention") < raw
+  ) {
     throw retentionIssue(
       values,
       "statisticsRetentionDays",
