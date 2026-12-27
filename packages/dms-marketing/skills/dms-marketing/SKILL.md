@@ -16,7 +16,7 @@ https://dms.antelopejs.com/docs/modules/marketing (`extending` holds the public 
 ## Setup
 
 - The DMS backend and renderer releases the module runs on are in the README compatibility block and in `engines["@antelopejs/dms-frontend"]` of `frontend-vue/package.json`;
-  0.4 is the DMS 0.8 line. Each analytics page declares `static toolbar = marketingToolbar()`: the DMS
+  Each analytics page declares `static toolbar = marketingToolbar()`: the DMS
   `pageToolbar()` (website picker leading, Direct / Pause, period); it needs a DMS shipping `pageToolbar()` child options. Its period uses the DMS short codes
   (1D / 7D / 30D / 90D); the custom range's calendar segment is icon-only, with its accessible name, from the DMS.
   The comparison is the toolbar's default dropdown (vs previous period, vs previous year, none); the routes read the `compareFrom`/`compareTo` it sends, and "none" sends none, so no change is shown.
@@ -108,18 +108,19 @@ Never write the module's tables. From a `Hook.TENANT_BEING_PROVISIONED` handler 
 
 ```typescript
 import { Hook, RegisterHook } from "@antelopejs/interface-dms/hooks";
-import { EnsureFunnel, EnsurePageSnapshot, EnsureWebsite } from "@antelopejs/interface-dms-marketing";
+import { EnsureFunnel, EnsurePageSnapshot, EnsureWebsite, ImportAnalytics } from "@antelopejs/interface-dms-marketing";
 
 RegisterHook(Hook.TENANT_BEING_PROVISIONED, async ({ tenantId }) => {
-await EnsureWebsite({ tenantId, id: "shop-site", name: "Shop", domain: "shop.example.com",
-  snapshotsEnabled: true }); // id = data-website-id, global
-await EnsureFunnel({ tenantId, id: "shop-quote", websiteId: "shop-site", name: "Quote",
+const websiteId = `shop-${tenantId}`; // = data-website-id, unique across every tenant
+await EnsureWebsite({ tenantId, id: websiteId, name: "Shop", domain: "shop.example.com",
+  snapshotsEnabled: true });
+await EnsureFunnel({ tenantId, id: "shop-quote", websiteId, name: "Quote",
   steps: [{ kind: "url", value: "/pricing" }, { kind: "custom", value: "quote_submitted" }],
   experiment: { key: "hero-cta", status: "running", startedAt: "2026-07-01T00:00:00Z",
     variations: [{ key: "control", weight: 1 }, { key: "bold", weight: 1 }] } });
-await EnsurePageSnapshot({ tenantId, websiteId: "shop-site", url: "https://shop.example.com/pricing",
+await EnsurePageSnapshot({ tenantId, websiteId, url: "https://shop.example.com/pricing",
   html, viewport: { width: 1280, height: 800 }, document: { width: 1280, height: 2600 } });
-await ImportAnalytics({ tenantId, importId: "shop-history", websiteId: "shop-site", sessions: [
+await ImportAnalytics({ tenantId, importId: "shop-history", websiteId, sessions: [
   { visitor: "v1", userAgent, country: "BE", events: [{ kind: "pageview", at: "2026-10-01T09:00:00Z", url }] }] });
 });
 ```
