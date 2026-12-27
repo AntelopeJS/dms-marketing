@@ -118,14 +118,18 @@ function sheet(rules) {
  * @param {FakeRule[][]} sheets
  * @param {string[]} present
  * @param {string[]} [throws]
+ * @param {string[]} [media] The media attribute of each sheet.
  */
-function capture(sheets, present, throws) {
+function capture(sheets, present, throws, media = []) {
   const styles = createStyleCollector();
   const root = scope(present, throws);
   /** @type {unknown[]} */
   const segments = [];
-  for (const rules of sheets) {
-    segments.push(styles.sheetSegments(sheet(rules), BASE, root));
+  for (const [index, rules] of sheets.entries()) {
+    segments.push({
+      segments: styles.sheetSegments(sheet(rules), BASE, root),
+      media: media[index] ?? "",
+    });
   }
   return { styles, finish: () => textsOf(styles.finish(segments)) };
 }

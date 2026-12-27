@@ -1,7 +1,11 @@
 import { type AttributeOptions, serializeAttributes } from "./attributes";
 import { BLOCK_MARKER, MASK_MARKER, isMarked } from "./markers";
 import { isTransientOverlay } from "./overlays";
-import { type Segment, createStyleCollector } from "./style-collector";
+import {
+  type CollectedSheet,
+  type Segment,
+  createStyleCollector,
+} from "./style-collector";
 import { escapeAttribute, escapeText, maskText, styleText } from "./text";
 
 const VOID_TAGS = new Set([
@@ -44,11 +48,6 @@ const DROPPED_TAGS = new Set([
 const MAX_CANVAS_DATA_URL_LENGTH = 200000;
 
 /** A stylesheet waiting for the whole document to say which variables it needs. */
-interface PendingSheet {
-  readonly segments: readonly Segment[];
-  readonly media: string;
-}
-
 function computedPosition(element: Element): string {
   return getComputedStyle(element).position;
 }
@@ -132,7 +131,7 @@ function canvasDataUrl(element: HTMLCanvasElement): string {
 export class DocumentSerializer {
   private readonly styles = createStyleCollector();
 
-  private readonly pendingSheets: PendingSheet[] = [];
+  private readonly pendingSheets: CollectedSheet[] = [];
 
   private readonly placeholderNonce = Math.random().toString(36).slice(2);
 
@@ -151,9 +150,7 @@ export class DocumentSerializer {
 
   serialize(): string {
     const html = `<!DOCTYPE html>${this.serializeElement(document.documentElement, false)}`;
-    const css = this.styles.finish(
-      this.pendingSheets.map((sheet) => sheet.segments),
-    );
+    const css = this.styles.finish(this.pendingSheets);
     const marker = new RegExp(
       `<!--dms-marketing-sheet-${this.placeholderNonce}-([0-9]+)-->`,
       "g",
