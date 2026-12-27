@@ -16,6 +16,7 @@ const {
 const {
   computeClickHeatmap,
   computePageActivity,
+  computeScrollDepth,
   countHeatmapData,
   resetHeatmap,
 } = require("../dist/services/heatmap");
@@ -62,6 +63,25 @@ function declared(Table) {
 const events = () => db.collection(EVENTS_COLLECTION);
 const snapshots = () => db.collection(`${SCHEMA}__${pageSnapshotsTableName}`);
 const deleteEvents = () => events().deleteMany({ _instance: TENANT });
+
+/**
+ * The documents MongoDB examined for each read of the raw events that `work` made.
+ * @param {() => Promise<unknown>} work
+ * @returns {Promise<number[]>}
+ */
+async function examinedBy(work) {
+  /** @type {import("mongodb").Collection<{ ns: string; docsExamined: number }>} */
+  const profile = db.collection("system.profile");
+  await db.command({ profile: 2 });
+  try {
+    await work();
+  } finally {
+    await db.command({ profile: 0 });
+  }
+  const reads = await profile.find({ ns: events().namespace }).toArray();
+  await profile.drop();
+  return reads.map((read) => read.docsExamined);
+}
 
 /**
  * @param {string} id
@@ -435,5 +455,38 @@ test("a page clicked in more places than one read holds keeps its hottest elemen
   assert.equal(
     heatmap.points.filter((point) => point.anchor).length,
     MAX_ANCHORED_HEATMAP_CELLS,
+  );
+});
+
+test("reading one website of a workspace examines no more events than that website has", async () => {
+  await useHeatmapModels();
+  const own = 30;
+  const websites = [SITE, OTHER_SITE, "site-c", "site-d"];
+  const start = Date.now() - 24 * 60 * 60 * 1000;
+  /** @type {MarketingEvent["kind"][]} */
+  const kinds = ["click", "scroll", "pageview"];
+  const data = { x: 0.5, y: 0.5, depth: 50, sample: 1 };
+  await events().insertMany(
+    Array.from({ length: own * websites.length }, (_, index) => {
+      const rank = Math.floor(index / websites.length);
+      return event(`e${index}`, kinds[rank % kinds.length], "/a", {
+        websiteId: websites[index % websites.length],
+        timestamp: new Date(start + index),
+        data,
+      });
+    }),
+  );
+  const window = trailingWindow(7);
+
+  const examined = await examinedBy(async () => {
+    await computePageActivity(TENANT, SITE, window);
+    await computeClickHeatmap(TENANT, [SITE], "/a", window);
+    await computeScrollDepth(TENANT, [SITE], "/a", window);
+  });
+
+  assert.ok(examined.length > 0);
+  assert.ok(
+    examined.every((documents) => documents <= own),
+    `${own} events of the website, examined: ${examined.join(", ")}`,
   );
 });
