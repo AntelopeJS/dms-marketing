@@ -17,6 +17,14 @@ import { installLink } from '../app/composables/useMarketingRoutes'
 import { present } from './present'
 import { setDmsRouteQuery, useDmsRouter } from './stubs/frontend-module'
 
+const SITE = {
+  id: 'acme-shop',
+  name: 'Acme Shop',
+  domain: 'shop.example.com',
+  state: 'waiting',
+  lastActivityAt: null,
+}
+
 /** What each read answers, by path; a path without an answer fails. */
 let reads: Map<string, object>
 interface Sent {
@@ -198,6 +206,13 @@ function type(input: HTMLInputElement | null | undefined, value: string): void {
   control.dispatchEvent(new InputEvent('input'))
 }
 
+const button = (root: HTMLElement, label: string) =>
+  present(
+    [...root.querySelectorAll<HTMLElement>('[data-part="UButton"]')].find(
+      (item) => item.textContent?.trim() === label,
+    ),
+  )
+
 describe('adding a website', () => {
   it.each([
     ['the modal', WebsiteCreate, 'push'],
@@ -222,6 +237,37 @@ describe('adding a website', () => {
       await settle()
       expect(toasts).toEqual([])
       expect(navigate).toHaveBeenCalledWith(installLink('new-shop'))
+    },
+  )
+})
+
+describe('the developer instructions of the install guide', () => {
+  it.each([
+    ['written', async () => {}, 'i-ph-check'],
+    [
+      'refused',
+      async () => {
+        throw new Error('denied')
+      },
+      'i-ph-paper-plane-tilt',
+    ],
+    ['missing', undefined, 'i-ph-paper-plane-tilt'],
+  ])(
+    'say they are copied only once they are: %s',
+    async (_name, writeText, icon) => {
+      vi.stubGlobal('navigator', { clipboard: writeText && { writeText } })
+      setDmsRouteQuery({ website: SITE.id })
+      reads.set(`/api/marketing/websites/${SITE.id}/connection`, {
+        website: SITE,
+        visit: null,
+        checkedAt: 0,
+        rejected: [],
+      })
+      const root = await mount(() => h(InstallGuide))
+      const copy = button(root, 'page.marketing.install.copy_instructions')
+      copy.click()
+      await settle()
+      expect(copy.dataset.icon).toBe(icon)
     },
   )
 })

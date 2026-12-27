@@ -243,7 +243,11 @@ const COPIED_FOR_MS = 1600
 const copied = ref(false)
 
 async function copy(text: string): Promise<void> {
-  await navigator.clipboard?.writeText(text)
+  try {
+    await navigator.clipboard.writeText(text)
+  } catch {
+    return
+  }
   copied.value = true
   setTimeout(() => (copied.value = false), COPIED_FOR_MS)
 }
