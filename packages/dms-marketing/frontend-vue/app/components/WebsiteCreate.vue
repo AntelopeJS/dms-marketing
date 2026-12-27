@@ -61,7 +61,7 @@ async function create(): Promise<void> {
       domain: domain.value.trim(),
     })
     created.value = true
-    await api.selectContextWebsite(website._id)
+    await api.selectContextWebsite(website._id).catch(() => undefined)
     await router.push(installLink(website._id))
   } catch (error) {
     const conflict = hostConflictOf(error)

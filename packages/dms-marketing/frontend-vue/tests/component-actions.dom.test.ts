@@ -1,0 +1,227 @@
+import {
+  computed,
+  createApp,
+  type FunctionalComponent,
+  h,
+  nextTick,
+  ref,
+  Suspense,
+  toValue,
+  type MaybeRefOrGetter,
+  type VNode,
+} from 'vue'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import InstallGuide from '../app/components/InstallGuide.vue'
+import WebsiteCreate from '../app/components/WebsiteCreate.vue'
+import { installLink } from '../app/composables/useMarketingRoutes'
+import { present } from './present'
+import { setDmsRouteQuery, useDmsRouter } from './stubs/frontend-module'
+
+/** What each read answers, by path; a path without an answer fails. */
+let reads: Map<string, object>
+interface Sent {
+  method?: string
+  body?: object
+}
+let request: (url: string, options?: Sent) => Promise<object>
+let toasts: string[]
+
+/** A control drawn as its label and slots, which keeps what a test reads. */
+function part(name: string) {
+  const stub: FunctionalComponent<{
+    to?: string
+    icon?: string
+    label?: string
+    items?: object[]
+    onClick?: () => void
+  }> = ({ to, icon, label, items, onClick }, { slots }) =>
+    h(
+      'div',
+      {
+        'data-part': name,
+        'data-to': to,
+        'data-icon': icon,
+        'data-items': JSON.stringify(items),
+        onClick,
+      },
+      [label, slots.default?.(), slots.actions?.()],
+    )
+  stub.inheritAttrs = false
+  stub.props = ['to', 'icon', 'label', 'items', 'onClick']
+  return stub
+}
+
+const field: FunctionalComponent<
+  { modelValue?: string },
+  { 'update:modelValue': (value: string) => void }
+> = ({ modelValue }, { emit }) =>
+  h('input', {
+    value: modelValue,
+    onInput: (event: InputEvent) => {
+      if (event.target instanceof HTMLInputElement) {
+        emit('update:modelValue', event.target.value)
+      }
+    },
+  })
+field.props = ['modelValue']
+field.emits = ['update:modelValue']
+
+/** Tags as Nuxt UI adds them: on Enter, and on blur only when asked to. */
+const tags: FunctionalComponent<{
+  modelValue: string[]
+  addOnBlur?: boolean
+}> = ({ modelValue, addOnBlur }, { emit }) =>
+  h('input', {
+    onBlur: (event: FocusEvent) => {
+      if (addOnBlur && event.target instanceof HTMLInputElement) {
+        emit('update:modelValue', [...modelValue, event.target.value])
+      }
+    },
+  })
+tags.props = { modelValue: Array, addOnBlur: Boolean }
+tags.emits = ['update:modelValue']
+
+function read(url: MaybeRefOrGetter<string | null>) {
+  const [path = ''] = String(toValue(url)).split('?')
+  const data = ref<object | null>(reads.get(path) ?? null)
+  const error = ref(data.value ? null : new Error(path))
+  return {
+    data,
+    error,
+    status: ref('success'),
+    refresh: async () => {},
+    execute: async () => {},
+    clear: () => {},
+  }
+}
+
+beforeEach(() => {
+  reads = new Map()
+  toasts = []
+  request = async () => ({})
+  setDmsRouteQuery({})
+  const globals = {
+    useApiData: read,
+    useAuthFetch: () => ({
+      $authFetch: (url: string, options?: Sent) => request(url, options),
+    }),
+    useToast: () => ({ add: () => {} }),
+    useConfirm: () => ({ confirm: async () => true }),
+    useApiErrorPresenter: () => ({ presentError: () => {} }),
+    useUnsavedChanges: () => ({ confirmLeave: async () => true }),
+    useFormDirty: (values: () => object) => ({
+      dirty: computed(() => false),
+      baseline: ref(values()),
+      markClean: () => {},
+    }),
+    useFieldErrors: () => ({
+      errors: {},
+      aria: () => ({}),
+      errorId: () => '',
+      clear: () => {},
+      setError: async () => {},
+      applyApiError: async () => false,
+      handleApiError: async (_error: Error, options: { toastTitle: string }) =>
+        toasts.push(options.toastTitle),
+      toastError: () => {},
+    }),
+    apiErrorStatus: () => undefined,
+    appendPeriodToUrl: (url: string) => url,
+    refreshPageBlocks: async () => {},
+    formatDateTime: () => '',
+    formatPercentage: (value: number) => `${value * 100}%`,
+    withPeriodQuery: (link: string) => link,
+  }
+  for (const [name, value] of Object.entries(globals)) {
+    vi.stubGlobal(name, value)
+  }
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+  setDmsRouteQuery({})
+  document.body.innerHTML = ''
+})
+
+async function settle(): Promise<void> {
+  for (let round = 0; round < 5; round++) {
+    await nextTick()
+    await new Promise((done) => setTimeout(done, 0))
+  }
+}
+
+async function mount(draw: () => VNode) {
+  const root = document.createElement('div')
+  document.body.appendChild(root)
+  const app = createApp(() => h(Suspense, null, { default: draw }))
+  for (const [name, value] of Object.entries({
+    formatPercentage: (share: number) => `${share * 100}%`,
+  })) {
+    app.config.globalProperties[name] = value
+  }
+  for (const name of [
+    'DmsAutoLink',
+    'DmsCopyButton',
+    'DmsEmptyState',
+    'DmsEyebrowLabel',
+    'DmsFieldError',
+    'DmsFieldRow',
+    'DmsFormRequiredLegend',
+    'DmsIconWell',
+    'DmsMarketingTrackerSnippet',
+    'DmsMarketingVariationsInput',
+    'DmsNoticeBanner',
+    'DmsSaveBar',
+    'DmsSegmentedControl',
+    'DmsStatGroup',
+    'DmsStatusPill',
+    'UButton',
+    'UCollapsible',
+    'UIcon',
+    'USelect',
+    'USkeleton',
+    'USwitch',
+  ]) {
+    app.component(name, part(name))
+  }
+  app.component('UInput', field)
+  app.component('UInputTags', tags)
+  app.mount(root)
+  await settle()
+  return root
+}
+
+function type(input: HTMLInputElement | null | undefined, value: string): void {
+  const control = present(input)
+  control.value = value
+  control.dispatchEvent(new InputEvent('input'))
+}
+
+describe('adding a website', () => {
+  it.each([
+    ['the modal', WebsiteCreate, 'push'],
+    ['the install guide', InstallGuide, 'replace'],
+  ] as const)(
+    'opens the guide on the site %s created, even when it could not be selected',
+    async (_name, component, method) => {
+      const navigate = vi.spyOn(useDmsRouter(), method)
+      request = async (url) => {
+        if (url.includes('/context')) {
+          throw new Error('unavailable')
+        }
+        return { _id: 'new-shop' }
+      }
+      const root = await mount(() => h(component))
+      const [name, domain] = root.querySelectorAll('input')
+      type(name, 'New shop')
+      type(domain, 'new.example.com')
+      present(root.querySelector('form')).dispatchEvent(
+        new Event('submit', { cancelable: true }),
+      )
+      await settle()
+      expect(toasts).toEqual([])
+      expect(navigate).toHaveBeenCalledWith(installLink('new-shop'))
+    },
+  )
+})

@@ -79,7 +79,7 @@ function onCardClick(event: MouseEvent): void {
 }
 
 async function openOverview(): Promise<void> {
-  await api.selectContextWebsite(card.value.id)
+  await api.selectContextWebsite(card.value.id).catch(() => undefined)
   await router.push(overviewLink(card.value.id))
 }
 
