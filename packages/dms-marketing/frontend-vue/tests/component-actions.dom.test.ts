@@ -12,6 +12,7 @@ import {
 } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import PagePreviewLegend from '../app/build/components/page-preview/PagePreviewLegend.vue'
+import FunnelFigure from '../app/components/FunnelFigure.vue'
 import InstallGuide from '../app/components/InstallGuide.vue'
 import WebsiteCreate from '../app/components/WebsiteCreate.vue'
 import WebsiteSettings from '../app/components/WebsiteSettings.vue'
@@ -325,5 +326,47 @@ describe('the "Used in" links of a page', () => {
     ).dataset.to
     expect(link).toContain(funnelLink('checkout'))
     expect(link).toContain(`website=${SITE.id}`)
+  })
+})
+
+/** The results of a funnel by what each step got: its kind, sessions and events. */
+function funnelOf(...rows: ['url' | 'custom', number, number][]) {
+  const steps = rows.map(([kind, sessions, matches], index) => ({
+    step: { kind, value: `/step-${index + 1}` },
+    sessions,
+    matches,
+    conversionRate: 0,
+  }))
+  return {
+    id: 'checkout',
+    funnel: {
+      _id: 'checkout',
+      websiteId: SITE.id,
+      name: 'Checkout',
+      steps: steps.map((row) => row.step),
+      conversionWindowMs: 86_400_000,
+      experiment: null,
+    },
+    computation: { totalSessions: 100, events: 500, steps },
+    window: { since: 0, until: 1 },
+  }
+}
+
+describe('where a funnel says to look next', () => {
+  const figure = async (...rows: Parameters<typeof funnelOf>) => {
+    const root = await mount(() =>
+      h(FunnelFigure, {
+        results: funnelOf(...rows),
+        loading: false,
+        websiteName: SITE.name,
+      }),
+    )
+    return root.textContent
+  }
+
+  it('suggests no split on a step never received', async () => {
+    const text = await figure(['url', 100, 100], ['custom', 0, 0])
+    expect(text).toContain('page.marketing.funnel.next.unseen')
+    expect(text).not.toContain('page.marketing.funnel.next.first')
   })
 })
