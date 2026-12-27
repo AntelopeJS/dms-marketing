@@ -19,6 +19,8 @@ export function useI18n() {
   return { t: (key: string) => key, te: () => false, locale: { value: 'en' } }
 }
 
+type DmsLocation = string | { query: Record<string, string | undefined> }
+
 let routeQuery: Record<string, string> = {}
 
 /** Sets the query `useDmsRoute` answers from now on, as a navigation would. */
@@ -30,8 +32,14 @@ export function useDmsRoute() {
   return { query: routeQuery, path: '/' }
 }
 
+const router = {
+  replace: async (_to: DmsLocation) => {},
+  push: async (_to: DmsLocation) => {},
+}
+
+/** The same router for every caller, so a test can watch its navigations. */
 export function useDmsRouter() {
-  return { replace: async () => {}, push: async () => {} }
+  return router
 }
 
 export function useDmsRuntimeConfig() {

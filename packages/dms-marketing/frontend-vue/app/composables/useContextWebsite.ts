@@ -17,6 +17,8 @@ export interface ContextWebsiteState {
    */
   failed: ComputedRef<boolean>
   websites: ComputedRef<ContextWebsite[]>
+  /** The context is being read: the websites shown may miss a new one. */
+  pending: ComputedRef<boolean>
   /** The URL's website, while it is one of the tenant's. */
   linkedId: ComputedRef<string | null>
   selectedId: ComputedRef<string | null>
@@ -49,6 +51,7 @@ export function useContextWebsite(): ContextWebsiteState {
       contextRead.status.value !== 'pending' &&
       !context.value,
   )
+  const pending = computed(() => contextRead.status.value === 'pending')
   const switching = useDmsState('marketing-context-switching', () => false)
 
   const websites = computed(() => context.value?.websites ?? [])
@@ -89,6 +92,7 @@ export function useContextWebsite(): ContextWebsiteState {
     context,
     failed,
     websites,
+    pending,
     linkedId,
     selectedId,
     selected,
