@@ -11,11 +11,12 @@ const ORIGIN = "https://dms.example.com";
  * @property {string} website
  * @property {string} kind
  * @property {string} path
+ * @property {Record<string, unknown>} [data]
  */
 
 /**
  * @typedef {object} TrackerApi
- * @property {(name: string) => void} track
+ * @property {(name: string, data?: Record<string, unknown>) => void} track
  */
 
 /** @typedef {import("./helpers/tracker").Beacon} Beacon */
@@ -113,8 +114,11 @@ function loadTracker(attributes, pathname) {
   return {
     /** @param {string} url */
     navigate: (url) => context.history.pushState(null, "", url),
-    /** @param {string} name */
-    track: (name) => context.dmsMarketing.track(name),
+    /**
+     * @param {string} name
+     * @param {Record<string, unknown>} [data]
+     */
+    track: (name, data) => context.dmsMarketing.track(name, data),
     /** @param {string | null} id */
     setWebsite(id) {
       if (id === null) {
@@ -137,6 +141,7 @@ function loadTracker(attributes, pathname) {
           website: beacon.website,
           kind: event.kind,
           path: new URL(event.url).pathname,
+          data: event.data,
         })),
       );
     },
@@ -253,4 +258,36 @@ test("a pause takes effect before mutation delivery and a tag can start paused",
   paused.setWebsite("site-b");
   await Promise.resolve();
   assert.deepEqual(pageviews(paused.sent()), ["site-b /start"]);
+});
+
+test("an event that cannot be serialized is dropped alone and never throws", () => {
+  const tracker = loadTracker({ "data-website-id": "site" }, "/a");
+  /** @type {Record<string, unknown>} */
+  const circular = {};
+  circular.self = circular;
+  tracker.track("circular", circular);
+  for (let sent = 0; sent < 23; sent++) {
+    tracker.track("bigint", { value: 1n });
+  }
+  tracker.navigate("/b");
+  tracker.track("after");
+  assert.deepEqual(
+    tracker.sent().map((event) => `${event.kind} ${event.path}`),
+    ["pageview /a", "pageview /b", "custom /b"],
+  );
+});
+
+test("an event keeps the data it was tracked with", () => {
+  const tracker = loadTracker({ "data-website-id": "site" }, "/a");
+  const data = { step: 1 };
+  tracker.track("step", data);
+  data.step = 2;
+  tracker.track("step", data);
+  assert.deepEqual(
+    tracker
+      .sent()
+      .filter((event) => event.kind === "custom")
+      .map((event) => event.data),
+    [{ step: 1 }, { step: 2 }],
+  );
 });

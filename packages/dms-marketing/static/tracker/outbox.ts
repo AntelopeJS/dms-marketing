@@ -57,7 +57,8 @@ export interface Outbox {
    * full. Nothing is queued while the page is excluded or the tag no longer
    * names the session's website: attribute writes are synchronous while the
    * observer that retargets the session is not, so until retargeting
-   * completes no new event goes in the old queue.
+   * completes no new event goes in the old queue. An event that cannot be
+   * serialized is dropped alone, since page code is untyped.
    */
   enqueue(event: TrackerEvent): void;
   /** Sends everything queued, in batches, under the session's website. */
@@ -73,9 +74,17 @@ function send(endpoint: string, body: string): void {
   fetch(endpoint, { method: "POST", body, keepalive: true }).catch(() => {});
 }
 
+function serialized(event: TrackerEvent): string | null {
+  try {
+    return JSON.stringify(event);
+  } catch {
+    return null;
+  }
+}
+
 export function createOutbox(session: TrackerSession): Outbox {
   const endpoint = `${session.hostUrl}/api/marketing/collect`;
-  const queue: TrackerEvent[] = [];
+  const queue: string[] = [];
   let flushTimer: number | null = null;
 
   function flush(): void {
@@ -84,8 +93,9 @@ export function createOutbox(session: TrackerSession): Outbox {
       flushTimer = null;
     }
     while (queue.length > 0) {
-      const events = queue.splice(0, MAX_BATCH);
-      send(endpoint, JSON.stringify({ website: session.websiteId, events }));
+      const events = queue.splice(0, MAX_BATCH).join(",");
+      const website = JSON.stringify(session.websiteId);
+      send(endpoint, `{"website":${website},"events":[${events}]}`);
     }
   }
 
@@ -93,7 +103,11 @@ export function createOutbox(session: TrackerSession): Outbox {
     if (!isAimed(session) || session.pageExcluded) {
       return;
     }
-    queue.push(event);
+    const body = serialized(event);
+    if (body === null) {
+      return;
+    }
+    queue.push(body);
     if (queue.length >= MAX_BATCH) {
       flush();
       return;
