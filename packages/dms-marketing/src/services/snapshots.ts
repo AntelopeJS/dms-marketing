@@ -1,10 +1,11 @@
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import { getConfig } from "@/config";
 import {
   MarketingSessionsModel,
   PageSnapshotsModel,
+  snapshotId,
   WebsitesModel,
 } from "@/db";
 import type { PageSnapshotCapture } from "@/db/models/page_snapshots.model";
@@ -75,16 +76,6 @@ const promised = new BoundedCache<SnapshotPromise>(
 );
 
 const TOKEN_BYTES = 16;
-
-export function snapshotId(
-  websiteId: string,
-  layout: SnapshotLayout,
-  url: string,
-): string {
-  return createHash("sha256")
-    .update(`${websiteId}\n${layout}\n${url}`)
-    .digest("hex");
-}
 
 async function captureStateOf(
   website: Website,

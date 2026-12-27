@@ -5,7 +5,7 @@ import type {
   MarketingPageSnapshotDeclaration,
   MarketingPageSnapshotResult,
 } from "@antelopejs/interface-dms-marketing";
-import { PageSnapshotsModel, WebsitesModel } from "@/db";
+import { PageSnapshotsModel, snapshotId, WebsitesModel } from "@/db";
 import type { PageSnapshot } from "@/db/tables/page_snapshots.table";
 import type { Website } from "@/db/tables/websites.table";
 import { layoutOfWidth, snapshotDeclarationSchema } from "@/types";
@@ -20,7 +20,6 @@ import {
   pageOrigin,
   rememberCaptureTime,
   sanitizeSnapshotHtml,
-  snapshotId,
 } from "./snapshots";
 import { parseTrackedUrl } from "./url";
 
