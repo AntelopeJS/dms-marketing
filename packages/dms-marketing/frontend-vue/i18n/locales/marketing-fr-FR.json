@@ -477,7 +477,7 @@
         "exposed": "Sessions exposées",
         "frozen": "Figées",
         "insufficient_badge": "Pas encore assez de données",
-        "insufficient_description": "Des taux sur un échantillon aussi mince ne seraient que du bruit. Un verdict apparaît quand chaque variante a au moins {count} conversions.",
+        "insufficient_description": "Des taux sur un échantillon aussi mince ne seraient que du bruit. Un verdict apparaît quand chaque variante a au moins {count} conversions et {count} sessions non converties.",
         "insufficient_title": "Trop peu de conversions pour comparer les variantes",
         "lift": "Gain relatif",
         "lift_hint": "{letter} vs A à l'objectif",
@@ -612,7 +612,8 @@
           "split": "Tester",
           "title": "Où regarder ensuite",
           "worst": "{rate} des sessions quittent {step}",
-          "worst_hint": "L'étape au plus fort taux de perte. Sa heatmap montre où ils cliquent avant de partir.",
+          "worst_hint": "L'étape au plus fort taux de perte.",
+          "worst_page_hint": "L'étape au plus fort taux de perte. Sa heatmap montre où ils cliquent avant de partir.",
           "nobody": "Personne n'est entré dans le funnel sur cette période.",
           "unseen": "Corrigez d'abord le suivi de l'étape jamais reçue : une perte avant elle n'est pas un abandon."
         },
@@ -634,7 +635,7 @@
         },
         "not_found_description": "Il a peut-être été supprimé. Les événements collectés ne sont pas touchés.",
         "run_days": "{days} jour | {days} jours",
-        "run_today": "lancé aujourd'hui",
+        "run_today": "lancé il y a moins d'un jour",
         "unseen": {
           "badge": "jamais reçu",
           "description": "Son 0 % est un trou de suivi, pas un résultat : vérifiez que la page existe, ou que le site appelle dmsMarketing.track() avec ce nom exact.",
@@ -731,7 +732,7 @@
         },
         "title": "Funnels et tests A/B",
         "winner": {
-          "description": "Gain entre {low} et {high} (intervalle à 95 %), sur {exposed} sessions exposées en {days} jour. Arrêtez le test, puis déployez le gagnant sur le site. | Gain entre {low} et {high} (intervalle à 95 %), sur {exposed} sessions exposées en {days} jours. Arrêtez le test, puis déployez le gagnant sur le site.",
+          "description": "Gain entre {low} et {high}, sur {exposed} sessions exposées en {days} jour. Arrêtez le test, puis déployez le gagnant sur le site. | Gain entre {low} et {high}, sur {exposed} sessions exposées en {days} jours. Arrêtez le test, puis déployez le gagnant sur le site.",
           "review": "Voir les résultats",
           "title": "{name} a un gagnant : {lift} de conversions en plus"
         },
@@ -1193,9 +1194,9 @@
         "saved": "Site enregistré",
         "snapshots": "Instantanés de page",
         "snapshots_edit": "Réglages des instantanés de page de {name}",
-        "snapshots_masked": "Actives · texte masqué",
-        "snapshots_off": "Désactivées",
-        "snapshots_on": "Actives · texte visible",
+        "snapshots_masked": "Actifs · texte masqué",
+        "snapshots_off": "Désactivés",
+        "snapshots_on": "Actifs · texte visible",
         "snippet_button": "Balise du traceur",
         "stats": {
           "funnels": "Funnels",

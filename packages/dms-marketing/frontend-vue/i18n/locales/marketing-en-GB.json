@@ -477,7 +477,7 @@
         "exposed": "Exposed sessions",
         "frozen": "Frozen",
         "insufficient_badge": "Not enough data yet",
-        "insufficient_description": "Rates on a sample this thin would be noise. A verdict appears once every arm has at least {count} conversions.",
+        "insufficient_description": "Rates on a sample this thin would be noise. A verdict appears once every arm has at least {count} conversions and {count} sessions that did not convert.",
         "insufficient_title": "Too few conversions to compare the arms",
         "lift": "Relative lift",
         "lift_hint": "{letter} vs A at the goal",
@@ -612,7 +612,8 @@
           "split": "Split",
           "title": "Where to look next",
           "worst": "{rate} of sessions leave {step}",
-          "worst_hint": "The step with the highest loss rate. Its heatmap shows where they click before leaving.",
+          "worst_hint": "The step with the highest loss rate.",
+          "worst_page_hint": "The step with the highest loss rate. Its heatmap shows where they click before leaving.",
           "nobody": "Nobody entered the funnel in this period.",
           "unseen": "Fix the tracking of the step never received first: a loss before it is not a drop-off."
         },
@@ -634,7 +635,7 @@
         },
         "not_found_description": "It may have been deleted. The collected events are not affected.",
         "run_days": "{days} day | {days} days",
-        "run_today": "started today",
+        "run_today": "started less than a day ago",
         "unseen": {
           "badge": "never received",
           "description": "Its 0% is a tracking gap, not a result: check that the page exists, or that the site calls dmsMarketing.track() with this exact name.",
@@ -731,7 +732,7 @@
         },
         "title": "Funnels & A/B tests",
         "winner": {
-          "description": "Lift between {low} and {high} (95% interval), over {exposed} exposed sessions in {days} day. Stop the test, then ship the winner on the site. | Lift between {low} and {high} (95% interval), over {exposed} exposed sessions in {days} days. Stop the test, then ship the winner on the site.",
+          "description": "Lift between {low} and {high}, over {exposed} exposed sessions in {days} day. Stop the test, then ship the winner on the site. | Lift between {low} and {high}, over {exposed} exposed sessions in {days} days. Stop the test, then ship the winner on the site.",
           "review": "Review results",
           "title": "{name} has a winner: it converts {lift} better"
         },

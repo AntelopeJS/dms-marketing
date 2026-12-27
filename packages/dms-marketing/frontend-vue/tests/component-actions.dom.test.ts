@@ -370,6 +370,14 @@ describe('where a funnel says to look next', () => {
     expect(text).toContain('page.marketing.funnel.next.unseen')
     expect(text).not.toContain('page.marketing.funnel.next.first')
   })
+
+  it('announces a heatmap only where it links one', async () => {
+    const page = await figure(['url', 100, 100], ['url', 10, 10])
+    expect(page).toContain('page.marketing.funnel.next.worst_page_hint')
+    const event = await figure(['custom', 100, 100], ['url', 10, 10])
+    expect(event).toContain('page.marketing.funnel.next.worst_hint')
+    expect(event).not.toContain('page.marketing.funnel.next.heatmap')
+  })
 })
 
 describe('the funnel builder', () => {

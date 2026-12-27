@@ -47,7 +47,13 @@ const { t, locale } = useI18n()
             }}
           </span>
           <span class="block text-xs text-muted">
-            {{ t('page.marketing.funnel.next.worst_hint') }}
+            {{
+              t(
+                steps[worst.index]?.step.kind === 'url'
+                  ? 'page.marketing.funnel.next.worst_page_hint'
+                  : 'page.marketing.funnel.next.worst_hint',
+              )
+            }}
           </span>
         </span>
         <DmsAutoLink
