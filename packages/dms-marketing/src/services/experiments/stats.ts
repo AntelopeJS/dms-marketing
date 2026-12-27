@@ -177,9 +177,10 @@ function chiSquareTail(chi2: number, degreesOfFreedom: number): number {
 
 /**
  * Sample-ratio-mismatch check: chi-square goodness of fit of the observed
- * per-arm exposures against the configured proportions. A mismatch means the
- * instrument lies — broken assignment, a bot pinned to one arm, exposures
- * lost on one variant — and every downstream number should be distrusted.
+ * per-arm exposures against the configured proportions, over the arms that get
+ * traffic. A mismatch means the instrument lies — broken assignment, a bot
+ * pinned to one arm, exposures lost on one variant — and every downstream
+ * number should be distrusted.
  */
 export function sampleRatioCheck(
   observed: number[],
@@ -187,14 +188,20 @@ export function sampleRatioCheck(
 ): SrmCheck {
   const total = observed.reduce((sum, count) => sum + count, 0);
   const expected = proportions.map((share) => total * share);
-  if (expected.some((count) => count < MIN_OUTCOMES_PER_CELL)) {
+  const served = observed
+    .map((count, index) => ({ count, expected: expected[index] }))
+    .filter((_, index) => proportions[index] > 0);
+  if (
+    served.length < 2 ||
+    served.some((arm) => arm.expected < MIN_OUTCOMES_PER_CELL)
+  ) {
     return { expected, observed, pValue: null, mismatch: false };
   }
-  const chi2 = observed.reduce(
-    (sum, count, i) => sum + (count - expected[i]) ** 2 / expected[i],
+  const chi2 = served.reduce(
+    (sum, arm) => sum + (arm.count - arm.expected) ** 2 / arm.expected,
     0,
   );
-  const pValue = chiSquareTail(chi2, observed.length - 1);
+  const pValue = chiSquareTail(chi2, served.length - 1);
   return {
     expected,
     observed,
