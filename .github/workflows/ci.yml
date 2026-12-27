@@ -206,10 +206,10 @@ jobs:
 
       - run: node .agents/skills/formal-import-claim/check.mjs
 
-  # The journeys of e2e/ as a Playwright suite: the @smoke ones on a ready
-  # pull request, every journey in two shards on a merge_group run, a manual
-  # dispatch, the nightly, and a pull request labelled `ci:full`. The kit's
-  # global setup prepares and starts one run per shard.
+  # The journeys of e2e/ as a Playwright suite: the @smoke ones in two shards
+  # on a ready pull request, every journey in three on a merge_group run, a
+  # manual dispatch, the nightly, and a pull request labelled `ci:full`. The
+  # kit's global setup prepares and starts one run per shard.
   e2e:
     needs: select
     if: needs.select.outputs.e2e != 'none'
@@ -218,7 +218,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(needs.select.outputs.e2e == 'full' && '[1, 2]' || '[1]') }}
+        shard: ${{ fromJSON(needs.select.outputs.e2e == 'full' && '[1, 2, 3]' || '[1, 2]') }}
     env:
       E2E: ${{ needs.select.outputs.e2e }}
     steps:
@@ -256,9 +256,9 @@ jobs:
           echo "::warning::Chromium's system packages did not install: installing the browser alone"
           pnpm exec playwright install --only-shell chromium
       - if: env.E2E == 'smoke'
-        run: pnpm e2e --grep @smoke
+        run: pnpm e2e --grep @smoke --shard=${{ matrix.shard }}/${{ strategy.job-total }}
       - if: env.E2E == 'full'
-        run: pnpm e2e --shard=${{ matrix.shard }}/2 --reporter=blob
+        run: pnpm e2e --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=blob
         env:
           PLAYWRIGHT_BLOB_OUTPUT_DIR: e2e/blob-report
       # The journeys' types come from the declarations @antelopejs/dms/e2e publishes.
