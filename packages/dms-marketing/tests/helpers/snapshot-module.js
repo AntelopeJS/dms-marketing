@@ -18,6 +18,7 @@ const PURE_PARTS = path.join(__dirname, "../../static/snapshot/pure-parts.ts");
 
 /**
  * @typedef {object} SnapshotModule
+ * @property {(value: string, base: string) => string} absolutizeSrcset
  * @property {(
  *   root: { scrollWidth: number, scrollHeight: number },
  *   scrollRoot: { scrollHeight: number, clientHeight: number } | null,

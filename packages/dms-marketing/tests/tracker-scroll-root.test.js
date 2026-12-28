@@ -6,6 +6,8 @@ const test = it;
 const ORIGIN = "https://dms.example.com";
 const WIDTH = 1440;
 const HEIGHT = 900;
+/** A colon or a slash a browser refuses in the selector of an id or a class. */
+const UNESCAPED = /(?<!\\)[:/]/;
 
 /**
  * @typedef {object} Box
@@ -153,6 +155,10 @@ function loadTracker(page) {
     location: { origin: ORIGIN, pathname: "/dashboard", search: "" },
     history: { pushState() {}, replaceState() {} },
     screen: { width: WIDTH, height: HEIGHT },
+    CSS: {
+      /** @param {string} value */
+      escape: (value) => value.replaceAll(/[:/]/g, String.raw`\$&`),
+    },
     innerWidth: WIDTH,
     innerHeight: HEIGHT,
     scrollX: 0,
@@ -189,7 +195,13 @@ function loadTracker(page) {
         const name = selector.slice(1, -1);
         return all.find((node) => node.hasAttribute(name)) ?? null;
       },
-      querySelectorAll: () => [page.button],
+      /** @param {string} selector */
+      querySelectorAll: (selector) => {
+        if (UNESCAPED.test(selector)) {
+          throw new SyntaxError(`${selector} is not a valid selector`);
+        }
+        return [page.button];
+      },
     },
     Blob: class {
       /** @param {string[]} parts */
@@ -273,6 +285,17 @@ test("a click's document fraction is taken in the unrolled content", () => {
   assert.equal(click.dy, Number((1500 / 2670).toFixed(4)));
   assert.equal(click.y, Number((500 / HEIGHT).toFixed(4)));
   assert.equal(click.selector, "div>div>button");
+});
+
+test("a click keeps its anchor when an id or a class needs escaping", () => {
+  const page = shell();
+  page.panel.id = ":r0:";
+  page.button.classList = ["md:flex", "w-1/2"];
+  const tracker = loadTracker(page);
+  tracker.click(page.button, 325, 490);
+  const [click] = tracker.sent("click");
+  assert.equal(click.selector, String.raw`#\:r0\:>button.md\:flex.w-1\/2`);
+  assert.deepEqual([click.ox, click.oy, click.nth], [0.25, 0.25, 0]);
 });
 
 test("a header click above the panel is not shifted by its scroll", () => {

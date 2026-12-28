@@ -2,6 +2,11 @@ const OPAQUE_URL_PATTERN = /^(#|data:|blob:|about:)/i;
 const SCRIPT_URL_PATTERN = /^javascript:/i;
 const CSS_URL_PATTERN =
   /url\(\s*(?:"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)'|([^'")]*))\s*\)/g;
+/**
+ * A candidate of a `srcset`: its URL runs to the next whitespace, so a comma
+ * inside it is its own and only the ones that end it separate candidates.
+ */
+const SRCSET_CANDIDATE_PATTERN = /([^\s,](?:\S*[^\s,])?)([^,]*)/g;
 const CSS_IMPORT_PATTERN = /@import\s+(['"])([^'"]+)\1/g;
 
 /**
@@ -43,13 +48,13 @@ export function withoutQuery(url: string, masked: boolean): string {
 }
 
 export function absolutizeSrcset(value: string, base: string): string {
-  return value
-    .split(",")
-    .map((candidate) => {
-      const [url, ...descriptors] = candidate.trim().split(/\s+/);
-      const absolute = url ? absoluteUrl(url, base) : null;
-      return absolute ? [absolute, ...descriptors].join(" ") : "";
-    })
+  return Array.from(
+    value.matchAll(SRCSET_CANDIDATE_PATTERN),
+    ([, url = "", descriptor = ""]) => {
+      const absolute = absoluteUrl(url, base);
+      return absolute ? `${absolute} ${descriptor.trim()}`.trim() : "";
+    },
+  )
     .filter(Boolean)
     .join(", ");
 }

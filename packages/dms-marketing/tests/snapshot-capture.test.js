@@ -14,6 +14,7 @@ const {
   textsOf,
 } = require("./helpers/stylesheets");
 const {
+  absolutizeSrcset,
   contentSize,
   createStyleCollector,
   splitSelectorList,
@@ -230,6 +231,26 @@ test("a quoted CSS URL is read to its closing quote", () => {
   const [css] = finish();
   assert.ok(css.includes(svg));
   assert.ok(css.includes(`url("${new URL("/img/photo (1).png", BASE).href}")`));
+});
+
+test("a comma inside a srcset URL belongs to the URL", () => {
+  const base = "https://shop.example.com/a/";
+  for (const [srcset, expected] of [
+    [
+      "/w_400,h_300/hat.jpg 1x, /w_800,h_600/hat.jpg 2x",
+      "https://shop.example.com/w_400,h_300/hat.jpg 1x, https://shop.example.com/w_800,h_600/hat.jpg 2x",
+    ],
+    [
+      "data:image/gif;base64,R0lGODlh 1x,hat.jpg 2x",
+      "data:image/gif;base64,R0lGODlh 1x, https://shop.example.com/a/hat.jpg 2x",
+    ],
+    [
+      "hat.jpg, javascript:alert(1) 2x,\n hat-3.jpg  3x ,",
+      "https://shop.example.com/a/hat.jpg, https://shop.example.com/a/hat-3.jpg 3x",
+    ],
+  ]) {
+    assert.equal(absolutizeSrcset(srcset, base), expected);
+  }
 });
 
 test("an imported stylesheet stays in the layer it is imported in", () => {
