@@ -27,9 +27,38 @@ async function storedEvents(tenantId, query) {
   return pages.flat();
 }
 
+/** @typedef {{ ns: string, docsExamined: number, command: import("mongodb").Document }} ProfiledRead */
+
+/**
+ * The reads of the raw events that `work` made, as MongoDB profiled them.
+ * @param {import("mongodb").Db} db
+ * @param {() => Promise<unknown>} work
+ * @returns {Promise<ProfiledRead[]>}
+ */
+async function profiledReads(db, work) {
+  /** @type {import("mongodb").Collection<ProfiledRead>} */
+  const profile = db.collection("system.profile");
+  await db.command({ profile: 2 });
+  try {
+    await work();
+  } finally {
+    await db.command({ profile: 0 });
+  }
+  const { namespace } = db.collection(EVENTS_COLLECTION);
+  const reads = await profile.find({ ns: namespace }).toArray();
+  await profile.drop();
+  return reads;
+}
+
 /** @param {string} websiteId */
 function ofWebsite(websiteId) {
   return { field: "websiteId", op: "eq", value: websiteId };
 }
 
-module.exports = { EVENTS_COLLECTION, eventStream, ofWebsite, storedEvents };
+module.exports = {
+  EVENTS_COLLECTION,
+  eventStream,
+  ofWebsite,
+  profiledReads,
+  storedEvents,
+};

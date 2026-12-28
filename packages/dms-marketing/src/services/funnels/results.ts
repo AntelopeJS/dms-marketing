@@ -183,17 +183,21 @@ async function tallyEvents(
  * The results of funnels of one website over one period, in their order. They
  * share the exports of its events. Pass no started split:
  * {@link funnelResultsIn} reads it over its own runs.
+ *
+ * `computation.events` is the exact number of events of the period. With
+ * `countLimit` it stops there, so a limit of 1 only tells whether there is one.
  */
 export async function periodResults(
   funnels: readonly ReadableFunnel[],
   tenantId: string,
   { since, until }: Pick<QueryWindow, "since" | "until">,
+  countLimit?: number,
 ): Promise<FunnelResults[]> {
   const [first] = funnels;
   if (!first) return [];
   const events = new MarketingEventsModel(tenantId);
   const query = { websiteIds: [first.websiteId], since, until };
-  const collected = await events.countFunnelEvents(query);
+  const collected = await events.countFunnelEvents(query, countLimit);
   const tallies = funnels.map((funnel) => new FunnelTally(funnel));
   const reads = funnels.map(({ steps }, index): SharedRead => ({
     tallies: [tallies[index]],

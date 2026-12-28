@@ -113,7 +113,10 @@ export class FunnelTally {
     };
   }
 
-  /** @param events Every event of the window, those no step matches included */
+  /**
+   * @param events How many events the window holds, those no step matches
+   * included, as far as the caller counted
+   */
   result(events: number): FunnelComputation {
     const { totalSessions, steps } = this.progressOf(this.#sessions.keys());
     return {

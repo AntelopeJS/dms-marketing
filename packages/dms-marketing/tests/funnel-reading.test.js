@@ -1,9 +1,15 @@
 const assert = require("node:assert/strict");
 const test = it;
+const { MongoClient } = require("mongodb");
+const { MarketingEventsModel } = require("../dist/db");
 const {
   experimentVerdict,
+  summarizeFunnels,
   unseenStepOf,
 } = require("../dist/services/funnel-report");
+const { MS_PER_DAY } = require("../dist/types/constants");
+const { at } = require("./helpers/funnel-fixture");
+const { eventStream, profiledReads } = require("./helpers/marketing-events");
 
 /** @typedef {NonNullable<import("../dist/services/funnels/results").FunnelResults["experiment"]>["variations"][number]} Arm */
 
@@ -109,4 +115,89 @@ test("the leader is the best scored challenger, even behind the control", () => 
   assert.deepEqual(experimentVerdict(results), { kind: "loser", leader: 2 });
   Object.assign(c, { significant: false });
   assert.deepEqual(experimentVerdict(results), { kind: "flat", leader: 2 });
+});
+
+describe("the list of a site whose events match no step", () => {
+  const tenantId = "funnel-results-unmatched";
+  const websiteId = "funnel-results-unmatched-site";
+  const perWindow = 50;
+  /** @type {MongoClient | undefined} */
+  let client;
+
+  /** @param {number} minute */
+  const windowFrom = (minute) => ({
+    since: new Date(at(minute)),
+    until: new Date(at(minute + perWindow - 1)),
+    firstDay: minute,
+    lastDay: minute,
+  });
+  const ofClicks = windowFrom(0);
+  const ofPageviews = windowFrom(perWindow);
+  const ofLaterPageviews = windowFrom(2 * perWindow);
+
+  /**
+   * @param {string} name
+   * @param {ReturnType<typeof windowFrom>} window
+   * @param {ReturnType<typeof windowFrom> | null} compare
+   */
+  const list = (name, window, compare) =>
+    summarizeFunnels(
+      [
+        {
+          _id: name,
+          websiteId,
+          name,
+          steps: [
+            { kind: "url", value: "/never" },
+            { kind: "url", value: "/nor-this" },
+          ],
+          conversionWindowMs: MS_PER_DAY,
+          experiment: null,
+        },
+      ],
+      tenantId,
+      window,
+      compare,
+    );
+
+  before(async () => {
+    client = new MongoClient(process.env.TEST_MONGO_URL);
+    await client.connect();
+    await eventStream(tenantId).append(
+      Array.from({ length: 3 * perWindow }, (_, index) => ({
+        websiteId,
+        timestamp: new Date(at(index)),
+        day: Math.floor(at(index) / MS_PER_DAY) * MS_PER_DAY,
+        kind: index < perWindow ? "click" : "pageview",
+        sessionId: `visit-${index}`,
+        visitorId: `visit-${index}`,
+        url: "/other",
+      })),
+    );
+  });
+
+  after(async () => {
+    await new MarketingEventsModel(tenantId).deleteByWebsite(websiteId);
+    await client?.close();
+  });
+
+  test("looks for one event per window instead of counting them all", async () => {
+    const reads = await profiledReads(client.db("marketing_retention"), () =>
+      list("examined", ofLaterPageviews, ofPageviews),
+    );
+    const counts = reads.filter(({ command }) =>
+      command.pipeline?.some((stage) => "$group" in stage),
+    );
+    assert.deepEqual(
+      counts.map((read) => read.docsExamined),
+      [1, 1],
+    );
+  });
+
+  test("names the first unseen step over pageviews, and none over clicks alone", async () => {
+    const [visited] = await list("visited", ofPageviews, null);
+    assert.equal(visited.unseenStep, "/never");
+    const [clicked] = await list("clicked", ofClicks, null);
+    assert.equal(clicked.unseenStep, null);
+  });
 });
