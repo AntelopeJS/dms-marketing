@@ -221,7 +221,7 @@ async function visit(websiteId) {
 describe("rows whose website does not exist", () => {
   afterEach(() => mock.restoreAll());
 
-  test("an import stops before its next batch once its workspace is deleted, and the pass deletes what a batch under way left", async () => {
+  test("an import stops before its next write once its workspace is deleted, and the pass deletes what a write under way left", async () => {
     const tenantId = await workspace("leftovers-import");
     const id = await site("leftovers-import", tenantId);
     meanwhile(MarketingSessionsModel, "insert", "before", () =>
@@ -233,7 +233,7 @@ describe("rows whose website does not exist", () => {
       /the import row is gone/,
     );
 
-    assert.deepEqual(await held(id, tenantId), { ...NOTHING, sessions: 1 });
+    assert.deepEqual(await held(id, tenantId), { ...NOTHING, sessions: 6 });
     assert.deepEqual(await pass(), []);
     assert.deepEqual(await held(id, tenantId), NOTHING);
   });

@@ -1,10 +1,25 @@
 import { randomUUID } from "node:crypto";
-import type { MarketingSessionsModel } from "@/db";
+import type { MarketingSessionsModel, SessionActivityDelta } from "@/db";
 import type { MarketingSession } from "@/db/tables/marketing_sessions.table";
 import type { DeviceInfo, UtmFields } from "@/types";
 import { SESSION_CACHE_MAX_ENTRIES } from "@/types/constants";
 import { setBounded } from "./bounded-cache";
 import { KeyedQueue } from "./keyed-queue";
+
+/**
+ * Where a batch finds its session, opens it and counts itself in: the database
+ * for live collection. Ingestion also counts the batch on the session object it
+ * was handed, so a store that keeps that object needs no read to be current.
+ */
+export interface SessionStore {
+  findLatestForVisitor(
+    websiteId: string,
+    visitorId: string,
+  ): Promise<MarketingSession | undefined>;
+  /** Answers the ids stored. */
+  insert(session: MarketingSession): Promise<string[]>;
+  recordActivity(sessionId: string, delta: SessionActivityDelta): Promise<void>;
+}
 
 export interface SessionInput {
   websiteId: string;
@@ -159,7 +174,7 @@ function cachedResolution(
 
 /** Undefined only for a batch that may not open a session and finds none. */
 export async function resolveSession(
-  model: MarketingSessionsModel,
+  model: SessionStore,
   input: SessionInput,
 ): Promise<SessionResolution | undefined> {
   const key = cacheKey(input.websiteId, input.visitorId);
@@ -171,7 +186,7 @@ export async function resolveSession(
 }
 
 async function resolveUncached(
-  model: MarketingSessionsModel,
+  model: SessionStore,
   input: SessionInput,
   key: string,
 ): Promise<SessionResolution | undefined> {
@@ -203,7 +218,7 @@ async function resolveUncached(
 }
 
 async function createSession(
-  model: MarketingSessionsModel,
+  model: SessionStore,
   input: SessionInput,
   isNewVisitor: boolean,
 ): Promise<MarketingSession> {

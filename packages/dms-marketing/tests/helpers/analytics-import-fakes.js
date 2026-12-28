@@ -99,9 +99,9 @@ function fakeSessions() {
         .sort((a, b) => b.startedAt - a.startedAt)[0];
       return row && structuredClone(row);
     },
-    /** @param {MarketingSession} session */
-    async insert(session) {
-      store.sessions.push(structuredClone(session));
+    /** @param {MarketingSession | MarketingSession[]} sessions */
+    async insert(sessions) {
+      store.sessions.push(...structuredClone([sessions].flat()));
     },
     /**
      * @param {string} id

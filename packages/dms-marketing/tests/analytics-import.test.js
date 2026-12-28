@@ -93,8 +93,11 @@ describe("an analytics import", () => {
 describe("an analytics import into a slow event store", () => {
   useFakeModels();
 
-  test("waits for one append per day, whatever the visits of that day", async () => {
+  test("waits for one write of sessions and one of events per day, whatever the visits of that day", async () => {
     const site = website("slow-store");
+    const sessions = models.GetModel(MarketingSessionsModel);
+    const inserts = mock.method(sessions, "insert");
+    const updates = mock.method(sessions, "recordActivity");
     let appends = 0;
     interceptWrites(() => {
       appends += 1;
@@ -115,7 +118,10 @@ describe("an analytics import into a slow event store", () => {
       })),
     });
     assert.equal(eventsOf(site).length, 240);
-    assert.equal(appends, 2);
+    assert.deepEqual(
+      [appends, inserts.mock.callCount(), updates.mock.callCount()],
+      [2, 2, 0],
+    );
   });
 });
 
@@ -126,17 +132,16 @@ describe("an analytics import while the modules stop", () => {
     Events.ModulesStarted.emit();
   });
 
-  function stopOnSessionWrite() {
+  /** @param {"insert" | "recordActivity"} write */
+  function stopOnSessionWrite(write) {
     const sessions = models.GetModel(MarketingSessionsModel);
-    const recordActivity = sessions.recordActivity.bind(sessions);
+    const original = sessions[write].bind(sessions);
     return mock.method(
       sessions,
-      "recordActivity",
-      /** @param {Parameters<typeof recordActivity>} args */ async (
-        ...args
-      ) => {
+      write,
+      /** @param {Parameters<typeof original>} args */ async (...args) => {
         Events.ModulesStopping.emit();
-        return recordActivity(...args);
+        return original(...args);
       },
     );
   }
@@ -166,15 +171,15 @@ describe("an analytics import while the modules stop", () => {
     const expected = await importAnalytics(batchFor(whole));
 
     const site = website("stopped");
-    const stopping = stopOnSessionWrite();
+    const stopping = stopOnSessionWrite("insert");
     await assert.rejects(
       importAnalytics(batchFor(site)),
       /failed part-way; call it again to resume: the modules are stopping/,
     );
     stopping.mock.restore();
     const opened = store().sessions.filter((s) => s.websiteId === site._id);
-    assert.ok(opened.length > 0);
-    assert.ok(opened.length < 12);
+    assert.equal(opened.length, 12);
+    assert.equal(eventsOf(site).length, 0);
     assert.ok(opened.every((s) => s.startedAt.getTime() < at(1, 0, 0)));
 
     Events.ModulesStarted.emit();
@@ -196,7 +201,7 @@ describe("an analytics import while the modules stop", () => {
 
   test("stops between the batches of one visitor's day", async () => {
     const site = website("busy");
-    const stopping = stopOnSessionWrite();
+    const stopping = stopOnSessionWrite("recordActivity");
     await assert.rejects(
       importAnalytics({
         tenantId: "default",
@@ -207,7 +212,7 @@ describe("an analytics import while the modules stop", () => {
             visitor: "busy",
             events: Array.from({ length: 100 }, (_, minute) => ({
               kind: "pageview",
-              at: at(0, 10, minute),
+              at: at(0, 23, 59 + minute),
               url: `${ORIGIN}/`,
             })),
           },
