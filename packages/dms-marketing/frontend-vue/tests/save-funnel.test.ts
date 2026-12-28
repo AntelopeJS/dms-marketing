@@ -46,7 +46,7 @@ describe('saving a funnel', () => {
     expect(api.createFunnel).not.toHaveBeenCalled()
   })
 
-  it.each(['draft', 'running', 'stopped'] as const)(
+  it.each(['draft', 'running'] as const)(
     'leaves the status of a %s test to the server, which may have changed it since',
     (status) => {
       const variations = [

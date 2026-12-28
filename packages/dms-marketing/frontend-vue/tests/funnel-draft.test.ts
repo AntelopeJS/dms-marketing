@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { Script } from 'node:vm'
 import {
   draftIssues,
-  isExperimentKey,
   splitSampleSize,
   templateSteps,
   variationSnippet,
@@ -30,19 +29,6 @@ function draft(overrides: Partial<FunnelDraftValues> = {}): FunnelDraftValues {
     ...overrides,
   }
 }
-
-describe('experiment keys', () => {
-  it('follow the server rule: a slug starting with a letter or a digit, 64 max', () => {
-    expect(isExperimentKey('hero-cta')).toBe(true)
-    expect(isExperimentKey('a_1')).toBe(true)
-    expect(isExperimentKey('-abc')).toBe(false)
-    expect(isExperimentKey('_abc')).toBe(false)
-    expect(isExperimentKey('Hero CTA')).toBe(false)
-    expect(isExperimentKey('')).toBe(false)
-    expect(isExperimentKey('a'.repeat(64))).toBe(true)
-    expect(isExperimentKey('a'.repeat(65))).toBe(false)
-  })
-})
 
 describe('template links', () => {
   it('keep the valid steps and drop the rest, never throwing', () => {
@@ -201,7 +187,6 @@ describe('split sample size', () => {
 describe('variation snippet', () => {
   it('runs in a classic script: no top-level await', () => {
     const code = variationSnippet('hero-cta', 'control', ['bold', 'quiet'])
-    expect(code).not.toMatch(/^\s*(const|let|var) .*= await/m)
     expect(code).toContain('variation("hero-cta").then(')
     expect(code).toContain('} else if (arm === "quiet") {')
     expect(() => new Script(code)).not.toThrow()

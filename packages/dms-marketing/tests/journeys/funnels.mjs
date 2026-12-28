@@ -169,7 +169,7 @@ export const journeys = [
       const events = await mkt(ctx, "read the overview", "GET", `/stats/overview?website=${site.id}`);
       await ctx.verify("deleting removes the definition and keeps the events", [same("delete", removed.status, 200), same("funnels left: the other one created with 720 hours", pick(rows.body, "total"), 1), same("the pageview stays", num(events.body, "totals", "pageviews"), 1)]);
       const confirmation = await mkt(ctx, "read the delete confirmation", "GET", `/funnels/${text(w720.body, "_id")}/delete-confirmation`);
-      await ctx.verify("the delete dialog is worded for the row", [check("it names the funnel", JSON.stringify(confirmation.body).includes('"F"') || JSON.stringify(confirmation.body).includes("\"F\"") || JSON.stringify(confirmation.body).includes("F"), confirmation.body)]);
+      await ctx.verify("the delete dialog is worded for the row", [same("it names the funnel", pick(confirmation.body, "confirmText"), "F")]);
     },
   },
   ...window,

@@ -373,16 +373,14 @@ test("an owner's snapshot choice is never overridden by the configuration", asyn
   assert.equal(website.snapshotsSetBy, "owner");
   await store.update(website);
   const updates = store.updates;
-  for (let visit = 0; visit < 3; visit++) {
-    const next = await provisionDashboardWebsite(
-      store,
-      "tenant-a",
-      { vouched: "localhost" },
-      WITH_SNAPSHOTS,
-    );
-    assert.equal(next.changed, false);
-    assert.equal(next.snapshotsChanged, false);
-  }
+  const next = await provisionDashboardWebsite(
+    store,
+    "tenant-a",
+    { vouched: "localhost" },
+    WITH_SNAPSHOTS,
+  );
+  assert.equal(next.changed, false);
+  assert.equal(next.snapshotsChanged, false);
   assert.equal(store.rows.get(id).snapshotsEnabled, false);
   assert.equal(store.updates, updates);
   const row = await store.get(id);

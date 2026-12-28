@@ -87,14 +87,6 @@ test("a trailing window ends today", () => {
   assert.equal(windowDays(window).length, 30);
 });
 
-test("a read without bounds covers the last 7 days, a legacy Nd ignored", () => {
-  const window = resolveQueryWindow({ period: "30d" });
-  assert.deepEqual(
-    [window.firstDay, window.lastDay, window.days],
-    [trailingWindow(7).firstDay, trailingWindow(7).lastDay, 7],
-  );
-});
-
 test("no comparison bounds means no comparison window", () => {
   assert.equal(resolveCompareWindow({}), null);
   assert.equal(

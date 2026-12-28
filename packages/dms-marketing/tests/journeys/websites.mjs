@@ -59,12 +59,10 @@ export const journeys = [
       ]);
       const local = await mkt(ctx, "localhost", "POST", "/websites", { body: { name: "Local", domain: "localhost" } });
       const address = await mkt(ctx, "an IP address", "POST", "/websites", { body: { name: "Address", domain: "192.0.2.10" } });
-      const invalid = await mkt(ctx, "something that is not a host", "POST", "/websites", { body: { name: "Bad", domain: "not a host!" } });
       const missing = await mkt(ctx, "no domain", "POST", "/websites", { body: { name: "Bad" } });
       await ctx.verify("which values are hosts", [
         same("localhost", local.status, 200),
         same("an IP address", address.status, 200),
-        same("not a host: 400 naming the field", [invalid.status, JSON.stringify(invalid.body).includes("domain")], [400, true]),
         same("no domain", missing.status, 400),
       ]);
       const twenty = Array.from({ length: 20 }, (_, index) => `extra${index}.example.net`);

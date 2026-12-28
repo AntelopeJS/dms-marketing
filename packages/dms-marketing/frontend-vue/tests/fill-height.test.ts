@@ -16,7 +16,6 @@ describe('the height the pages panes fill', () => {
       fillHeight({ viewHeight, top: 274, trailing: 37 })
     expect(at(900)).toBe(589)
     expect(at(1100)).toBe(789)
-    expect(at(900)).toBe(589)
   })
 
   it('stops shrinking at its floor', () => {

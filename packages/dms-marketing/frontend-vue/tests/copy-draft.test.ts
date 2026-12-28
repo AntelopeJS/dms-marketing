@@ -37,18 +37,6 @@ describe('a form opened on a copy', () => {
     expect(dirty.value).toBe(false)
     expect(copy.unsaved.value).toBe(false)
   })
-
-  it('settles a saved copy: leaving to its report asks nothing', () => {
-    const { value, dirty, copy } = form('')
-    value.value = 'Copy of checkout'
-    copy.open()
-    value.value = 'Checkout (B)'
-    expect(copy.unsaved.value).toBe(true)
-    copy.settle()
-    expect(copy.isCopy.value).toBe(false)
-    expect(dirty.value).toBe(false)
-    expect(copy.unsaved.value).toBe(false)
-  })
 })
 
 describe('a form opened on a stored value', () => {

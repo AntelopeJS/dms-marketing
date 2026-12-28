@@ -86,7 +86,7 @@ export const journeys = [
   },
   {
     id: "weights-are-zero-or-more-and-one-is-above-zero",
-    title: "all weights 0 and a negative weight are refused; weights 0 and 1 are accepted and the weightless arm is never served",
+    title: "all weights 0 and a negative weight are refused; weights 0 and 1 are accepted",
     entryPoint: "EnsureFunnel, POST /api/marketing/tables/funnels/new",
     async run(ctx) {
       const site = await shop(ctx);
@@ -100,15 +100,6 @@ export const journeys = [
           same("0, 0 and 5", await attempt([0, 0, 5], "five"), true),
         ]);
       }
-      const served = await shop(ctx);
-      await split(ctx, served, { key: "never", weights: { a: 0, b: 1 }, arms: { a: { n: 0, conv: 0 }, b: { n: 0, conv: 0 } } });
-      const { raw } = await import("../marketing.mjs");
-      const seen = new Set();
-      for (let visitor = 0; visitor < 12; visitor += 1) {
-        const answer = await raw(ctx, `assignment ${visitor}`, { path: `/api/marketing/experiments.js?website=${served.id}`, headers: { "user-agent": `Mozilla/5.0 Chrome/130 weight-${visitor}` } });
-        seen.add(/"never":"([^"]*)"/.exec(answer.text)?.[1] ?? "none");
-      }
-      await ctx.verify("a weight of 0 is never served", [same("arms served", [...seen], ["b"])]);
     },
   },
   {

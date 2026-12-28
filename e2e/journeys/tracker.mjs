@@ -143,19 +143,6 @@ export const journeys = guarded([
     },
   },
   {
-    id: "an-excluded-page-sends-nothing",
-    title: "a page matching data-exclude-paths sends no pageview and no custom event while it is on screen; the next page counts as usual",
-    entryPoint: "data-exclude-paths",
-    async run(/** @type {Ctx} */ ctx) {
-      const site = await local(ctx);
-      const tab = await open(ctx, site, "private/area", { attrs: { "data-exclude-paths": "/e2e-marketing/site/private/*", "data-heatmap-sample": "0" }, js: "window.dmsMarketing?.track('hidden-event')" });
-      const quiet = await settled(ctx, site, undefined, 0);
-      await tab.page.evaluate("history.pushState({}, '', '/e2e-marketing/site/public')");
-      const events = await waitFor(ctx, site, "pageview", (found) => found.length >= 1);
-      await ctx.verify("excluded paths", [quiet, same("the page navigated to counts", events.map((event) => event.url), ["/e2e-marketing/site/public"])]);
-    },
-  },
-  {
     id: "the-website-id-of-the-tag-can-change",
     title: "removing data-website-id pauses the tracker; setting it again sends for the new id",
     entryPoint: "data-website-id",

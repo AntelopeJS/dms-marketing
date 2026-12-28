@@ -230,9 +230,7 @@ describe("the Websites table", () => {
       cards.options.card.component.componentName,
       "DmsMarketingWebsiteCard",
     );
-    if ("minWidth" in cards.options.card) {
-      assert.equal(cards.options.card.minWidth, "500px");
-    }
+    assert.equal(cards.options.card.minWidth, "500px");
     assert.equal(options.rowClick, "single");
   });
 
