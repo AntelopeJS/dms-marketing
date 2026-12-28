@@ -40,6 +40,16 @@ export class PageSnapshotsModel extends BasicDataModel(
   }
 
   /**
+   * What the negotiation needs of one capture, without its document. No row
+   * is `undefined` or `null`, depending on the database: test truthiness.
+   */
+  async getCaptureState(
+    id: string,
+  ): Promise<Pick<PageSnapshot, "capturedAt" | "scrollRoot"> | undefined> {
+    return this.table.get(id).pluck("capturedAt", "scrollRoot").run();
+  }
+
+  /**
    * Every capture of one site without its document — what the pages list
    * tells per path, in one read. `documentWidth` is 0 on an oversize report.
    */

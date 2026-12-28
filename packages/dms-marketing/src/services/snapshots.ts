@@ -85,7 +85,10 @@ async function captureStateOf(
   if (cached) {
     return cached.value;
   }
-  const row = await GetModel(PageSnapshotsModel, website.tenantId).get(id);
+  const row = await GetModel(
+    PageSnapshotsModel,
+    website.tenantId,
+  ).getCaptureState(id);
   const state = row
     ? {
         capturedAt: row.capturedAt.getTime(),

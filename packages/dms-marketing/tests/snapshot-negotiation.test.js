@@ -3,6 +3,8 @@ const { mock } = require("node:test");
 const test = it;
 const models = require("@antelopejs/interface-database-decorators/model");
 const { EnsureWebsite } = require("@antelopejs/interface-dms-marketing");
+const { internal } = require("@antelopejs/interface-mongodb");
+const { z } = require("zod");
 const { setConfig } = require("../dist/config");
 const { PageSnapshotsModel, snapshotId, WebsitesModel } = require("../dist/db");
 const sessionize = require("../dist/services/sessionize");
@@ -10,6 +12,7 @@ const { resetHeatmap } = require("../dist/services/heatmap");
 const { pruneSnapshots } = require("../dist/services/prune");
 const {
   deleteSnapshots,
+  forgetCaptureTimes,
   storeSnapshot,
   summarizeSnapshots,
   wantsSnapshot,
@@ -32,6 +35,9 @@ const TENANT = "default";
 const SITE = "snapshot-negotiation";
 const HOST = "negotiation-test.example.com";
 const DESKTOP = 1280;
+const RowsReply = z.object({
+  cursor: z.object({ firstBatch: z.array(z.record(z.string(), z.unknown())) }),
+});
 
 /** @returns {Promise<Website>} */
 async function website() {
@@ -85,6 +91,28 @@ async function upload(site, path, visitor, token) {
 }
 
 /**
+ * The rows MongoDB sends back while `work` runs.
+ * @param {() => Promise<void>} work
+ */
+async function rowsSentBy(work) {
+  /** @type {Record<string, unknown>[]} */
+  const rows = [];
+  /** @param {import("mongodb").CommandSucceededEvent} event */
+  const record = ({ reply }) => {
+    const { data } = RowsReply.safeParse(reply);
+    rows.push(...(data?.cursor.firstBatch ?? []));
+  };
+  const client = await internal.client;
+  client.on("commandSucceeded", record);
+  try {
+    await work();
+  } finally {
+    client.off("commandSucceeded", record);
+  }
+  return rows;
+}
+
+/**
  * Lets the clock run on by `ms`, the database untouched.
  * @param {number} ms
  */
@@ -121,6 +149,20 @@ describe("the snapshot negotiation", () => {
     await captured(site, "/marked");
     const row = await snapshots().get(snapshotId(SITE, "desktop", "/marked"));
     assert.equal(row.scrollRoot, true);
+  });
+
+  test("leaves a stored page's document in the database", async () => {
+    const site = await website();
+    await captured(site, "/stored");
+    forgetCaptureTimes();
+    const sent = await rowsSentBy(async () => {
+      const token = await wantsSnapshot(site, "/stored", DESKTOP, "next");
+      assert.equal(token, undefined);
+    });
+    const id = snapshotId(SITE, "desktop", "/stored");
+    const reads = sent.filter((row) => row._id === id);
+    assert.equal(reads.length, 1);
+    assert.ok(!("html" in reads[0]));
   });
 
   test("notices within its cache TTL a snapshot deleted by another instance", async () => {
