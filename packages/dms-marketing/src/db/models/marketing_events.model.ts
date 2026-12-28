@@ -323,15 +323,19 @@ export class MarketingEventsModel {
     return covered;
   }
 
-  /** The pageviews and custom events of the window. */
-  async countFunnelEvents(query: WebsitesWindow): Promise<number> {
-    return this.events.count(
-      within(query, {
+  /** The pageviews and custom events of the window. Counting stops at `limit`. */
+  async countFunnelEvents(
+    query: WebsitesWindow,
+    limit?: number,
+  ): Promise<number> {
+    return this.events.count({
+      ...within(query, {
         field: "kind",
         op: "in",
         value: ["pageview", "custom"] satisfies EventKind[],
       }),
-    );
+      limit,
+    });
   }
 
   /**

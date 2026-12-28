@@ -289,6 +289,8 @@ function summaryKey(
   ]);
 }
 
+const EVENTS_PROVING_TRAFFIC = 1;
+
 /**
  * The rows of the list, in the order of `funnels`, all of one website.
  * `compare` is the comparison window, already dropped by the caller when raw
@@ -307,8 +309,10 @@ export function summarizeFunnels(
   const inPeriod = wanted.flatMap(({ funnel, cached }) =>
     !cached && readsPeriod(funnel) ? [funnel] : [],
   );
-  const current = periodResults(inPeriod, tenantId, window);
-  const previous = compare && periodResults(inPeriod, tenantId, compare);
+  const resultsOver = (period: QueryWindow) =>
+    periodResults(inPeriod, tenantId, period, EVENTS_PROVING_TRAFFIC);
+  const current = resultsOver(window);
+  const previous = compare && resultsOver(compare);
   const summarize = async (funnel: Funnel) => {
     const index = inPeriod.indexOf(funnel);
     if (index === -1) {
