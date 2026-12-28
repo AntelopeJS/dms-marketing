@@ -1,5 +1,6 @@
 const assert = require("node:assert/strict");
 const { mock } = require("node:test");
+const { gzipSync } = require("node:zlib");
 const test = it;
 const { Schema } = require("@antelopejs/interface-database/schema");
 const {
@@ -26,7 +27,10 @@ const {
   pageSnapshotsTableName,
 } = require("../dist/db/tables/page_snapshots.table");
 const { trailingWindow } = require("../dist/services/period");
-const { summarizeSnapshots } = require("../dist/services/snapshots");
+const {
+  readPageSnapshot,
+  summarizeSnapshots,
+} = require("../dist/services/snapshots");
 const { SNAPSHOT_LAYOUTS } = require("../dist/types");
 const { clickDataSchema } = require("../dist/types/events");
 const {
@@ -46,6 +50,7 @@ const SCHEMA = "heatmap_counts_test";
 const TENANT = "heatmap-counts-tenant";
 const SITE = "site-a";
 const OTHER_SITE = "site-b";
+const CAPTURED_AT = new Date("2026-01-02T03:04:05.678Z");
 /** @type {MongoClient | undefined} */
 let client;
 /** @type {ReturnType<MongoClient["db"]>} */
@@ -96,6 +101,22 @@ function event(id, kind, url, extra = {}) {
  */
 function snapshot(id, url, websiteId = SITE) {
   return { _id: id, _instance: TENANT, websiteId, url, capturedAt: new Date() };
+}
+
+/**
+ * @param {string} url
+ * @param {import("../dist/types").SnapshotLayout} layout
+ * @param {string} [html] Empty for an oversize report
+ * @param {string} [websiteId]
+ */
+function capture(url, layout, html = `<p>${layout}</p>`, websiteId = SITE) {
+  return {
+    ...snapshot(snapshotId(websiteId, layout, url), url, websiteId),
+    layout,
+    capturedAt: CAPTURED_AT,
+    documentWidth: html ? 1280 : 0,
+    html: html && gzipSync(html).toString("base64"),
+  };
 }
 
 before(async () => {
@@ -156,53 +177,46 @@ test("a page reset deletes exactly what its dialog counted", async () => {
   assert.deepEqual(await resetHeatmap(TENANT, SITE), site);
 });
 
-test("the captures of one path are read without the other captures of the site", async () => {
+test("a preview reads the one document it shows, else the captures of its path alone", async () => {
   await useHeatmapModels();
-  const paths = ["/a", "/b", "/c", "/d"];
-  await snapshots().insertMany(
-    paths.flatMap((url) =>
-      SNAPSHOT_LAYOUTS.map((layout) => ({
-        ...snapshot(snapshotId(SITE, layout, url), url),
-        layout,
-      })),
-    ),
-  );
-  /** @type {import("mongodb").Collection<{ ns: string; docsExamined: number }>} */
-  const profile = db.collection("system.profile");
-  await db.command({ profile: 2 });
-  let captures;
-  try {
-    captures = await new PageSnapshotsModel(instance).getByPath(SITE, "/a");
-  } finally {
-    await db.command({ profile: 0 });
-  }
-  const reads = await profile.find({ ns: snapshots().namespace }).toArray();
-  await profile.drop();
+  await snapshots().insertMany([
+    ...SNAPSHOT_LAYOUTS.map((layout) => capture("/a", layout)),
+    capture("/b", "desktop"),
+    capture("/b", "tablet"),
+    capture("/b", "phone", ""),
+  ]);
+  let shown;
+  let standIn;
+  const readPreviews = async () => {
+    shown = await readPageSnapshot(TENANT, SITE, "/a", "phone");
+    standIn = await readPageSnapshot(TENANT, SITE, "/b", "phone");
+  };
+  const { collectionName } = snapshots();
+  const reads = await profiledReads(db, readPreviews, collectionName);
 
   assert.deepEqual(
-    new Set(captures.map((capture) => capture._id)),
-    new Set(SNAPSHOT_LAYOUTS.map((layout) => snapshotId(SITE, layout, "/a"))),
+    [shown.layout, shown.exact, shown.html, shown.capturedAt],
+    ["phone", true, "<p>phone</p>", CAPTURED_AT.getTime()],
+  );
+  assert.deepEqual(
+    [standIn.layout, standIn.exact, standIn.html],
+    ["tablet", false, "<p>tablet</p>"],
   );
   assert.deepEqual(
     reads.map((read) => read.docsExamined),
-    [SNAPSHOT_LAYOUTS.length],
+    [1, 1, SNAPSHOT_LAYOUTS.length],
   );
 });
 
 test("the pages list summarizes the captures of one website without loading a stored page", async () => {
   await useHeatmapModels();
   const paths = Array.from({ length: 40 }, (_, index) => `/page-${index}`);
-  const capturedAt = new Date("2026-01-01T00:00:00.000Z");
   await snapshots().insertMany(
     [SITE, OTHER_SITE].flatMap((websiteId) =>
       paths.flatMap((url) =>
-        SNAPSHOT_LAYOUTS.map((layout) => ({
-          ...snapshot(snapshotId(websiteId, layout, url), url, websiteId),
-          layout,
-          documentWidth: 1280,
-          capturedAt,
-          html: "stored page",
-        })),
+        SNAPSHOT_LAYOUTS.map((layout) =>
+          capture(url, layout, undefined, websiteId),
+        ),
       ),
     ),
   );
@@ -216,23 +230,29 @@ test("the pages list summarizes the captures of one website without loading a st
     snapshots().collectionName,
   );
 
-  assert.deepEqual(
-    summaries,
-    new Map(
-      paths.map((url) => [
-        url,
-        {
-          capturedAt: capturedAt.getTime(),
-          layouts: [...SNAPSHOT_LAYOUTS],
-          tooHeavy: false,
-        },
-      ]),
-    ),
-  );
+  const summary = {
+    capturedAt: CAPTURED_AT.getTime(),
+    layouts: [...SNAPSHOT_LAYOUTS],
+    tooHeavy: false,
+  };
+  assert.deepEqual(summaries, new Map(paths.map((url) => [url, summary])));
   assert.deepEqual(
     new Set(reads.map((read) => read.docsExamined)),
     new Set([0]),
   );
+});
+
+test("a preview falls back to the wider neighbour, and to its own oversize report", async () => {
+  await useHeatmapModels();
+  await snapshots().insertMany([
+    capture("/tie", "phone"),
+    capture("/tie", "desktop"),
+    ...SNAPSHOT_LAYOUTS.map((layout) => capture("/heavy", layout, "")),
+  ]);
+  const tie = await readPageSnapshot(TENANT, SITE, "/tie", "tablet");
+  assert.deepEqual([tie.layout, tie.exact], ["desktop", false]);
+  const heavy = await readPageSnapshot(TENANT, SITE, "/heavy", "tablet");
+  assert.deepEqual([heavy.layout, heavy.html], ["tablet", null]);
 });
 
 test("page activity counts clicks per path, and reads the declared rate", async () => {
