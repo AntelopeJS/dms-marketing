@@ -9,3 +9,4 @@ export { isTransientOverlay } from "./overlays";
 export { splitSelectorList, testedSelector } from "./selectors";
 export { createStyleCollector } from "./style-collector";
 export { styleText } from "./text";
+export { absolutizeSrcset } from "./urls";

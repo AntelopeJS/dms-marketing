@@ -30,10 +30,13 @@ function shortSelector(element: Element): string {
   let node: Element | null = element;
   for (let depth = 0; node && depth < SELECTOR_DEPTH; depth++) {
     if (node.id) {
-      parts.unshift(`#${node.id}`);
+      parts.unshift(`#${CSS.escape(node.id)}`);
       break;
     }
-    const classes = Array.from(node.classList).slice(0, 2).join(".");
+    const classes = Array.from(node.classList)
+      .slice(0, 2)
+      .map((name) => CSS.escape(name))
+      .join(".");
     parts.unshift(classes ? `${node.localName}.${classes}` : node.localName);
     node = node.parentElement;
   }
