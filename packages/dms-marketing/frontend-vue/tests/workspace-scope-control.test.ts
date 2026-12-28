@@ -74,6 +74,7 @@ async function renderExplorer(): Promise<string> {
       data: ref(READS.get(path) ?? null),
       error: ref(null),
       status: ref('success'),
+      placeholder: ref(false),
       refresh: async () => {},
     }
     return {

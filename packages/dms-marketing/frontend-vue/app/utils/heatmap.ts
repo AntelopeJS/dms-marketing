@@ -1,3 +1,7 @@
+import type {
+  MarketingPageEntry,
+  MarketingPagesSort,
+} from '../composables/useMarketingApi'
 import { formatNumber } from './format'
 import type { Translate } from './translate'
 
@@ -19,6 +23,31 @@ export function normalizePagePath(typed: string): string | undefined {
   } catch {
     return undefined
   }
+}
+
+/**
+ * The pages whose path contains `term`, whatever the case, ordered as
+ * `GET /stats/pages` orders them: by the sort's metric, then by the other
+ * one, highest first, then by path in code unit order.
+ */
+export function matchingPages(
+  pages: readonly MarketingPageEntry[],
+  term: string,
+  sort: MarketingPagesSort,
+): MarketingPageEntry[] {
+  const needle = term.toLowerCase()
+  const [first, second] =
+    sort === 'clicks'
+      ? (['clicks', 'pageviews'] as const)
+      : (['pageviews', 'clicks'] as const)
+  return pages
+    .filter((page) => page.path.toLowerCase().includes(needle))
+    .sort(
+      (a, b) =>
+        b[first] - a[first] ||
+        b[second] - a[second] ||
+        (a.path < b.path ? -1 : 1),
+    )
 }
 
 /**

@@ -1,17 +1,14 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { isString } from '../utils/guards'
 import { useDmsRoute, useDmsRouter, useI18n } from '#dms/frontend-module'
 import DmsMarketingPagePreview from './PagePreview.vue'
 import type {
   MarketingPageEntry,
-  MarketingPages,
-  MarketingPagesSort,
   MarketingWebsite,
 } from '../composables/useMarketingApi'
 import {
   useDashboardWorkspaces,
-  usePageInventory,
   useWebsiteFunnels,
   useWebsites,
 } from '../composables/useMarketingReads'
@@ -22,6 +19,7 @@ import { parseFunnelStepsValue } from '../composables/useFunnelSteps'
 import { pageSnapshotBadge } from '../utils/page-snapshot'
 import { funnelStepCounts } from '../utils/step-path'
 import { useFillPanes } from '../build/composables/useFillPanes'
+import { usePagesList } from '../build/composables/usePagesList'
 import { useMarketingNow } from '../composables/useMarketingNow'
 import { normalizePagePath, selectedPageRow } from '../utils/heatmap'
 import {
@@ -55,7 +53,6 @@ const props = withDefaults(
   { periodScope: PERIOD_SCOPE, componentId: undefined, pageId: undefined },
 )
 
-const SEARCH_DEBOUNCE_MS = 300
 /** The snapshot ages of the rows move on by the minute. */
 const NOW_TICK_MS = 60_000
 const SKELETON_ROWS = 8
@@ -82,10 +79,6 @@ const pagesPeriod = computed(() =>
 
 const queryPath = () => (isString(route.query.path) ? route.query.path : '')
 const selectedPath = ref<string | undefined>(queryPath() || undefined)
-const search = ref('')
-/** The search the list is read with, once the box holds still. */
-const searchedTerm = ref('')
-const sort = ref<MarketingPagesSort>('views')
 
 /** The full row: the context carries the id, the preview needs the snapshot options. */
 const websitesRead = useWebsites()
@@ -170,16 +163,11 @@ watch(workspace, (value) => {
   }
 })
 
-const inventoryRead = usePageInventory({
+const { search, sort, inventoryRead, inventory, pages, total } = usePagesList({
   websiteId: scopedWebsiteId,
   period: pagesPeriod,
-  search: searchedTerm,
-  sort,
   workspace,
 })
-const inventory = computed(() =>
-  inventoryRead.error.value ? null : inventoryRead.data.value,
-)
 
 await workspacesRead
 
@@ -205,19 +193,6 @@ watch(websiteId, () => {
   selectedPath.value = undefined
 })
 
-let searchTimer: ReturnType<typeof setTimeout> | null = null
-watch(search, (value) => {
-  if (searchTimer) {
-    clearTimeout(searchTimer)
-  }
-  searchTimer = setTimeout(
-    () => (searchedTerm.value = value.trim()),
-    SEARCH_DEBOUNCE_MS,
-  )
-})
-onBeforeUnmount(() => searchTimer && clearTimeout(searchTimer))
-
-const pages = computed(() => inventory.value?.pages ?? [])
 const sampleRate = computed(() => inventory.value?.sampleRate ?? null)
 /** The measured sampling share as a sentence writes it: "10%", "0.4%". */
 const sampleRateLabel = computed(() => {
@@ -268,15 +243,20 @@ watch(queryPath, (path) => {
 /**
  * A first impression that shows the feature: the first page with clicks,
  * else the first page. In the browser: the list a server render hands over
- * is chosen from once mounted.
+ * is chosen from once mounted. Never from the list of the website just left,
+ * on screen until the next one is read.
  */
-function selectFirst(data: MarketingPages | null): void {
-  if (!selectedPath.value && data?.pages.length) {
-    const withClicks = data.pages.find((page) => page.clicks > 0)
-    selectPath((withClicks ?? data.pages[0])?.path, 'replace')
+function selectFirst(): void {
+  if (
+    !selectedPath.value &&
+    !inventoryRead.placeholder.value &&
+    pages.value.length
+  ) {
+    const withClicks = pages.value.find((page) => page.clicks > 0)
+    selectPath((withClicks ?? pages.value[0])?.path, 'replace')
   }
 }
-watch(inventory, selectFirst)
+watch(pages, selectFirst)
 
 const previewWrapper = ref<HTMLElement | null>(null)
 
@@ -306,8 +286,12 @@ function inspectTyped(): void {
  * preview header keeps its views.
  */
 const selectedPage = ref<MarketingPageEntry>()
-watch([pages, selectedPath], ([list, path]) => {
-  selectedPage.value = selectedPageRow(list, path, selectedPage.value)
+watch([inventory, selectedPath], ([list, path]) => {
+  selectedPage.value = selectedPageRow(
+    list?.pages ?? [],
+    path,
+    selectedPage.value,
+  )
 })
 
 /** What the list is read for, the filter aside: a change is another read. */
@@ -337,19 +321,22 @@ const usedIn = computed(() =>
  */
 const mounted = ref(!import.meta.env.SSR && !isDmsHydrating())
 if (mounted.value) {
-  selectFirst(inventory.value)
+  selectFirst()
 }
 onMounted(() => {
   mounted.value = true
-  selectFirst(inventory.value)
+  selectFirst()
   wantedWorkspace.value ||= rememberedWorkspace()
 })
 
 const countLabel = computed(() => {
   const listed = pages.value.length
-  const total = inventory.value?.total ?? listed
-  return total > listed
-    ? t('page.marketing.pages.count_of', { count: listed, total }, total)
+  return total.value > listed
+    ? t(
+        'page.marketing.pages.count_of',
+        { count: listed, total: total.value },
+        total.value,
+      )
     : t('page.marketing.pages.count', { count: listed }, listed)
 })
 
