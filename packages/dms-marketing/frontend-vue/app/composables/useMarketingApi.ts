@@ -194,8 +194,6 @@ export interface MarketingPageEntry {
   path: string
   pageviews: number
   clicks: number
-  /** Page loads sampled for clicks and scrolls, as counted. */
-  sampled: number
   /** Null for no capture; absent while the site has snapshots off (or from
    * an older backend). */
   snapshot?: MarketingPageSnapshotSummary | null
