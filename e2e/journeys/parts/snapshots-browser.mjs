@@ -13,7 +13,12 @@ const blocked = document.createElement("div");
 blocked.setAttribute("data-dms-marketing-block", ""); blocked.id = "blocked"; blocked.className = "keep-class"; blocked.textContent = "blocked content"; blocked.style.height = "30px";
 const link = document.createElement("a");
 link.href = "/elsewhere?token=abc#frag"; link.textContent = "elsewhere";
-document.getElementById("app").append(input, masked, blocked, link);
+const heavyWidget = document.createElement("x-heavy-widget");
+heavyWidget.id = "heavy-widget"; heavyWidget.textContent = "widget label";
+const inside = document.createElement("p");
+inside.hidden = true; inside.textContent = Array.from({ length: 300_000 }, () => Math.random().toString(36).slice(2)).join("");
+heavyWidget.attachShadow({ mode: "open" }).append(inside);
+document.getElementById("app").append(input, masked, blocked, link, heavyWidget);
 `;
 
 /** The tracker and the capture script in a real browser (9.tracking.md, 5.heatmaps.md). */
@@ -51,6 +56,7 @@ export const journeys = [
       await ctx.verify("the capture of the page", [
         check("a capture was stored", snapshot.html !== "", pick(snapshot.answer.body, "snapshot", "url")),
         check("the page content", snapshot.html.includes("/e2e-marketing/site/capture") && snapshot.html.includes('id="buy"'), snapshot.html.slice(0, 200)),
+        check("a shadow root heavier than an upload may be is left out, its host's own text kept", /id="heavy-widget"[^>]*>widget label</.test(snapshot.html), snapshot.html.length),
         same("the typed value never leaves the page", snapshot.html.includes("typed-secret"), false),
         same("marked text is masked, whitespace kept", [snapshot.html.includes("private words here"), /id="masked"[^>]*>\s*x{7} x{5} x{4}/.test(snapshot.html) || snapshot.html.includes("xxxxxxx")], [false, true]),
         same("a blocked element becomes an empty box that keeps its id and class", [snapshot.html.includes("blocked content"), /id="blocked"/.test(snapshot.html), /keep-class/.test(snapshot.html)], [false, true, true]),

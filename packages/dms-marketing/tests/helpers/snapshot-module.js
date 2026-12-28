@@ -5,15 +5,14 @@ const { buildSync } = require("esbuild");
 const PURE_PARTS = path.join(__dirname, "../../static/snapshot/pure-parts.ts");
 
 /**
+ * @typedef {object} Scope
+ * @property {(selector: string) => unknown} querySelector
+ * @property {(selector: string) => Iterable<{ classList: Iterable<string> }>} querySelectorAll
+ */
+
+/**
  * @typedef {object} StyleCollector
- * @property {(
- *   sheet: { cssRules: unknown },
- *   base: string,
- *   scope: {
- *     querySelector(selector: string): unknown,
- *     querySelectorAll(selector: string): Iterable<{ classList: Iterable<string> }>,
- *   },
- * ) => unknown[] | null} sheetSegments
+ * @property {(sheet: { cssRules: unknown }, base: string) => unknown[] | null} sheetSegments
  * @property {(segments: unknown[]) => unknown[]} finish
  */
 
@@ -23,7 +22,7 @@ const PURE_PARTS = path.join(__dirname, "../../static/snapshot/pure-parts.ts");
  *   root: { scrollWidth: number, scrollHeight: number },
  *   scrollRoot: { scrollHeight: number, clientHeight: number } | null,
  * ) => { width: number, height: number }} contentSize
- * @property {() => StyleCollector} createStyleCollector
+ * @property {(scope: Scope) => StyleCollector} createStyleCollector
  * @property {(list: string) => string[]} splitSelectorList
  * @property {(css: string) => string} styleText
  * @property {(selector: string) => string | null} testedSelector

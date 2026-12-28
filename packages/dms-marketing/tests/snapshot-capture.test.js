@@ -98,7 +98,7 @@ test("a class named in brackets or escaped does not drop the rule", () => {
     querySelectorAll: () => [{ classList: ["Card", "2xl:flex", "w-[1.5rem]"] }],
     querySelector: () => ({}),
   };
-  const styles = createStyleCollector();
+  const styles = createStyleCollector(root);
   const selectors = [
     ".card:not(.absent)",
     '.card[href=").absent"]',
@@ -110,7 +110,6 @@ test("a class named in brackets or escaped does not drop the rule", () => {
   const segments = styles.sheetSegments(
     sheet([...selectors, ".card .absent"].map((name) => styleRule(name))),
     BASE,
-    root,
   );
   const [css] = textsOf(styles.finish([{ segments, media: "" }]));
   assert.deepEqual(
@@ -287,13 +286,13 @@ test("the same stylesheet under another media is kept", () => {
 });
 
 test("a sheet the browser refuses to read is reported, not guessed", () => {
-  const styles = createStyleCollector();
+  const styles = createStyleCollector(scope([]));
   const refused = {
     get cssRules() {
       throw new Error("SecurityError");
     },
   };
-  assert.equal(styles.sheetSegments(refused, BASE, scope([])), null);
+  assert.equal(styles.sheetSegments(refused, BASE), null);
 });
 
 test("a serialized stylesheet opens no markup and is stored whole", () => {
