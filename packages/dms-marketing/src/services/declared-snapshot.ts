@@ -53,7 +53,7 @@ async function writeSnapshot(
   row: PageSnapshot,
 ): Promise<MarketingDeclarationStatus> {
   const model = GetModel(PageSnapshotsModel, tenantId);
-  if (await model.get(row._id)) {
+  if (await model.getCaptureState(row._id)) {
     return "kept";
   }
   if ((await model.countByWebsite(website._id)) >= MAX_SNAPSHOTS_PER_WEBSITE) {
@@ -65,7 +65,7 @@ async function writeSnapshot(
   try {
     await model.insert(row);
   } catch (err) {
-    if (!(await model.get(row._id))) {
+    if (!(await model.getCaptureState(row._id))) {
       throw err;
     }
     return "kept";
