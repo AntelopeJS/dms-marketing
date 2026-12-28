@@ -34,12 +34,6 @@ export interface CollectedSheet {
   readonly media: string;
 }
 
-/** What a scope (document, shadow root) is known to match. */
-interface ScopeMatches {
-  readonly classes: ReadonlySet<string>;
-  readonly verdictBySelectorList: Map<string, boolean>;
-}
-
 type GroupingRule = CSSRule & { readonly cssRules: CSSRuleList };
 
 function isImportRule(rule: CSSRule): rule is CSSImportRule {
@@ -110,9 +104,9 @@ function render(
 }
 
 /**
- * What the stylesheets of one capture keep, across every sheet and shadow
- * root: custom properties inherit, so a variable one sheet defines another
- * uses. Sheets are read into segments first (strings, or style rules with
+ * What the stylesheets of one capture keep, across every sheet: custom
+ * properties inherit, so a variable one sheet defines another uses. Sheets
+ * are read into segments first (strings, or style rules with
  * their custom property declarations set apart), and rendered once every
  * sheet and inline style has said which variables it needs.
  *
@@ -137,7 +131,14 @@ export class StyleCollector {
   /** Every kept value of each custom property, for the transitive pass. */
   private readonly definitions = new Map<string, string[]>();
 
-  private readonly scopes = new Map<ParentNode, ScopeMatches>();
+  private readonly classes: ReadonlySet<string>;
+
+  private readonly verdictBySelectorList = new Map<string, boolean>();
+
+  /** `scope` is what the rules are tested against: the document. */
+  constructor(private readonly scope: ParentNode) {
+    this.classes = classesIn(scope);
+  }
 
   /** Variables an inline style or an attribute refers to. */
   noteVariables(text: string): void {
@@ -145,26 +146,21 @@ export class StyleCollector {
   }
 
   /**
-   * The rules of a sheet worth keeping, as segments, tested against `scope`
-   * (the document, or the shadow root holding the sheet). Null when the
+   * The rules of a sheet worth keeping, as segments. Null when the
    * browser refuses to read them (cross-origin sheet): the caller keeps a
    * link then. Rules are read from the CSSOM, not from the element's text:
    * CSS-in-JS libraries insert theirs with `insertRule`, leaving the
    * `<style>` empty. Readable imports are inlined in place, under their
    * media.
    */
-  sheetSegments(
-    sheet: CSSStyleSheet,
-    base: string,
-    scope: ParentNode,
-  ): Segment[] | null {
+  sheetSegments(sheet: CSSStyleSheet, base: string): Segment[] | null {
     let rules: CSSRuleList;
     try {
       rules = sheet.cssRules;
     } catch {
       return null;
     }
-    return this.ruleListSegments(rules, base, scope);
+    return this.ruleListSegments(rules, base);
   }
 
   /** Each sheet's final text; empty for one already rendered under the same media. */
@@ -187,24 +183,16 @@ export class StyleCollector {
     return text;
   }
 
-  private matchesIn(scope: ParentNode): ScopeMatches {
-    let matches = this.scopes.get(scope);
-    if (!matches) {
-      matches = { classes: classesIn(scope), verdictBySelectorList: new Map() };
-      this.scopes.set(scope, matches);
-    }
-    return matches;
-  }
-
-  private ruleApplies(scope: ParentNode, selectorText: string): boolean {
-    const { classes, verdictBySelectorList } = this.matchesIn(scope);
-    let applies = verdictBySelectorList.get(selectorText);
+  private ruleApplies(selectorText: string): boolean {
+    let applies = this.verdictBySelectorList.get(selectorText);
     if (applies === undefined) {
       applies = splitSelectorList(selectorText).some((part) => {
         const tested = testedSelector(part);
-        return tested === null || matchesInScope(scope, classes, tested);
+        return (
+          tested === null || matchesInScope(this.scope, this.classes, tested)
+        );
       });
-      verdictBySelectorList.set(selectorText, applies);
+      this.verdictBySelectorList.set(selectorText, applies);
     }
     return applies;
   }
@@ -237,25 +225,17 @@ export class StyleCollector {
     return declarations.length > 0 ? { text, declarations } : text;
   }
 
-  private ruleListSegments(
-    rules: CSSRuleList,
-    base: string,
-    scope: ParentNode,
-  ): Segment[] {
+  private ruleListSegments(rules: CSSRuleList, base: string): Segment[] {
     const segments: Segment[] = [];
     for (const rule of rules) {
-      segments.push(...this.ruleSegments(rule, base, scope));
+      segments.push(...this.ruleSegments(rule, base));
     }
     return segments;
   }
 
-  private importSegments(
-    rule: CSSImportRule,
-    base: string,
-    scope: ParentNode,
-  ): Segment[] {
+  private importSegments(rule: CSSImportRule, base: string): Segment[] {
     const imported = rule.styleSheet
-      ? this.sheetSegments(rule.styleSheet, rule.styleSheet.href || base, scope)
+      ? this.sheetSegments(rule.styleSheet, rule.styleSheet.href || base)
       : null;
     if (imported === null) {
       return [this.keptText(absolutizeCss(rule.cssText, base))];
@@ -268,12 +248,8 @@ export class StyleCollector {
   }
 
   /** Nested rules included: each one only matches within (or on) an element its parent matches. */
-  private styleSegments(
-    rule: CSSStyleRule,
-    base: string,
-    scope: ParentNode,
-  ): Segment[] {
-    if (!this.ruleApplies(scope, rule.selectorText)) {
+  private styleSegments(rule: CSSStyleRule, base: string): Segment[] {
+    if (!this.ruleApplies(rule.selectorText)) {
       return [];
     }
     return rule.cssRules?.length
@@ -282,32 +258,24 @@ export class StyleCollector {
   }
 
   /** A grouping rule: its prelude is whatever precedes its block. */
-  private groupSegments(
-    rule: GroupingRule,
-    base: string,
-    scope: ParentNode,
-  ): Segment[] {
+  private groupSegments(rule: GroupingRule, base: string): Segment[] {
     const prelude = rule.cssText.slice(0, rule.cssText.indexOf("{"));
-    const inner = this.ruleListSegments(rule.cssRules, base, scope);
+    const inner = this.ruleListSegments(rule.cssRules, base);
     if (inner.length === 0 && !LAYER_PRELUDE_PATTERN.test(prelude)) {
       return [];
     }
     return [`${prelude}{`, ...inner, "}"];
   }
 
-  private ruleSegments(
-    rule: CSSRule,
-    base: string,
-    scope: ParentNode,
-  ): Segment[] {
+  private ruleSegments(rule: CSSRule, base: string): Segment[] {
     if (isImportRule(rule)) {
-      return this.importSegments(rule, base, scope);
+      return this.importSegments(rule, base);
     }
     if (isStyleRule(rule)) {
-      return this.styleSegments(rule, base, scope);
+      return this.styleSegments(rule, base);
     }
     if (holdsRules(rule)) {
-      return this.groupSegments(rule, base, scope);
+      return this.groupSegments(rule, base);
     }
     return [this.keptText(absolutizeCss(rule.cssText, base))];
   }
@@ -332,6 +300,6 @@ export class StyleCollector {
   }
 }
 
-export function createStyleCollector(): StyleCollector {
-  return new StyleCollector();
+export function createStyleCollector(scope: ParentNode): StyleCollector {
+  return new StyleCollector(scope);
 }

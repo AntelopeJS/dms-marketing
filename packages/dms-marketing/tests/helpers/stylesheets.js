@@ -121,13 +121,12 @@ function sheet(rules) {
  * @param {string[]} [media] The media attribute of each sheet.
  */
 function capture(sheets, present, throws, media = []) {
-  const styles = createStyleCollector();
-  const root = scope(present, throws);
+  const styles = createStyleCollector(scope(present, throws));
   /** @type {unknown[]} */
   const segments = [];
   for (const [index, rules] of sheets.entries()) {
     segments.push({
-      segments: styles.sheetSegments(sheet(rules), BASE, root),
+      segments: styles.sheetSegments(sheet(rules), BASE),
       media: media[index] ?? "",
     });
   }

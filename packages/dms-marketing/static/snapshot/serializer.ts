@@ -65,13 +65,6 @@ function sheetOf(element: Element): CSSStyleSheet | null {
     : null;
 }
 
-function scopeOf(element: Element): ParentNode {
-  const root = element.getRootNode();
-  return root instanceof Document || root instanceof DocumentFragment
-    ? root
-    : document;
-}
-
 function isHiddenInput(element: Element): boolean {
   return element instanceof HTMLInputElement && element.type === "hidden";
 }
@@ -129,7 +122,7 @@ function canvasDataUrl(element: HTMLCanvasElement): string {
  * attributes is escaped.
  */
 export class DocumentSerializer {
-  private readonly styles = createStyleCollector();
+  private readonly styles = createStyleCollector(document);
 
   private readonly pendingSheets: CollectedSheet[] = [];
 
@@ -177,7 +170,7 @@ export class DocumentSerializer {
       return "";
     }
     const segments = sheet
-      ? this.styles.sheetSegments(sheet, document.baseURI, scopeOf(element))
+      ? this.styles.sheetSegments(sheet, document.baseURI)
       : null;
     if (segments === null) {
       const text = element.textContent ?? "";
@@ -195,20 +188,18 @@ export class DocumentSerializer {
       return "";
     }
     const href = element.href;
-    const segments = sheet
-      ? this.styles.sheetSegments(sheet, href, scopeOf(element))
-      : null;
+    const segments = sheet ? this.styles.sheetSegments(sheet, href) : null;
     if (segments !== null) {
       return this.sheetPlaceholder(segments, mediaAttribute(element));
     }
     return `<link rel="stylesheet" href="${escapeAttribute(href)}"${mediaAttribute(element)}>`;
   }
 
-  private adoptedStyles(root: Document | ShadowRoot): string {
+  private adoptedStyles(): string {
     let out = "";
-    for (const sheet of root.adoptedStyleSheets || []) {
+    for (const sheet of document.adoptedStyleSheets || []) {
       out += this.sheetPlaceholder(
-        this.styles.sheetSegments(sheet, document.baseURI, root) || [],
+        this.styles.sheetSegments(sheet, document.baseURI) || [],
         "",
       );
     }
@@ -248,15 +239,12 @@ export class DocumentSerializer {
       return "";
     }
     let out = "";
-    if (element.shadowRoot) {
-      out += `<template shadowrootmode="open">${this.adoptedStyles(element.shadowRoot)}${this.serializeChildren(element.shadowRoot, masked)}</template>`;
-    }
     if (tag === "head") {
       out += '<meta charset="utf-8">';
     }
     out += this.serializeChildren(element, masked);
     if (tag === "head") {
-      out += this.adoptedStyles(document);
+      out += this.adoptedStyles();
     }
     return out;
   }
