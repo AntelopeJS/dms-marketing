@@ -115,10 +115,14 @@ function within(
   { websiteIds, since, until }: WebsitesWindow,
   ...filter: EventFilter[]
 ): EventMatch<MarketingEvent> {
+  const ofWebsites: EventFilter =
+    websiteIds.length === 1
+      ? ofWebsite(websiteIds[0])
+      : { field: "websiteId", op: "in", value: websiteIds };
   return {
     from: since,
     to: justAfter(until),
-    filter: [{ field: "websiteId", op: "in", value: websiteIds }, ...filter],
+    filter: [ofWebsites, ...filter],
   };
 }
 
