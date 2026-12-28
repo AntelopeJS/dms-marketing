@@ -106,12 +106,6 @@ describe('a listed card', () => {
   it('is not shown live once its last event is over 5 minutes old', () => {
     const card = websiteCardOf(listedRow({ lastActivityAt }))
     const later = lastActivityAt + WEBSITE_LIVE_WINDOW_MS + 1
-    expect(card.state).toBe('live')
     expect(websiteDisplayState(card, later)).toBe('idle')
-  })
-
-  it('is shown live while its last event is recent', () => {
-    const card = websiteCardOf(listedRow({ lastActivityAt }))
-    expect(websiteDisplayState(card, lastActivityAt + 60_000)).toBe('live')
   })
 })

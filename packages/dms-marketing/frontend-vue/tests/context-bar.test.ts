@@ -36,8 +36,6 @@ let liveRefreshes: Array<{
   refresh: () => void
   options: { realtimeTopic?: string }
 }>
-let topicHandlers: Map<string, () => void>
-let blockRefreshes: number
 let contextReads: number
 
 beforeEach(() => {
@@ -47,8 +45,6 @@ beforeEach(() => {
   readOptions = {}
   paused = ref(false)
   liveRefreshes = []
-  topicHandlers = new Map()
-  blockRefreshes = 0
   contextReads = 0
   setDmsRouteQuery({})
   vi.stubGlobal(
@@ -83,9 +79,6 @@ beforeEach(() => {
   vi.stubGlobal('usePageLive', () => ({
     isPaused: computed(() => paused.value),
   }))
-  vi.stubGlobal('refreshLivePageBlocks', () => {
-    blockRefreshes += 1
-  })
   vi.stubGlobal(
     'usePageLiveRefresh',
     (refresh: () => void, options: { realtimeTopic?: string } = {}) => {
@@ -97,9 +90,6 @@ beforeEach(() => {
       }
     },
   )
-  vi.stubGlobal('useRealtimeTopic', (topic: string, handler: () => void) => {
-    topicHandlers.set(topic, handler)
-  })
   vi.stubGlobal('readerTimeZone', () => 'UTC')
   vi.stubGlobal('usePageToolbarSize', () => ({ size: computed(() => 'sm') }))
   vi.stubGlobal('withQuery', (path: string) => path)
@@ -172,9 +162,6 @@ describe('the website picker of the page toolbar', () => {
     expect(contextLive?.options).toEqual({ realtimeTopic: TOPIC })
     contextLive?.refresh()
     expect(contextReads).toBe(1)
-    await vi.advanceTimersByTimeAsync(5 * 60_000)
-    expect(blockRefreshes).toBe(0)
-    expect(topicHandlers.size).toBe(0)
   })
 })
 

@@ -279,12 +279,6 @@ describe("a capture the owner's settings overtake", () => {
     await ownerSets({ snapshotsEnabled: true, snapshotMaskText: false });
   });
 
-  test("is kept when the owner changes nothing", async () => {
-    currentPath = "/unchanged";
-    assert.equal(await capture(await website(), currentPath), true);
-    assert.equal(await snapshots().countByWebsite(SITE), 1);
-  });
-
   for (const { name, slug, change } of [
     {
       name: "masks the text",

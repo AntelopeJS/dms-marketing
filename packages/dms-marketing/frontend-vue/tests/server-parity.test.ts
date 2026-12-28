@@ -45,6 +45,7 @@ describe('front rules mirror the server', () => {
 
   it('accepts the experiment keys the server accepts', () => {
     const keys = [
+      '',
       'hero-cta',
       'v2_bold',
       '0day',

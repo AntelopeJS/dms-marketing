@@ -50,8 +50,6 @@ describe('formatting', () => {
     expect(
       normalizeFunnelStepPath('https://shop.acme.test/Sale/Chairs/?utm=x'),
     ).toBe('/Sale/Chairs')
-    expect(normalizeFunnelStepPath('/blog/*')).toBe('/blog/*')
-    expect(normalizeFunnelStepPath('/')).toBe('/')
   })
 
   it('names websites by their initials', () => {

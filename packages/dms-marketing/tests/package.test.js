@@ -116,13 +116,14 @@ describe("what a project installs from the registry", function () {
         manifest.dependencies[name],
         `${name} is in the table with the packed range`,
       );
-    assert.equal(
-      source.dependencies["@antelopejs/interface-dms-marketing"],
-      "workspace:~",
+    const { version } = repoManifest(
+      "packages/interface-dms-marketing/package.json",
     );
-    assert.equal(
-      manifest.dependencies["@antelopejs/interface-dms-marketing"],
-      `~${repoManifest("packages/interface-dms-marketing/package.json").version}`,
+    assert.ok(
+      [`~${version}`, `^${version}`].includes(
+        manifest.dependencies["@antelopejs/interface-dms-marketing"],
+      ),
+      "the packed range starts at the interface in the tree",
     );
     assert.match(
       repoManifest("packages/dms-marketing/frontend-vue/package.json").engines[

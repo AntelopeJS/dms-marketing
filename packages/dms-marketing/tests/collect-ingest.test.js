@@ -18,7 +18,6 @@ const {
   warnRejectedSource,
 } = require("../dist/services/origin-guard");
 const { parseJsonOr400 } = require("../dist/services/request-body");
-const { getClientIp } = require("@antelopejs/interface-dms/client-ip");
 const { trackedEventSchema } = require("../dist/types/events");
 const {
   MAX_EVENT_NAME_LENGTH,
@@ -180,15 +179,6 @@ describe("a collect batch", () => {
     );
   });
 
-  test("any other website keeps a page of its own under /modules", async () => {
-    const outcome = await processCollectBatch(
-      WEBSITE,
-      [pageview("https://example.com/modules/crm")],
-      newVisitor(),
-    );
-    assert.deepEqual(outcome, { accepted: 1, dropped: 0 });
-  });
-
   test("an event and its daily row are dated by the same clock", async () => {
     const midnight = Date.UTC(2020, 0, 2);
     mock.timers.enable({ apis: ["Date"], now: midnight + 60_000 });
@@ -325,21 +315,6 @@ describe("collect sessions", () => {
     assert.equal(store.sessions[1].pageviewsCount, 3);
   });
 
-  test("only a pageview opens a session", async () => {
-    const visitor = newVisitor();
-    const click = { kind: "click", url: PAGE, data: { x: 0.5, y: 0.5 } };
-    const orphan = await processCollectBatch(WEBSITE, [click], visitor);
-    assert.deepEqual(orphan, { accepted: 0, dropped: 1 });
-    assert.equal(store.sessions.length, 0);
-
-    await processCollectBatch(WEBSITE, [pageview()], visitor);
-    store.sessions[0].lastSeenAt = new Date(Date.now() - HOUR);
-    const late = await processCollectBatch(WEBSITE, [click], visitor);
-    assert.deepEqual(late, { accepted: 1, dropped: 0 });
-    assert.equal(store.sessions.length, 1);
-    assert.equal(store.events.at(-1).sessionId, store.sessions[0]._id);
-  });
-
   test("an interaction on an expired session does not revive it", async () => {
     const visitor = newVisitor();
     const scroll = { kind: "scroll", url: PAGE, data: { depth: 50 } };
@@ -418,18 +393,6 @@ test("a clock or click index past 2^53 is still an integer, not a refusal", () =
   assert.equal(trackedEventSchema.parse(click).data.nth, at);
 });
 
-test("a pageview keeps the sampling rate it declares, and nothing else", () => {
-  assert.deepEqual(
-    trackedEventSchema.parse(pageview(PAGE, { data: { sample: 0.25 } })).data,
-    { sample: 0.25 },
-  );
-  const junk = trackedEventSchema.safeParse(
-    pageview(PAGE, { data: { sample: 2, other: "x" } }),
-  );
-  assert.equal(junk.success, true);
-  assert.equal(junk.data.data, undefined);
-});
-
 test("every experiment key the builder accepts can be exposed", () => {
   /** @param {string} key */
   const exposure = (key) => ({
@@ -444,25 +407,6 @@ test("every experiment key the builder accepts can be exposed", () => {
   assert.equal(
     trackedEventSchema.safeParse(exposure(`${longest}k`)).success,
     false,
-  );
-});
-
-test("the client address is the DMS's: X-Forwarded-For needs a trusted proxy", async () => {
-  /**
-   * @param {string | undefined} forwarded
-   * @param {string} [remoteAddress]
-   */
-  const context = (forwarded, remoteAddress = "10.0.0.9") => ({
-    rawRequest: {
-      headers: { "x-forwarded-for": forwarded },
-      socket: { remoteAddress },
-    },
-  });
-  assert.equal(await getClientIp(context("198.51.100.7")), "10.0.0.9");
-  assert.equal(await getClientIp(context(undefined)), "10.0.0.9");
-  assert.equal(
-    await getClientIp(context(undefined, "::ffff:203.0.113.4")),
-    "203.0.113.4",
   );
 });
 

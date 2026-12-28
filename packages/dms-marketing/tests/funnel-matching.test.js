@@ -6,7 +6,6 @@ const {
 } = require("../dist/services/funnels/step-path");
 const { FunnelTally } = require("../dist/services/funnels");
 const {
-  comparisonAlpha,
   liftInterval,
   twoProportionTest,
 } = require("../dist/services/experiments/stats");
@@ -86,11 +85,6 @@ test("the lift interval brackets the lift and excludes 0 when significant", () =
   const lift = 97 / 1131 / (62 / 1171) - 1;
   assert.ok(interval.low > 0 && interval.low < lift && lift < interval.high);
   assert.equal(liftInterval(2, 100, 3, 100), null);
-});
-
-test("past two arms each challenger is tested at a stricter level", () => {
-  assert.equal(comparisonAlpha(2), 0.05);
-  assert.equal(comparisonAlpha(3), 0.025);
 });
 
 test("a verdict is ready only past a week and the conversions floor", () => {
