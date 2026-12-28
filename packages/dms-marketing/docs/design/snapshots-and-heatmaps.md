@@ -54,7 +54,7 @@ The tracker asks for a capture only on visits already sampled for clicks, since 
 
 [Pages and heatmaps](../5.heatmaps.md#what-is-and-is-not-captured) lists what is always masked, the integrator markers and the size cap. [Heatmap anchoring](#heatmap-anchoring) covers the rendering side.
 
-While the site has snapshots on, the pages list (`GET /stats/pages`) adds a `snapshot` summary per path and the site's `snapshotsEnabled`. The summary holds the newest capture time, the layouts that hold a document, and `tooHeavy` when only oversize reports exist. It comes from one read of the site's captures without their documents (`listCaptures`, a `pluck` over the `websiteId` index). That read returns at most `MAX_SNAPSHOTS_PER_WEBSITE` small rows, never one read per path.
+While the site has snapshots on, the pages list (`GET /stats/pages`) adds a `snapshot` summary per path and the site's `snapshotsEnabled`. The summary holds the newest capture time, the layouts that hold a document, and `tooHeavy` when only oversize reports exist. It comes from one read of the site's captures without their documents (`listCaptures`). A compound index holds every field of that read, so MongoDB answers it from the index and loads no stored document. The read returns at most `MAX_SNAPSHOTS_PER_WEBSITE` small rows, never one read per path.
 
 ### Residual risks the design accepts
 

@@ -26,6 +26,7 @@ const {
   pageSnapshotsTableName,
 } = require("../dist/db/tables/page_snapshots.table");
 const { trailingWindow } = require("../dist/services/period");
+const { summarizeSnapshots } = require("../dist/services/snapshots");
 const { SNAPSHOT_LAYOUTS } = require("../dist/types");
 const { clickDataSchema } = require("../dist/types/events");
 const {
@@ -67,11 +68,12 @@ const snapshots = () => db.collection(`${SCHEMA}__${pageSnapshotsTableName}`);
 const deleteEvents = () => events().deleteMany({ _instance: TENANT });
 
 /**
- * The documents MongoDB examined for each read of the raw events that `work` made.
+ * The documents MongoDB examined for each read of `collection` that `work` made.
+ * @param {import("mongodb").Collection} collection
  * @param {() => Promise<unknown>} work
  * @returns {Promise<number[]>}
  */
-async function examinedBy(work) {
+async function examinedBy(collection, work) {
   /** @type {import("mongodb").Collection<{ ns: string; docsExamined: number }>} */
   const profile = db.collection("system.profile");
   await db.command({ profile: 2 });
@@ -80,7 +82,7 @@ async function examinedBy(work) {
   } finally {
     await db.command({ profile: 0 });
   }
-  const reads = await profile.find({ ns: events().namespace }).toArray();
+  const reads = await profile.find({ ns: collection.namespace }).toArray();
   await profile.drop();
   return reads.map((read) => read.docsExamined);
 }
@@ -202,6 +204,45 @@ test("the captures of one path are read without the other captures of the site",
     reads.map((read) => read.docsExamined),
     [SNAPSHOT_LAYOUTS.length],
   );
+});
+
+test("the pages list summarizes the captures of one website without loading a stored page", async () => {
+  await useHeatmapModels();
+  const paths = Array.from({ length: 40 }, (_, index) => `/page-${index}`);
+  const capturedAt = new Date("2026-01-01T00:00:00.000Z");
+  await snapshots().insertMany(
+    [SITE, OTHER_SITE].flatMap((websiteId) =>
+      paths.flatMap((url) =>
+        SNAPSHOT_LAYOUTS.map((layout) => ({
+          ...snapshot(snapshotId(websiteId, layout, url), url, websiteId),
+          layout,
+          documentWidth: 1280,
+          capturedAt,
+          html: "stored page",
+        })),
+      ),
+    ),
+  );
+  /** @type {Awaited<ReturnType<typeof summarizeSnapshots>> | undefined} */
+  let summaries;
+  const examined = await examinedBy(snapshots(), async () => {
+    summaries = await summarizeSnapshots(TENANT, SITE);
+  });
+
+  assert.deepEqual(
+    summaries,
+    new Map(
+      paths.map((url) => [
+        url,
+        {
+          capturedAt: capturedAt.getTime(),
+          layouts: [...SNAPSHOT_LAYOUTS],
+          tooHeavy: false,
+        },
+      ]),
+    ),
+  );
+  assert.deepEqual(new Set(examined), new Set([0]));
 });
 
 test("page activity counts clicks and sampled views per path, and reads the declared rate", async () => {
@@ -513,7 +554,7 @@ test("reading one website of a workspace examines no more events than that websi
   );
   const window = trailingWindow(7);
 
-  const examined = await examinedBy(async () => {
+  const examined = await examinedBy(events(), async () => {
     await computePageActivity(TENANT, SITE, window);
     await computeClickHeatmap(TENANT, [SITE], "/a", window);
     await computeScrollDepth(TENANT, [SITE], "/a", window);
