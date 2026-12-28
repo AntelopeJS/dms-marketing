@@ -197,7 +197,6 @@ export async function periodResults(
   if (!first) return [];
   const events = new MarketingEventsModel(tenantId);
   const query = { websiteIds: [first.websiteId], since, until };
-  const collected = await events.countFunnelEvents(query, countLimit);
   const tallies = funnels.map((funnel) => new FunnelTally(funnel));
   const reads = funnels.map(({ steps }, index): SharedRead => ({
     tallies: [tallies[index]],
@@ -206,8 +205,9 @@ export async function periodResults(
     ),
     names: new Set(namesToRead(steps)),
   }));
-  await Promise.all(
-    sharedReads(reads).map(({ tallies, paths, names }) =>
+  const [collected] = await Promise.all([
+    events.countFunnelEvents(query, countLimit),
+    ...sharedReads(reads).map(({ tallies, paths, names }) =>
       tallyEvents(
         events.funnelEvents({
           ...query,
@@ -218,7 +218,7 @@ export async function periodResults(
         tallies,
       ),
     ),
-  );
+  ]);
   return tallies.map((tally) => ({
     computation: tally.result(collected),
     experiment: undefined,
@@ -229,12 +229,14 @@ export async function periodResults(
 /**
  * Read-time computation over the raw events of the period, so a definition
  * change re-reads history: precomputed counters could not. It counts what the
- * window holds, then reads the events a step can match, page by page. One pass
- * feeds the funnel and, when the row carries a started experiment, the per-arm
- * read; the window is then the experiment's runs rather than the requested
- * period, and the plain funnel figure follows it (the pane shows the arms, not
- * the merged funnel, as soon as a split runs). `countLimit` is that of
- * {@link periodResults}, the exposures of a split counted beside it.
+ * window holds and, at the same time, reads the events a step can match, page by
+ * page. The two reads are not one snapshot: an event stored between them can be
+ * in the count and not in the steps. One pass feeds the funnel and, when the row
+ * carries a started experiment, the per-arm read; the window is then the
+ * experiment's runs rather than the requested period, and the plain funnel
+ * figure follows it (the pane shows the arms, not the merged funnel, as soon as
+ * a split runs). `countLimit` is that of {@link periodResults}, the exposures of
+ * a split counted beside it.
  */
 export async function funnelResultsIn(
   funnel: ReadableFunnel,
@@ -261,24 +263,26 @@ export async function funnelResultsIn(
     since: new Date(read.since),
     until: new Date(read.until),
   };
-  const collected = await events.countFunnelEvents(query, countLimit);
   const plain = new FunnelTally(funnel);
   const arms = new ExperimentTally(experiment);
   let exposures = 0;
-  await tallyEvents(
-    events.funnelEvents({
-      ...query,
-      paths: pathsToRead(funnel.steps),
-      names: namesToRead(funnel.steps),
-      withExposures: true,
-    }),
-    [plain],
-    (event) => {
-      if (!isWithinRuns(event, runs)) return;
-      arms.add(event);
-      exposures++;
-    },
-  );
+  const [collected] = await Promise.all([
+    events.countFunnelEvents(query, countLimit),
+    tallyEvents(
+      events.funnelEvents({
+        ...query,
+        paths: pathsToRead(funnel.steps),
+        names: namesToRead(funnel.steps),
+        withExposures: true,
+      }),
+      [plain],
+      (event) => {
+        if (!isWithinRuns(event, runs)) return;
+        arms.add(event);
+        exposures++;
+      },
+    ),
+  ]);
   return {
     computation: plain.result(collected + exposures),
     experiment: arms.result(plain, servedMs(runs)),

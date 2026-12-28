@@ -1,5 +1,6 @@
 const assert = require("node:assert/strict");
 const { mock } = require("node:test");
+const { setImmediate: nextTurn } = require("node:timers/promises");
 const test = it;
 const {
   ingestPreparedBatch,
@@ -19,6 +20,7 @@ const {
 const {
   WINDOWS,
   at,
+  funnelsOf,
   ingestWave,
   seedFixture,
 } = require("./helpers/funnel-fixture");
@@ -53,7 +55,7 @@ function recordReads() {
 }
 
 /**
- * @param {Fixture} site
+ * @param {Pick<Fixture, "funnels">} site
  * @param {string} name
  */
 function funnelNamed(site, name) {
@@ -291,6 +293,45 @@ describe("funnel results over sessions that skip, repeat and reorder steps", () 
     assert.deepEqual(listed.map(figures), alone.flat().map(figures));
     assert.notEqual(listed[0].conversion, listed[1].conversion);
   });
+});
+
+describe("the count and the export of one result", () => {
+  useRealModels();
+  const site = { funnels: funnelsOf("funnel-results-together") };
+
+  for (const name of ["pages", "running split"]) {
+    test(`the export of "${name}" does not wait for the count`, async () => {
+      const count = Promise.withResolvers();
+      let exporting = false;
+      const events = MarketingEventsModel.prototype;
+      mock.method(events, "countFunnelEvents", () => count.promise);
+      mock.method(events, "funnelEvents", async function* () {
+        exporting = true;
+        yield [];
+      });
+      const funnel = funnelNamed(site, name);
+      const reading = funnelResultsIn(funnel, TENANT, WINDOWS[0]);
+      await nextTurn();
+      assert.ok(exporting, "the export waits for the count");
+      count.resolve(3);
+      assert.equal((await reading).computation.events, 3);
+    });
+
+    test(`a failed count rejects "${name}" while its export runs`, async () => {
+      const failure = new Error("the count failed");
+      const exported = Promise.withResolvers();
+      const events = MarketingEventsModel.prototype;
+      mock.method(events, "countFunnelEvents", () => Promise.reject(failure));
+      mock.method(events, "funnelEvents", async function* () {
+        yield [];
+        await exported.promise;
+      });
+      const funnel = funnelNamed(site, name);
+      const reading = funnelResultsIn(funnel, TENANT, WINDOWS[0]);
+      await assert.rejects(Promise.race([reading, nextTurn()]), failure);
+      exported.resolve();
+    });
+  }
 });
 
 describe("a split over a crowd and one session of thousands of events", () => {

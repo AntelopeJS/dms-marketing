@@ -477,4 +477,4 @@ async function seedFixture(tenantId, websiteId, history = true) {
   return { website, funnels: funnelsOf(websiteId) };
 }
 
-module.exports = { WINDOWS, at, ingestWave, seedFixture };
+module.exports = { WINDOWS, at, funnelsOf, ingestWave, seedFixture };
