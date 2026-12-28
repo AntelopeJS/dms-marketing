@@ -19,7 +19,8 @@ import {
   getConfig,
 } from "@/config";
 import { HTTPResult } from "@antelopejs/interface-api";
-import type { MarketingSettingsModel } from "@/db";
+import { GetModel } from "@antelopejs/interface-database-decorators";
+import { type MarketingSettingsModel, WebsitesModel } from "@/db";
 import type { MarketingSettings } from "@/db/tables/marketing_settings.table";
 import {
   HTTP_BAD_REQUEST,
@@ -37,7 +38,6 @@ import {
   countStatisticsBefore,
 } from "./prune";
 import { readRollups, sumRollups } from "./rollups";
-import { listTenantWebsites } from "./tenant-website";
 import {
   BOOLEAN_SETTINGS,
   NUMBER_SETTINGS,
@@ -434,7 +434,7 @@ const COLLECTION_WINDOW_DAYS = 30;
 export async function collectionStatus(
   tenantId: string,
 ): Promise<CollectionStatus> {
-  const websites = await listTenantWebsites(tenantId);
+  const websites = await GetModel(WebsitesModel).getByTenant(tenantId);
   const window = trailingWindow(COLLECTION_WINDOW_DAYS);
   const rows = await Promise.all(
     websites.map((website) => readRollups(website, window)),

@@ -31,11 +31,15 @@ export class MarketingImportsModel extends BasicDataModel(
   async getImportedThroughByWebsites(
     websiteIds: string[],
   ): Promise<Map<string, number>> {
-    const rows = await Promise.all(
-      websiteIds.map((websiteId) => this.listByWebsite(websiteId)),
-    );
     const through = new Map<string, number>();
-    for (const row of rows.flat()) {
+    if (websiteIds.length === 0) {
+      return through;
+    }
+    const rows = await this.table
+      .getAll(websiteIds, "websiteId")
+      .pluck("websiteId", "status", "importedThrough")
+      .run();
+    for (const row of rows) {
       if (row.status === "done" && row.importedThrough) {
         const at = new Date(row.importedThrough).getTime();
         through.set(
