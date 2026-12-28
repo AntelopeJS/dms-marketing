@@ -1,6 +1,35 @@
 # Changelog
 
 
+## v0.11.0
+
+[compare changes](https://github.com/AntelopeJS/dms-marketing/compare/interface-v0.10.0...interface-v0.11.0)
+
+### 🚀 Enhancements
+
+- Move to dms 0.34, with the corrections of the review ([#384](https://github.com/AntelopeJS/dms-marketing/pull/384))
+
+### 🩹 Fixes
+
+- Correct reports, A/B verdicts, tracking and dashboard states ([#357](https://github.com/AntelopeJS/dms-marketing/pull/357))
+- **dms-marketing:** Show New Zealand its own dates and answer failed for an import nothing resumes ([#380](https://github.com/AntelopeJS/dms-marketing/pull/380))
+
+### 🏡 Chore
+
+- **deps:** Update non-major dependencies ([#361](https://github.com/AntelopeJS/dms-marketing/pull/361))
+- **deps:** Update dependency @antelopejs/interface-api to v0.4.2 ([#360](https://github.com/AntelopeJS/dms-marketing/pull/360))
+
+#### ⚠️ Breaking Changes
+
+- Move to dms 0.34, with the corrections of the review ([#384](https://github.com/AntelopeJS/dms-marketing/pull/384))
+
+  - **Update this module together with `@antelopejs/dms` 0.34**,
+  `@antelopejs/interface-dms` 0.24 and `@antelopejs/core` 1.27.2.
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.10.0
 
 [compare changes](https://github.com/AntelopeJS/dms-marketing/compare/interface-v0.9.4...interface-v0.10.0)
