@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import { getConfig } from "@/config";
 import {
@@ -14,6 +15,7 @@ import { isModulesStopping } from "./modules-stopping";
 
 const DAYS_PER_WRITE = 10;
 
+/** What is stored of an old row, without the entries that no read gives back. */
 function dayOf(row: WebsiteStatistics): WebsiteDay {
   return {
     day: row.day,
@@ -23,7 +25,13 @@ function dayOf(row: WebsiteStatistics): WebsiteDay {
     customEvents: row.customEvents,
     bouncedSessions: row.bouncedSessions ?? 0,
     sessionDurationMs: row.sessionDurationMs ?? 0,
-    tops: byDimension<TopEntries>((list) => row.tops?.[list] ?? {}),
+    tops: byDimension<TopEntries>((list) =>
+      Object.fromEntries(
+        Object.entries(row.tops?.[list] ?? {}).filter(
+          ([key, count]) => key && count,
+        ),
+      ),
+    ),
   };
 }
 
@@ -46,6 +54,16 @@ async function copyWebsite(tenantId: string, websiteId: string) {
       : Math.max(Math.min(copied, yesterday), oldestKept),
   );
   const days = rows.filter(({ day }) => day < today || day !== copied);
+  const [first] = days;
+  if (first && copied !== undefined && first.day <= copied) {
+    const [stored] = await counts.getDays({
+      websiteId,
+      origin: "statistics",
+      firstDay: first.day,
+      lastDay: first.day,
+    });
+    if (isDeepStrictEqual(stored, dayOf(first))) days.shift();
+  }
   for (let start = 0; start < days.length; start += DAYS_PER_WRITE) {
     if (isModulesStopping()) break;
     await counts.storeDays(
@@ -65,9 +83,11 @@ async function copyWebsite(tenantId: string, websiteId: string) {
  *
  * A pass goes on from the newest day copied before, and copies yesterday again:
  * an instance of 0.16.0 may still count there while a deployment replaces it.
- * Today goes in once, then again after it has ended. A purge deletes the old rows
- * first, so a pass that finds none left takes back what it copied meanwhile.
- * Failures are per website.
+ * Today goes in once, then again after it has ended. The day a pass goes on from
+ * is stored again only when its counters or its lists differ from the stored ones,
+ * because storing a day drops the figures the event store holds ready for it. A
+ * purge deletes the old rows first, so a pass that finds none left takes back what
+ * it copied meanwhile. Failures are per website.
  */
 export async function copyOldStatistics(
   onError: (failure: Error) => void,
