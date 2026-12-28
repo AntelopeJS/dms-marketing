@@ -11,7 +11,7 @@ import {
   ModelReference,
   Sortable,
 } from "@antelopejs/interface-data-api/metadata";
-import { Model } from "@antelopejs/interface-database-decorators";
+import { GetModel, Model } from "@antelopejs/interface-database-decorators";
 import { AuthOwnerOnly } from "@antelopejs/interface-dms/auth";
 import {
   Column,
@@ -24,10 +24,7 @@ import { DefaultDisplays } from "@antelopejs/interface-dms/base/table-view/colum
 import { getRequestTenantId } from "@antelopejs/interface-dms/request-tenant";
 import { WebsitesModel } from "@/db";
 import { Website } from "@/db/tables/websites.table";
-import {
-  listTenantWebsites,
-  requireTenantWebsite,
-} from "@/services/tenant-website";
+import { requireTenantWebsite } from "@/services/tenant-website";
 import { mergeWebsiteCards, websitesSummary } from "@/services/website-report";
 import { API_BASE_PATH } from "@/types/constants";
 import { HiddenStringFilter } from "./hidden-filter";
@@ -45,8 +42,8 @@ async function withCards<Row extends { _id?: unknown }>(
   }
   const tenantId = getRequestTenantId(ctx);
   const ids = new Set(rows.map((row) => row._id));
-  const websites = (await listTenantWebsites(tenantId)).filter((website) =>
-    ids.has(website._id),
+  const websites = (await GetModel(WebsitesModel).getByTenant(tenantId)).filter(
+    (website) => ids.has(website._id),
   );
   return mergeWebsiteCards(rows, await websitesSummary(tenantId, websites));
 }

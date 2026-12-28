@@ -6,7 +6,7 @@ const {
   EnsureWebsite,
   ImportAnalytics,
 } = require("@antelopejs/interface-dms-marketing");
-const { WebsitesModel } = require("../dist/db");
+const { MarketingImportsModel, WebsitesModel } = require("../dist/db");
 const { processCollectBatch } = require("../dist/services/collect");
 const {
   loadWebsiteActivity,
@@ -103,5 +103,47 @@ describe("a website's state", () => {
     const live = await read();
     assert.equal(live.context.state, "live");
     assert.ok(live.context.lastActivityAt > at);
+  });
+
+  test("takes each asked site's newest completed import, whatever the row order", async () => {
+    const imports = realGetModel(MarketingImportsModel, "default");
+    /** @type {[string, string, string, string][]} */
+    const rows = [
+      ["through-newest-first", "a", "done", "2026-03-20T00:00:00.000Z"],
+      ["through-newest-first", "b", "done", "2026-03-10T00:00:00.000Z"],
+      ["through-newest-last", "a", "done", "2026-04-01T00:00:00.000Z"],
+      ["through-newest-last", "b", "done", "2026-04-05T00:00:00.000Z"],
+      ["through-newest-last", "c", "failed", "2026-04-09T00:00:00.000Z"],
+      ["through-unfinished", "a", "failed", "2026-05-01T00:00:00.000Z"],
+      ["through-unfinished", "b", "running", "2026-05-02T00:00:00.000Z"],
+      ["through-not-asked", "a", "done", "2026-06-01T00:00:00.000Z"],
+    ];
+    try {
+      for (const [websiteId, importId, status, instant] of rows) {
+        await imports.insert({
+          _id: `${websiteId}:${importId}`,
+          websiteId,
+          importId,
+          status,
+          importedThrough: new Date(instant),
+        });
+      }
+      const through = await imports.getImportedThroughByWebsites([
+        "through-unfinished",
+        "through-newest-first",
+        "through-newest-last",
+      ]);
+      assert.deepEqual(
+        through,
+        new Map([
+          ["through-newest-first", Date.UTC(2026, 2, 20)],
+          ["through-newest-last", Date.UTC(2026, 3, 5)],
+        ]),
+      );
+    } finally {
+      for (const websiteId of new Set(rows.map(([id]) => id))) {
+        await imports.deleteByWebsite(websiteId);
+      }
+    }
   });
 });

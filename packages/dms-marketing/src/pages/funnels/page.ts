@@ -8,8 +8,7 @@ import { GetModel } from "@antelopejs/interface-database-decorators";
 import { DefaultLayout } from "@antelopejs/interface-dms/base/layouts";
 import { getRequestTenantId } from "@antelopejs/interface-dms/request-tenant";
 import { PageController, RegisterPage } from "@antelopejs/interface-dms/page";
-import { FunnelsModel } from "@/db";
-import { listTenantWebsites } from "@/services/tenant-website";
+import { FunnelsModel, WebsitesModel } from "@/db";
 import {
   API_BASE_PATH,
   MARKETING_MODULE_ID,
@@ -197,10 +196,10 @@ const funnelsTable = TableView.fromSource({
 
 /** Running A/B tests of the tenant: the sidebar badge of the page. */
 async function countRunningTests(tenantId: string): Promise<number> {
-  const websites = await listTenantWebsites(tenantId);
+  const websiteIds = await GetModel(WebsitesModel).listIdsByTenant(tenantId);
   const model = GetModel(FunnelsModel, tenantId);
   const running = await Promise.all(
-    websites.map((website) => model.listRunning(website._id)),
+    websiteIds.map((websiteId) => model.listRunning(websiteId)),
   );
   return running.reduce((sum, funnels) => sum + funnels.length, 0);
 }

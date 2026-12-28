@@ -6,8 +6,7 @@ import { DefaultLayout } from "@antelopejs/interface-dms/base/layouts";
 import { getRequestTenantId } from "@antelopejs/interface-dms/request-tenant";
 import { PageController, RegisterPage } from "@antelopejs/interface-dms/page";
 import { websitesDataAPI } from "@/data-api/websites";
-import { MarketingSessionsModel } from "@/db";
-import { listTenantWebsites } from "@/services/tenant-website";
+import { MarketingSessionsModel, WebsitesModel } from "@/db";
 import {
   MARKETING_MODULE_ID,
   WEBSITES_REALTIME_TOPIC,
@@ -25,7 +24,7 @@ import { setupCategory } from "../module";
 /** Websites still waiting for their first pageview: the sidebar badge. A
  * paused site waits for nothing. */
 async function countWaitingWebsites(tenantId: string): Promise<number> {
-  const websites = (await listTenantWebsites(tenantId)).filter(
+  const websites = (await GetModel(WebsitesModel).getByTenant(tenantId)).filter(
     (website) => website.trackingEnabled,
   );
   if (websites.length === 0) {
