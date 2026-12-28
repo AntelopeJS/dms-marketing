@@ -559,7 +559,7 @@
           "title": "No session entered this funnel"
         },
         "error": "Couldn't load this funnel",
-        "figure_note": "A session counts at step N only if it matched steps 1 to N−1 earlier in the same session, within {hours} h. A session ends after 30 minutes without activity (by default): a longer window changes nothing.",
+        "figure_note": "A session counts at step N only if it matched steps 1 to N−1 earlier in the same session, within {hours} h. A session ends after 30 minutes without activity (by default), so a longer window only adds the sessions that stay active that long.",
         "figure_title": "Sessions at each step",
         "goal": "goal",
         "kind": {

@@ -559,7 +559,7 @@
           "title": "Aucune session n'est entrée dans ce funnel"
         },
         "error": "Impossible de charger ce funnel",
-        "figure_note": "Une session ne compte à l'étape N que si elle a franchi les étapes 1 à N−1 avant, dans la même session, en moins de {hours} h. Une session se termine après 30 minutes sans activité (par défaut) : une fenêtre plus longue ne change rien.",
+        "figure_note": "Une session ne compte à l'étape N que si elle a franchi les étapes 1 à N−1 avant, dans la même session, en moins de {hours} h. Une session se termine après 30 minutes sans activité (par défaut) : une fenêtre plus longue n'ajoute que les sessions restées actives aussi longtemps.",
         "figure_title": "Sessions à chaque étape",
         "goal": "objectif",
         "kind": {

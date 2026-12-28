@@ -241,6 +241,7 @@ const developerNote = computed(() =>
 
 const COPIED_FOR_MS = 1600
 const copied = ref(false)
+let copiedTimer: ReturnType<typeof setTimeout> | undefined
 
 async function copy(text: string): Promise<void> {
   try {
@@ -249,7 +250,8 @@ async function copy(text: string): Promise<void> {
     return
   }
   copied.value = true
-  setTimeout(() => (copied.value = false), COPIED_FOR_MS)
+  clearTimeout(copiedTimer)
+  copiedTimer = setTimeout(() => (copied.value = false), COPIED_FOR_MS)
 }
 
 const RECORDS = ['pageviews', 'clicks', 'snapshots', 'privacy'] as const

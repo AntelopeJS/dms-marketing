@@ -11,6 +11,7 @@ import type { useI18n } from '#dms/frontend-module'
 import type {
   useMarketingApi,
   MarketingPages,
+  MarketingPageSnapshotResponse,
   MarketingSnapshotLayout,
   MarketingWebsite,
   MarketingWebsitePatch,
@@ -51,7 +52,30 @@ function mayHaveNewCapture(
   return after === undefined || JSON.stringify(before) !== JSON.stringify(after)
 }
 
-/** Reads the capture again once the pages list says it changed, or after a failed read. */
+/**
+ * Whether the pages list, read beside the capture, names a newer one. A list
+ * that names several layouts does not tell which of them is the newer.
+ */
+function missedCapture(
+  { snapshot }: MarketingPageSnapshotResponse,
+  list: MarketingPages,
+  path: string,
+): boolean {
+  const listed = list.pages.find((page) => page.path === path)?.snapshot
+  if (!listed) {
+    return false
+  }
+  return (
+    !snapshot ||
+    (listed.layouts.length < 2 && listed.capturedAt > snapshot.capturedAt)
+  )
+}
+
+/**
+ * Reads the capture again once the pages list says it changed, or after a
+ * failed read. The first list has no other to compare with: it is compared
+ * with the capture itself, once both are in.
+ */
 function followCapture(
   read: ReturnType<typeof usePageSnapshot>,
   props: Readonly<PagePreviewProps>,
@@ -68,6 +92,17 @@ function followCapture(
         void read.refresh()
       }
     },
+  )
+  watch(
+    () => !!props.inventory && !!read.data.value,
+    () => {
+      const { inventory } = props
+      const answer = read.data.value
+      if (inventory && answer && missedCapture(answer, inventory, props.path)) {
+        void read.refresh()
+      }
+    },
+    { once: true },
   )
 }
 

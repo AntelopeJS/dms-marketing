@@ -276,6 +276,31 @@ describe('the developer instructions of the install guide', () => {
   )
 })
 
+describe('the check mark of the copied instructions', () => {
+  afterEach(() => vi.useRealTimers())
+
+  it('stays its whole time after a second copy', async () => {
+    vi.stubGlobal('navigator', { clipboard: { writeText: async () => {} } })
+    setDmsRouteQuery({ website: SITE.id })
+    reads.set(`/api/marketing/websites/${SITE.id}/connection`, {
+      website: SITE,
+      visit: null,
+      checkedAt: 0,
+      rejected: [],
+    })
+    const root = await mount(() => h(InstallGuide))
+    const copy = button(root, 'page.marketing.install.copy_instructions')
+    vi.useFakeTimers()
+    copy.click()
+    await vi.advanceTimersByTimeAsync(1000)
+    copy.click()
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(copy.dataset.icon).toBe('i-ph-check')
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(copy.dataset.icon).toBe('i-ph-paper-plane-tilt')
+  })
+})
+
 describe('the settings of a website', () => {
   it('save a host typed without Enter', async () => {
     const bodies: (object | undefined)[] = []

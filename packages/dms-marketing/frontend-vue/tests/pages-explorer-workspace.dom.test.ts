@@ -164,7 +164,11 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-async function mountExplorer(path = '/pricing'): Promise<HTMLElement> {
+async function mountExplorer(
+  path = '/pricing',
+  domain = WEBSITE.domain,
+): Promise<HTMLElement> {
+  READS.set('/api/marketing/websites', [{ ...WEBSITE, domain }])
   const globals = {
     useApiData: read,
     usePeriodScope: () =>
@@ -296,6 +300,18 @@ describe('the pages explorer', () => {
     ['pricing', undefined],
   ])('opens %s on the origin of the site, or nowhere', async (path, to) => {
     const root = await mountExplorer(path)
+    const link = root.querySelector<HTMLElement>('section header p [data-to]')
+    expect(link?.dataset.to).toBe(to)
+  })
+
+  it.each([
+    ['localhost', 'http://localhost/pricing'],
+    ['127.0.0.1', 'http://127.0.0.1/pricing'],
+    ['[::1]', 'http://[::1]/pricing'],
+    ['localhostmart.com', 'https://localhostmart.com/pricing'],
+    ['127.example.com', 'https://127.example.com/pricing'],
+  ])('opens a page of %s at %s', async (domain, to) => {
+    const root = await mountExplorer('/pricing', domain)
     const link = root.querySelector<HTMLElement>('section header p [data-to]')
     expect(link?.dataset.to).toBe(to)
   })
