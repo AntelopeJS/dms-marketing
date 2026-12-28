@@ -425,11 +425,12 @@ export async function readPageSnapshot(
   url: string,
   layout: SnapshotLayout,
 ): Promise<PageSnapshotPayload | null> {
-  const rows = await GetModel(PageSnapshotsModel, tenantId).getByPath(
-    websiteId,
-    url,
-  );
-  const row = rows.sort(bestFor(layout))[0];
+  const model = GetModel(PageSnapshotsModel, tenantId);
+  const asked = await model.get(snapshotId(websiteId, layout, url));
+  const row =
+    asked && asked.html !== ""
+      ? asked
+      : (await model.getByPath(websiteId, url)).sort(bestFor(layout))[0];
   if (!row) {
     return null;
   }

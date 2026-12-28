@@ -5,6 +5,7 @@ const test = it;
 const { MongoClient } = require("mongodb");
 const {
   PageSnapshotsModel,
+  snapshotId,
 } = require("../dist/db/models/page_snapshots.model");
 const { dashboardWebsiteId } = require("../dist/services/dashboard-tracking");
 const {
@@ -354,12 +355,14 @@ describe("foreign backdrops", () => {
   });
 
   /**
-   * @param {string} layout
+   * @param {string} websiteId
+   * @param {import("../dist/types").SnapshotLayout} layout
    * @param {number} capturedAt
    * @param {string} html
    */
-  function captureRow(layout, capturedAt, html) {
+  function captureRow(websiteId, layout, capturedAt, html) {
     return {
+      _id: snapshotId(websiteId, layout, "/orders"),
       layout,
       capturedAt: new Date(capturedAt),
       origin: "https://app.example.com",
@@ -376,15 +379,19 @@ describe("foreign backdrops", () => {
   test("combined mode sends the newest capture of the asked layout, masked", async () => {
     /** @type {Record<string, ReturnType<typeof captureRow>[]>} */
     const rows = {
-      [TENANT_A]: [captureRow("desktop", 1000, "<p>Alpha secret</p>")],
+      [TENANT_A]: [captureRow(SITE_A, "desktop", 1000, "<p>Alpha secret</p>")],
       [TENANT_B]: [
-        captureRow("desktop", 2000, "<p>Beta secret</p>"),
-        captureRow("phone", 3000, "<p>Beta phone</p>"),
+        captureRow(SITE_B, "desktop", 2000, "<p>Beta secret</p>"),
+        captureRow(SITE_B, "phone", 3000, "<p>Beta phone</p>"),
       ],
     };
     mockModels((Model, tenantId) =>
       Model === PageSnapshotsModel
-        ? { getByPath: async () => [...rows[tenantId]] }
+        ? {
+            get: async (/** @type {string} */ id) =>
+              rows[tenantId].find((row) => row._id === id),
+            getByPath: async () => [...rows[tenantId]],
+          }
         : undefined,
     );
     try {

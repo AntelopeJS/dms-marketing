@@ -1,5 +1,6 @@
 const assert = require("node:assert/strict");
 const { mock } = require("node:test");
+const { gzipSync } = require("node:zlib");
 const test = it;
 const { Schema } = require("@antelopejs/interface-database/schema");
 const {
@@ -26,6 +27,7 @@ const {
   pageSnapshotsTableName,
 } = require("../dist/db/tables/page_snapshots.table");
 const { trailingWindow } = require("../dist/services/period");
+const { readPageSnapshot } = require("../dist/services/snapshots");
 const { SNAPSHOT_LAYOUTS } = require("../dist/types");
 const { clickDataSchema } = require("../dist/types/events");
 const {
@@ -45,6 +47,7 @@ const SCHEMA = "heatmap_counts_test";
 const TENANT = "heatmap-counts-tenant";
 const SITE = "site-a";
 const OTHER_SITE = "site-b";
+const CAPTURED_AT = new Date("2026-01-02T03:04:05.678Z");
 /** @type {MongoClient | undefined} */
 let client;
 /** @type {ReturnType<MongoClient["db"]>} */
@@ -95,6 +98,20 @@ function event(id, kind, url, extra = {}) {
  */
 function snapshot(id, url, websiteId = SITE) {
   return { _id: id, _instance: TENANT, websiteId, url, capturedAt: new Date() };
+}
+
+/**
+ * @param {string} url
+ * @param {import("../dist/types").SnapshotLayout} layout
+ * @param {string} [html] Empty for an oversize report
+ */
+function capture(url, layout, html = `<p>${layout}</p>`) {
+  return {
+    ...snapshot(snapshotId(SITE, layout, url), url),
+    layout,
+    capturedAt: CAPTURED_AT,
+    html: html && gzipSync(html).toString("base64"),
+  };
 }
 
 before(async () => {
@@ -155,23 +172,22 @@ test("a page reset deletes exactly what its dialog counted", async () => {
   assert.deepEqual(await resetHeatmap(TENANT, SITE), site);
 });
 
-test("the captures of one path are read without the other captures of the site", async () => {
+test("a preview reads the one document it shows, else the captures of its path alone", async () => {
   await useHeatmapModels();
-  const paths = ["/a", "/b", "/c", "/d"];
-  await snapshots().insertMany(
-    paths.flatMap((url) =>
-      SNAPSHOT_LAYOUTS.map((layout) => ({
-        ...snapshot(snapshotId(SITE, layout, url), url),
-        layout,
-      })),
-    ),
-  );
+  await snapshots().insertMany([
+    ...SNAPSHOT_LAYOUTS.map((layout) => capture("/a", layout)),
+    capture("/b", "desktop"),
+    capture("/b", "tablet"),
+    capture("/b", "phone", ""),
+  ]);
   /** @type {import("mongodb").Collection<{ ns: string; docsExamined: number }>} */
   const profile = db.collection("system.profile");
   await db.command({ profile: 2 });
-  let captures;
+  let shown;
+  let standIn;
   try {
-    captures = await new PageSnapshotsModel(instance).getByPath(SITE, "/a");
+    shown = await readPageSnapshot(TENANT, SITE, "/a", "phone");
+    standIn = await readPageSnapshot(TENANT, SITE, "/b", "phone");
   } finally {
     await db.command({ profile: 0 });
   }
@@ -179,13 +195,30 @@ test("the captures of one path are read without the other captures of the site",
   await profile.drop();
 
   assert.deepEqual(
-    new Set(captures.map((capture) => capture._id)),
-    new Set(SNAPSHOT_LAYOUTS.map((layout) => snapshotId(SITE, layout, "/a"))),
+    [shown.layout, shown.exact, shown.html, shown.capturedAt],
+    ["phone", true, "<p>phone</p>", CAPTURED_AT.getTime()],
+  );
+  assert.deepEqual(
+    [standIn.layout, standIn.exact, standIn.html],
+    ["tablet", false, "<p>tablet</p>"],
   );
   assert.deepEqual(
     reads.map((read) => read.docsExamined),
-    [SNAPSHOT_LAYOUTS.length],
+    [1, 1, SNAPSHOT_LAYOUTS.length],
   );
+});
+
+test("a preview falls back to the wider neighbour, and to its own oversize report", async () => {
+  await useHeatmapModels();
+  await snapshots().insertMany([
+    capture("/tie", "phone"),
+    capture("/tie", "desktop"),
+    ...SNAPSHOT_LAYOUTS.map((layout) => capture("/heavy", layout, "")),
+  ]);
+  const tie = await readPageSnapshot(TENANT, SITE, "/tie", "tablet");
+  assert.deepEqual([tie.layout, tie.exact], ["desktop", false]);
+  const heavy = await readPageSnapshot(TENANT, SITE, "/heavy", "tablet");
+  assert.deepEqual([heavy.layout, heavy.html], ["tablet", null]);
 });
 
 test("page activity counts clicks per path, and reads the declared rate", async () => {
