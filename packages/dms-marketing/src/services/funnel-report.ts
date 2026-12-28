@@ -316,7 +316,12 @@ export function summarizeFunnels(
   const summarize = async (funnel: Funnel) => {
     const index = inPeriod.indexOf(funnel);
     if (index === -1) {
-      const results = await funnelResultsIn(funnel, tenantId, window);
+      const results = await funnelResultsIn(
+        funnel,
+        tenantId,
+        window,
+        EVENTS_PROVING_TRAFFIC,
+      );
       return summaryOf(funnel, results, null);
     }
     const [results, before] = await Promise.all([current, previous]);

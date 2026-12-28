@@ -139,8 +139,9 @@ describe("the list of a site whose events match no step", () => {
    * @param {string} name
    * @param {ReturnType<typeof windowFrom>} window
    * @param {ReturnType<typeof windowFrom> | null} compare
+   * @param {import("../dist/db").FunnelExperiment | null} [experiment]
    */
-  const list = (name, window, compare) =>
+  const list = (name, window, compare, experiment = null) =>
     summarizeFunnels(
       [
         {
@@ -152,13 +153,27 @@ describe("the list of a site whose events match no step", () => {
             { kind: "url", value: "/nor-this" },
           ],
           conversionWindowMs: MS_PER_DAY,
-          experiment: null,
+          experiment,
         },
       ],
       tenantId,
       window,
       compare,
     );
+
+  /**
+   * @param {ReturnType<typeof windowFrom>} window
+   * @returns {import("../dist/db").FunnelExperiment}
+   */
+  const testRunOver = ({ since, until }) => ({
+    key: "hero",
+    status: "stopped",
+    variations: [
+      { key: "control", weight: 1 },
+      { key: "bold", weight: 1 },
+    ],
+    runs: [{ startedAt: since.getTime(), stoppedAt: until.getTime() }],
+  });
 
   before(async () => {
     client = new MongoClient(process.env.TEST_MONGO_URL);
@@ -181,17 +196,33 @@ describe("the list of a site whose events match no step", () => {
     await client?.close();
   });
 
+  /** @param {() => Promise<unknown>} work */
+  const examinedByCounts = async (work) => {
+    const reads = await profiledReads(client.db("marketing_retention"), work);
+    return reads
+      .filter(({ command }) =>
+        command.pipeline?.some((stage) => "$group" in stage),
+      )
+      .map((read) => read.docsExamined);
+  };
+
   test("looks for one event per window instead of counting them all", async () => {
-    const reads = await profiledReads(client.db("marketing_retention"), () =>
-      list("examined", ofLaterPageviews, ofPageviews),
-    );
-    const counts = reads.filter(({ command }) =>
-      command.pipeline?.some((stage) => "$group" in stage),
-    );
     assert.deepEqual(
-      counts.map((read) => read.docsExamined),
+      await examinedByCounts(() =>
+        list("examined", ofLaterPageviews, ofPageviews),
+      ),
       [1, 1],
     );
+  });
+
+  test("looks for one event of a started test instead of counting its runs", async () => {
+    const split = testRunOver(ofPageviews);
+    assert.deepEqual(
+      await examinedByCounts(() => list("split", ofClicks, null, split)),
+      [1],
+    );
+    const [row] = await list("split", ofClicks, null, split);
+    assert.equal(row.unseenStep, "/never");
   });
 
   test("names the first unseen step over pageviews, and none over clicks alone", async () => {
