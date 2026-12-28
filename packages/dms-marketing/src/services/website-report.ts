@@ -18,7 +18,7 @@ import {
 import { isDashboardWebsite } from "./dashboard-tracking";
 import { listRejectedSources, type RejectedSource } from "./origin-guard";
 import { periodStart, trailingWindow } from "./period";
-import { mergeDimension, readRollups, sumRollups } from "./rollups";
+import { readRollups, readTopsWithComparison, sumRollups } from "./rollups";
 import { lastAcceptedSource } from "./website-hosts";
 
 const CARD_WINDOW_DAYS = 30;
@@ -46,8 +46,10 @@ async function cardOf(
   website: Website,
   activity: WebsiteActivity,
 ): Promise<WebsiteCard> {
-  const rows = await readRollups(website, trailingWindow(CARD_WINDOW_DAYS), [
-    "topPages",
+  const window = trailingWindow(CARD_WINDOW_DAYS);
+  const [rows, { tops }] = await Promise.all([
+    readRollups(website, window),
+    readTopsWithComparison(website, window, null, ["topPages"]),
   ]);
   const [funnels, snapshots] = await Promise.all([
     GetModel(FunnelsModel, website.tenantId).listByWebsite(website._id),
@@ -60,7 +62,7 @@ async function cardOf(
     snapshotMaskText: website.snapshotMaskText ?? false,
     createdAt: new Date(website.createdAt).getTime(),
     sessions: sumRollups(rows).sessions,
-    pages: Object.keys(mergeDimension(rows, "topPages")).length,
+    pages: Object.keys(tops.topPages).length,
     funnels: funnels.length,
     snapshots,
     sampleRate: getConfig().heatmapSampleRate,
