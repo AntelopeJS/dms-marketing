@@ -12,6 +12,7 @@ const {
 const { MongoClient } = require("mongodb");
 const {
   PageSnapshotsModel,
+  snapshotId,
 } = require("../dist/db/models/page_snapshots.model");
 const {
   computeClickHeatmap,
@@ -24,6 +25,7 @@ const {
   pageSnapshotsTableName,
 } = require("../dist/db/tables/page_snapshots.table");
 const { trailingWindow } = require("../dist/services/period");
+const { SNAPSHOT_LAYOUTS } = require("../dist/types");
 const { clickDataSchema } = require("../dist/types/events");
 const {
   HEATMAP_DIVISIONS_PER_AXIS,
@@ -147,6 +149,39 @@ test("a page reset deletes exactly what its dialog counted", async () => {
   const site = await countHeatmapData(TENANT, SITE);
   assert.deepEqual(site, { events: 1, snapshots: 1 });
   assert.deepEqual(await resetHeatmap(TENANT, SITE), site);
+});
+
+test("the captures of one path are read without the other captures of the site", async () => {
+  await useHeatmapModels();
+  const paths = ["/a", "/b", "/c", "/d"];
+  await snapshots().insertMany(
+    paths.flatMap((url) =>
+      SNAPSHOT_LAYOUTS.map((layout) => ({
+        ...snapshot(snapshotId(SITE, layout, url), url),
+        layout,
+      })),
+    ),
+  );
+  /** @type {import("mongodb").Collection<{ ns: string; docsExamined: number }>} */
+  const profile = db.collection("system.profile");
+  await db.command({ profile: 2 });
+  let captures;
+  try {
+    captures = await new PageSnapshotsModel(instance).getByPath(SITE, "/a");
+  } finally {
+    await db.command({ profile: 0 });
+  }
+  const reads = await profile.find({ ns: snapshots().namespace }).toArray();
+  await profile.drop();
+
+  assert.deepEqual(
+    new Set(captures.map((capture) => capture._id)),
+    new Set(SNAPSHOT_LAYOUTS.map((layout) => snapshotId(SITE, layout, "/a"))),
+  );
+  assert.deepEqual(
+    reads.map((read) => read.docsExamined),
+    [SNAPSHOT_LAYOUTS.length],
+  );
 });
 
 test("page activity counts clicks and sampled views per path, and reads the declared rate", async () => {

@@ -1,9 +1,22 @@
+import { createHash } from "node:crypto";
 import { BasicDataModel } from "@antelopejs/interface-database-decorators";
+import { SNAPSHOT_LAYOUTS, type SnapshotLayout } from "@/types";
 import {
   PageSnapshot,
   pageSnapshotsTableName,
 } from "../tables/page_snapshots.table";
 import { deleteExpiredRows, EPOCH_LOWER_BOUND } from "./retention";
+
+/** The key of the one capture kept per website, layout and path. */
+export function snapshotId(
+  websiteId: string,
+  layout: SnapshotLayout,
+  url: string,
+): string {
+  return createHash("sha256")
+    .update(`${websiteId}\n${layout}\n${url}`)
+    .digest("hex");
+}
 
 export type PageSnapshotCapture = Pick<
   PageSnapshot,
@@ -14,11 +27,15 @@ export class PageSnapshotsModel extends BasicDataModel(
   PageSnapshot,
   pageSnapshotsTableName,
 ) {
-  /** Every layout captured for one path — three rows at most. */
+  /**
+   * Every layout captured for one path — three rows at most, each read by its
+   * key: a filter on the path reads the document of every capture of the site.
+   */
   async getByPath(websiteId: string, url: string): Promise<PageSnapshot[]> {
     return this.table
-      .getAll([websiteId], "websiteId")
-      .filter((doc) => doc.key("url").eq(url))
+      .getAll(
+        SNAPSHOT_LAYOUTS.map((layout) => snapshotId(websiteId, layout, url)),
+      )
       .run();
   }
 

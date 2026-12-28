@@ -4,13 +4,12 @@ const test = it;
 const models = require("@antelopejs/interface-database-decorators/model");
 const { EnsureWebsite } = require("@antelopejs/interface-dms-marketing");
 const { setConfig } = require("../dist/config");
-const { PageSnapshotsModel, WebsitesModel } = require("../dist/db");
+const { PageSnapshotsModel, snapshotId, WebsitesModel } = require("../dist/db");
 const sessionize = require("../dist/services/sessionize");
 const { resetHeatmap } = require("../dist/services/heatmap");
 const { pruneSnapshots } = require("../dist/services/prune");
 const {
   deleteSnapshots,
-  snapshotId,
   storeSnapshot,
   summarizeSnapshots,
   wantsSnapshot,
