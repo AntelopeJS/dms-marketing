@@ -255,13 +255,9 @@ jobs:
             ~/.cache/dms-e2e/frontend
           key: e2e-frontend-v2-${{ github.sha }}
           restore-keys: e2e-frontend-v2-
-      - name: Install Chromium and its system packages
-        run: |
-          if timeout 240 pnpm exec playwright install --with-deps --only-shell chromium; then
-            exit 0
-          fi
-          echo "::warning::Chromium's system packages did not install: installing the browser alone"
-          pnpm exec playwright install --only-shell chromium
+      # The runner image has the libraries Chromium loads. `--with-deps` only
+      # adds fonts, from an apt mirror that can take minutes.
+      - run: pnpm exec playwright install --only-shell chromium
       - if: env.E2E == 'smoke'
         run: pnpm e2e --grep @smoke --shard=${{ matrix.shard }}/${{ strategy.job-total }}
       - if: env.E2E == 'full'
