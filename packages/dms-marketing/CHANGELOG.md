@@ -1,6 +1,74 @@
 # Changelog
 
 
+## v0.19.0
+
+[compare changes](https://github.com/AntelopeJS/dms-marketing/compare/v0.18.0...v0.19.0)
+
+### 🚀 Enhancements
+
+- Move to dms 0.34, with the corrections of the review ([#384](https://github.com/AntelopeJS/dms-marketing/pull/384))
+
+### 🔥 Performance
+
+- **dms-marketing:** Read a page's captures by key ([#362](https://github.com/AntelopeJS/dms-marketing/pull/362))
+- **dms-marketing:** Leave shadow roots out of the page capture ([#363](https://github.com/AntelopeJS/dms-marketing/pull/363))
+- **dms-marketing:** Download a page's snapshot again only once it changed ([#364](https://github.com/AntelopeJS/dms-marketing/pull/364))
+- **dms-marketing:** Let the raw reads of one website use its index ([#365](https://github.com/AntelopeJS/dms-marketing/pull/365))
+- **dms-marketing:** Load the workspace's statistics once per export or page ([#366](https://github.com/AntelopeJS/dms-marketing/pull/366))
+- **dms-marketing:** Stop reading sessions to sort lists nobody orders ([#368](https://github.com/AntelopeJS/dms-marketing/pull/368))
+- **dms-marketing:** Negotiate a snapshot without loading the stored one ([#369](https://github.com/AntelopeJS/dms-marketing/pull/369))
+- **dms-marketing:** Stop counting every event to list the funnels ([#370](https://github.com/AntelopeJS/dms-marketing/pull/370))
+- **dms-marketing:** Stop counting the sampled views no screen shows ([#374](https://github.com/AntelopeJS/dms-marketing/pull/374))
+- **dms-marketing:** Load only the snapshot layout a preview shows ([#377](https://github.com/AntelopeJS/dms-marketing/pull/377))
+- **dms-marketing:** Stop counting every event of a started test to list the funnels ([#379](https://github.com/AntelopeJS/dms-marketing/pull/379))
+- **dms-marketing:** Let the event store add up the pages of a website card ([#371](https://github.com/AntelopeJS/dms-marketing/pull/371))
+- **dms-marketing:** Stop storing an unchanged copied day every hour ([#372](https://github.com/AntelopeJS/dms-marketing/pull/372))
+- **dms-marketing:** Search and sort a whole pages list in the browser ([#378](https://github.com/AntelopeJS/dms-marketing/pull/378))
+- **dms-marketing:** Keep the sessions an import opens in memory until their day ends ([#367](https://github.com/AntelopeJS/dms-marketing/pull/367))
+- **dms-marketing:** List the captures from an index ([#373](https://github.com/AntelopeJS/dms-marketing/pull/373))
+- **dms-marketing:** Count a funnel's events while it reads its steps ([#375](https://github.com/AntelopeJS/dms-marketing/pull/375))
+
+### 🩹 Fixes
+
+- Correct reports, A/B verdicts, tracking and dashboard states ([#357](https://github.com/AntelopeJS/dms-marketing/pull/357))
+- Store right counts, imports, captures and edits ([#353](https://github.com/AntelopeJS/dms-marketing/pull/353))
+- **websites:** Let two sites use different IPv6 hosts ([#354](https://github.com/AntelopeJS/dms-marketing/pull/354))
+- **dms-marketing:** Keep srcset URLs with commas whole and anchor clicks on escaped names ([#381](https://github.com/AntelopeJS/dms-marketing/pull/381))
+- **dms-marketing:** Correct six dashboard details that showed the wrong state ([#382](https://github.com/AntelopeJS/dms-marketing/pull/382))
+- **dms-marketing:** Show New Zealand its own dates and answer failed for an import nothing resumes ([#380](https://github.com/AntelopeJS/dms-marketing/pull/380))
+
+### 📦 Build
+
+- **deps:** Update the AntelopeJS module locks ([#352](https://github.com/AntelopeJS/dms-marketing/pull/352))
+- **deps:** Update the AntelopeJS module locks ([#376](https://github.com/AntelopeJS/dms-marketing/pull/376))
+
+### 🏡 Chore
+
+- **deps:** Update dependency @antelopejs/core to v1.27.1 ([#351](https://github.com/AntelopeJS/dms-marketing/pull/351))
+- **deps:** Update non-major dependencies ([#361](https://github.com/AntelopeJS/dms-marketing/pull/361))
+- **deps:** Update dependency @antelopejs/interface-api to v0.4.2 ([#360](https://github.com/AntelopeJS/dms-marketing/pull/360))
+
+### ✅ Tests
+
+- **dms-marketing:** Purge the volume funnel's events once its test ends ([#355](https://github.com/AntelopeJS/dms-marketing/pull/355))
+
+### 🤖 CI
+
+- Run the backend unit tests and journeys in parallel jobs ([#358](https://github.com/AntelopeJS/dms-marketing/pull/358))
+- Generate the Vue layer types once per job ([#356](https://github.com/AntelopeJS/dms-marketing/pull/356))
+
+#### ⚠️ Breaking Changes
+
+- Move to dms 0.34, with the corrections of the review ([#384](https://github.com/AntelopeJS/dms-marketing/pull/384))
+
+  - **Update this module together with `@antelopejs/dms` 0.34**,
+  `@antelopejs/interface-dms` 0.24 and `@antelopejs/core` 1.27.2.
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.18.0
 
 [compare changes](https://github.com/AntelopeJS/dms-marketing/compare/v0.17.0...v0.18.0)
