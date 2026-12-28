@@ -114,7 +114,7 @@ function listed(
   path = '/pricing',
 ): MarketingPages {
   return {
-    pages: [{ path, pageviews: 400, clicks: 0, sampled: 40, snapshot }],
+    pages: [{ path, pageviews: 400, clicks: 0, snapshot }],
     total: 1,
     truncated: false,
     sampleRate: null,
