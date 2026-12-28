@@ -8,7 +8,9 @@
  * shows when it asks (`ReadOnDemand`). The page's refreshes
  * (`refreshPageBlocks()`) and the events of its realtime topics read every
  * one of them again but the context bar's, which reads through its own
- * live refresh. Writes go through `useMarketingApi`.
+ * live refresh, and the capture's, which weighs up to megabytes and is read
+ * again once it changed (`usePreviewSnapshot`). Writes go through
+ * `useMarketingApi`.
  *
  * A read bound to the period waits for it: the server knows it only once the
  * browser's time zone is known, and the browser once the context bar's
@@ -262,6 +264,7 @@ export function usePageSnapshot(
         workspace: toValue(request.workspace) || undefined,
       }),
       watch: [() => toValue(request.maskText)],
+      refreshOnPageRefresh: false,
       server: false,
     },
   )

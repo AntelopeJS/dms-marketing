@@ -1,5 +1,6 @@
 import type {
   MarketingFunnelListItem,
+  MarketingPages,
   MarketingPeriod,
   MarketingSnapshotLayout,
   MarketingWebsite,
@@ -19,6 +20,8 @@ export interface PagePreviewProps {
    */
   sampleRateLabel: string | null
   trackerEnabled: boolean
+  /** The pages list last read, which tells when the page's capture changed. */
+  inventory: MarketingPages | null
   /** Pageviews of this path over the window, for the sampling hint. */
   pageviews?: number
   /** Funnels with a page step on this path. */
