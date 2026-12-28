@@ -10,6 +10,14 @@ import type { SnapshotColorScheme, SnapshotLayout } from "@/types";
 export const pageSnapshotsTableName = "marketing_page_snapshots";
 
 /**
+ * Compound index for `listCaptures` (every pages list of a site with
+ * snapshots on): it holds each field that read filters on or returns, so
+ * MongoDB answers from the index and loads no stored page. A field that
+ * `listCaptures` returns belongs in this group.
+ */
+const CAPTURES_LIST_INDEX = "websiteId_url_layout_documentWidth_capturedAt";
+
+/**
  * One captured rendering per (website, path, layout) — the backdrop a
  * heatmap is drawn over, keyed by the hash of that triple. The one marketing
  * table holding page content: opt-in per website, form values masked at
@@ -17,13 +25,16 @@ export const pageSnapshotsTableName = "marketing_page_snapshots";
  */
 @RegisterTable(pageSnapshotsTableName, TENANT_SCHEMA_NAME)
 export class PageSnapshot extends Table {
+  @Index({ group: CAPTURES_LIST_INDEX })
   @Index()
   @Field("string")
   declare websiteId: string;
 
+  @Index({ group: CAPTURES_LIST_INDEX })
   @Field("string")
   declare url: string;
 
+  @Index({ group: CAPTURES_LIST_INDEX })
   @Field("string")
   declare layout: SnapshotLayout;
 
@@ -37,6 +48,7 @@ export class PageSnapshot extends Table {
   @Field("number")
   declare viewportHeight: number;
 
+  @Index({ group: CAPTURES_LIST_INDEX })
   @Field("number")
   declare documentWidth: number;
 
@@ -46,7 +58,8 @@ export class PageSnapshot extends Table {
   @Field("string")
   declare colorScheme?: SnapshotColorScheme;
 
-  /** Indexed on its own: the retention prune bounds on it alone. */
+  /** Indexed on its own as well: the retention prune bounds on it alone. */
+  @Index({ group: CAPTURES_LIST_INDEX })
   @Index()
   @Field("date")
   declare capturedAt: Date;

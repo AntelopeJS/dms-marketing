@@ -27,7 +27,10 @@ const {
   pageSnapshotsTableName,
 } = require("../dist/db/tables/page_snapshots.table");
 const { trailingWindow } = require("../dist/services/period");
-const { readPageSnapshot } = require("../dist/services/snapshots");
+const {
+  readPageSnapshot,
+  summarizeSnapshots,
+} = require("../dist/services/snapshots");
 const { SNAPSHOT_LAYOUTS } = require("../dist/types");
 const { clickDataSchema } = require("../dist/types/events");
 const {
@@ -104,12 +107,14 @@ function snapshot(id, url, websiteId = SITE) {
  * @param {string} url
  * @param {import("../dist/types").SnapshotLayout} layout
  * @param {string} [html] Empty for an oversize report
+ * @param {string} [websiteId]
  */
-function capture(url, layout, html = `<p>${layout}</p>`) {
+function capture(url, layout, html = `<p>${layout}</p>`, websiteId = SITE) {
   return {
-    ...snapshot(snapshotId(SITE, layout, url), url),
+    ...snapshot(snapshotId(websiteId, layout, url), url, websiteId),
     layout,
     capturedAt: CAPTURED_AT,
+    documentWidth: html ? 1280 : 0,
     html: html && gzipSync(html).toString("base64"),
   };
 }
@@ -180,19 +185,14 @@ test("a preview reads the one document it shows, else the captures of its path a
     capture("/b", "tablet"),
     capture("/b", "phone", ""),
   ]);
-  /** @type {import("mongodb").Collection<{ ns: string; docsExamined: number }>} */
-  const profile = db.collection("system.profile");
-  await db.command({ profile: 2 });
   let shown;
   let standIn;
-  try {
+  const readPreviews = async () => {
     shown = await readPageSnapshot(TENANT, SITE, "/a", "phone");
     standIn = await readPageSnapshot(TENANT, SITE, "/b", "phone");
-  } finally {
-    await db.command({ profile: 0 });
-  }
-  const reads = await profile.find({ ns: snapshots().namespace }).toArray();
-  await profile.drop();
+  };
+  const { collectionName } = snapshots();
+  const reads = await profiledReads(db, readPreviews, collectionName);
 
   assert.deepEqual(
     [shown.layout, shown.exact, shown.html, shown.capturedAt],
@@ -205,6 +205,40 @@ test("a preview reads the one document it shows, else the captures of its path a
   assert.deepEqual(
     reads.map((read) => read.docsExamined),
     [1, 1, SNAPSHOT_LAYOUTS.length],
+  );
+});
+
+test("the pages list summarizes the captures of one website without loading a stored page", async () => {
+  await useHeatmapModels();
+  const paths = Array.from({ length: 40 }, (_, index) => `/page-${index}`);
+  await snapshots().insertMany(
+    [SITE, OTHER_SITE].flatMap((websiteId) =>
+      paths.flatMap((url) =>
+        SNAPSHOT_LAYOUTS.map((layout) =>
+          capture(url, layout, undefined, websiteId),
+        ),
+      ),
+    ),
+  );
+  /** @type {Awaited<ReturnType<typeof summarizeSnapshots>> | undefined} */
+  let summaries;
+  const reads = await profiledReads(
+    db,
+    async () => {
+      summaries = await summarizeSnapshots(TENANT, SITE);
+    },
+    snapshots().collectionName,
+  );
+
+  const summary = {
+    capturedAt: CAPTURED_AT.getTime(),
+    layouts: [...SNAPSHOT_LAYOUTS],
+    tooHeavy: false,
+  };
+  assert.deepEqual(summaries, new Map(paths.map((url) => [url, summary])));
+  assert.deepEqual(
+    new Set(reads.map((read) => read.docsExamined)),
+    new Set([0]),
   );
 });
 

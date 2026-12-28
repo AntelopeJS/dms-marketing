@@ -30,12 +30,14 @@ async function storedEvents(tenantId, query) {
 /** @typedef {{ ns: string, docsExamined: number, command: import("mongodb").Document }} ProfiledRead */
 
 /**
- * The reads of the raw events that `work` made, as MongoDB profiled them.
+ * The reads that `work` made of a collection, the raw events unless named, as
+ * MongoDB profiled them.
  * @param {import("mongodb").Db} db
  * @param {() => Promise<unknown>} work
+ * @param {string} [collection]
  * @returns {Promise<ProfiledRead[]>}
  */
-async function profiledReads(db, work) {
+async function profiledReads(db, work, collection = EVENTS_COLLECTION) {
   /** @type {import("mongodb").Collection<ProfiledRead>} */
   const profile = db.collection("system.profile");
   await db.command({ profile: 2 });
@@ -44,7 +46,7 @@ async function profiledReads(db, work) {
   } finally {
     await db.command({ profile: 0 });
   }
-  const { namespace } = db.collection(EVENTS_COLLECTION);
+  const { namespace } = db.collection(collection);
   const reads = await profile.find({ ns: namespace }).toArray();
   await profile.drop();
   return reads;
