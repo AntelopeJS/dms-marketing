@@ -15,8 +15,18 @@ export function defineDmsPlugin<Setup extends () => void | Promise<void>>(
   return setup
 }
 
+type Translate = (key: string, named?: { count?: number | string }) => string
+
+let translate: Translate = (key) => key
+
+/** Sets what `useI18n` makes of a message from now on, its key by default. */
+export function setDmsTranslate(next: Translate = (key) => key): void {
+  translate = next
+}
+
 export function useI18n() {
-  return { t: (key: string) => key, te: () => false, locale: { value: 'en' } }
+  const t: Translate = (key, named) => translate(key, named)
+  return { t, te: () => false, locale: { value: 'en' } }
 }
 
 type DmsLocation = string | { query: Record<string, string | undefined> }
