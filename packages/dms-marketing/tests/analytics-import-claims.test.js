@@ -160,21 +160,22 @@ describe("resuming an analytics import", () => {
     );
   });
 
-  test("an import stopped before it named its days is never replayed", async () => {
-    const site = website("unledgered");
-    store().imports.set(`${site._id}:history`, {
-      _id: `${site._id}:history`,
-      websiteId: site._id,
-      importId: "history",
-      status: "failed",
-      sessions: 0,
-      events: 0,
-      dropped: 0,
+  for (const status of ["failed", "running"]) {
+    test(`an import a release up to 0.8.0 left ${status} answers failed and is never replayed`, async () => {
+      const site = website(`unledgered-${status}`);
+      store().imports.set(`${site._id}:history`, {
+        _id: `${site._id}:history`,
+        websiteId: site._id,
+        importId: "history",
+        status,
+        sessions: 0,
+        events: 0,
+        dropped: 0,
+      });
+      assert.equal((await importAnalytics(batchFor(site))).status, "failed");
+      assert.equal(store().events.length, 0);
     });
-    const result = await importAnalytics(batchFor(site));
-    assert.equal(result.status, "failed");
-    assert.equal(store().events.length, 0);
-  });
+  }
 });
 
 describe("the statistics of a resumed analytics import", () => {

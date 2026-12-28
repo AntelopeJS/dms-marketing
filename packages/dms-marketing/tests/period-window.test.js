@@ -36,6 +36,35 @@ test("local day bounds west of UTC map on the same calendar days", () => {
   assert.equal(window.days, 7);
 });
 
+test("a reader's dates hold from Hawaii to New Zealand's summer", () => {
+  for (const [zone, from, to] of [
+    [
+      "Pacific/Auckland",
+      "2026-11-30T11:00:00.000Z",
+      "2026-12-07T10:59:59.999Z",
+    ],
+    ["Pacific/Chatham", "2026-11-30T10:15:00.000Z", "2026-12-07T10:14:59.999Z"],
+    ["Pacific/Fiji", "2026-11-30T12:00:00.000Z", "2026-12-07T11:59:59.999Z"],
+    [
+      "Pacific/Honolulu",
+      "2026-12-01T10:00:00.000Z",
+      "2026-12-08T09:59:59.999Z",
+    ],
+  ]) {
+    const window = resolveQueryWindow({ from, to });
+    assert.deepEqual(
+      [window.firstDay, window.lastDay],
+      [utcMidnight("2026-12-01"), utcMidnight("2026-12-07")],
+      zone,
+    );
+    assert.equal(
+      new Date(window.firstDay - window.localOffset).toISOString(),
+      from,
+      `${zone} draws its first day at its own midnight`,
+    );
+  }
+});
+
 test("a window longer than the cap keeps its most recent days", () => {
   const window = resolveQueryWindow({
     from: "2026-01-01T00:00:00.000Z",

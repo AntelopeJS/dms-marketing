@@ -2,6 +2,7 @@ import {
   DEFAULT_QUERY_PERIOD_DAYS,
   MAX_QUERY_PERIOD_DAYS,
   MS_PER_DAY,
+  MS_PER_HOUR,
 } from "@/types/constants";
 import { queryString, type QueryParameter } from "./query-param";
 import { getUtcMidnight } from "./counts";
@@ -84,18 +85,26 @@ function parseInstant(value: QueryParameter): number | undefined {
   return Number.isFinite(time) ? time : undefined;
 }
 
+/** Midnight at UTC-10 (Hawaii), the westernmost offset the bounds are read for. */
+const LATEST_WESTERN_MIDNIGHT = 10 * MS_PER_HOUR;
+
 /**
  * The period scope sends the bounds of local days (local midnight to local
- * 23:59:59.999). Rounding each bound to the nearest UTC midnight maps them on
- * the UTC day carrying the same date for any offset under twelve hours, which
- * is what the rollups key their rows on.
+ * 23:59:59.999), without their time zone. Each maps on the UTC day carrying the
+ * same date, which is what the rollups key their rows on. 11:00 UTC is midnight
+ * both at UTC+13 and at UTC-11: a bound past 10:00 UTC is read as the midnight
+ * of a reader east of UTC, so the dates hold from UTC-10 to UTC+13:45. That
+ * leaves out UTC-11 (American Samoa, Niue) for New Zealand in summer, Tonga and
+ * Samoa, and UTC+14 (Kiritimati) for Hawaii.
  */
 function firstDayOf(instant: number): number {
-  return Math.round(instant / MS_PER_DAY) * MS_PER_DAY;
+  return (
+    Math.ceil((instant - LATEST_WESTERN_MIDNIGHT) / MS_PER_DAY) * MS_PER_DAY
+  );
 }
 
 function lastDayOf(instant: number): number {
-  return Math.round((instant + 1) / MS_PER_DAY) * MS_PER_DAY - MS_PER_DAY;
+  return firstDayOf(instant + 1) - MS_PER_DAY;
 }
 
 function windowOfDays(

@@ -22,7 +22,7 @@ The DMS keeps the period in the page URL (`?marketing.period=…&marketing.compa
 
 The routes read the comparison window that the selector sends. `comparison` names it for the labels (`comparisonKindOf`), so a previous-year comparison reads the same days a year earlier. "None" sends no window, and every change, comparison series and change column is left out.
 
-The routes map the bounds onto the UTC days that carry the same dates, which are the days rollup rows are keyed on. They cap a window at `MAX_QUERY_PERIOD_DAYS` (90) and cut it at its start, so the recent days stay in (`services/period.ts`). Without `from` and `to`, they read the last 7 days.
+The routes map the bounds onto the UTC days that carry the same dates, which are the days rollup rows are keyed on. The bounds carry no time zone, and 11:00 UTC is midnight both at UTC+13 and at UTC−11. The routes read it as UTC+13, so the dates hold from UTC−10 (Hawaii) to UTC+13:45 (New Zealand in summer). A reader at UTC−11 (American Samoa, Niue) sees the days one date late, and one at UTC+14 (Kiritimati) one date early. The routes cap a window at `MAX_QUERY_PERIOD_DAYS` (90) and cut it at its start, so the recent days stay in (`services/period.ts`). Without `from` and `to`, they read the last 7 days.
 
 ## A day is a day in UTC
 
