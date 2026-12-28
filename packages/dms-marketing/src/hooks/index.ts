@@ -85,18 +85,20 @@ async function purgeTenantMarketingData(tenantId: string): Promise<void> {
   await deleteWebsites(tenantId);
 }
 
+/**
+ * One website after the other: a read about one of them loads, then stores,
+ * the days of the whole workspace that the event store has not stored yet, so
+ * the reads that follow find them.
+ */
 async function exportStatistics(tenantId: string, websites: Website[]) {
   const counts = new MarketingCountsModel(tenantId);
-  const perWebsite = await Promise.all(
-    websites.map(async ({ _id: websiteId }) =>
-      (await counts.getDays({ websiteId })).map((day) => ({
-        _id: dayRowId(websiteId, day.day),
-        websiteId,
-        ...day,
-      })),
-    ),
-  );
-  return perWebsite.flat();
+  const rows = [];
+  for (const { _id: websiteId } of websites) {
+    for (const day of await counts.getDays({ websiteId })) {
+      rows.push({ _id: dayRowId(websiteId, day.day), websiteId, ...day });
+    }
+  }
+  return rows;
 }
 
 async function* inPages<Row>(

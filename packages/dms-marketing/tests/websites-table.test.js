@@ -26,6 +26,10 @@ const { WebsitesModel } = require("../dist/db");
 const { withCardRow, withCardRows } = require("../dist/data-api/websites");
 const { MarketingWebsitesPage } = require("../dist/pages/websites/page");
 const { mergeWebsiteCards } = require("../dist/services/website-report");
+const {
+  countReturned,
+  storeStatistics,
+} = require("./helpers/workspace-statistics");
 
 /**
  * @typedef {import("../dist/services/website-report").WebsiteCard} WebsiteCard
@@ -246,5 +250,27 @@ describe("the Websites table", () => {
     for (const action of ["add", "edit", "delete", "duplicate", "details"]) {
       assert.ok(!rowActions[action], `${action} is not offered`);
     }
+  });
+});
+
+describe("the figures of the listed cards", () => {
+  test("take one read of the workspace's statistics, not one per card", async () => {
+    const tenantId = "table-cards-statistics";
+    const { websites, daysPerWebsite, pathsPerDay, storedRows } =
+      await storeStatistics(tenantId);
+    const ctx = await requestOf(tenantId);
+    const route = withCardRows(
+      listing(websites.map(({ id }) => ({ _id: id }))),
+    );
+    /** @type {Row[]} */
+    let cards = [];
+    const returned = await countReturned(async () => {
+      cards = listAnswerOf(await route.func(ctx, {})).results;
+    });
+    assert.deepEqual(
+      cards.map((card) => [card.id, card.sessions, card.pages]),
+      websites.map(({ id }) => [id, daysPerWebsite, pathsPerDay]),
+    );
+    assert.equal(Math.floor(returned / storedRows), 1);
   });
 });

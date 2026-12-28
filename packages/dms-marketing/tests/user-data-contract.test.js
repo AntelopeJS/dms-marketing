@@ -12,6 +12,7 @@ const {
   assertUserDataContract,
 } = require("@antelopejs/interface-dms/user-data-contract");
 const {
+  dayRowId,
   MarketingCountsModel,
   MarketingPreferencesModel,
   MarketingSessionsModel,
@@ -21,6 +22,10 @@ const {
 const { byDimension } = require("../dist/types");
 const tables = require("../dist/db/tables");
 const { eventStream, storedEvents } = require("./helpers/marketing-events");
+const {
+  countReturned,
+  storeStatistics,
+} = require("./helpers/workspace-statistics");
 
 /**
  * The contract scans every row and event the earlier test files left, in every
@@ -164,6 +169,38 @@ describe("the workspace export", () => {
         "export-snapshot-/b",
       ]),
     );
+  });
+
+  test("reads the statistics of the workspace once, not once per website", async () => {
+    const tenantId = "user-data-contract-statistics";
+    const { websites, storedRows } = await storeStatistics(tenantId);
+    const [marketing] = GetRegisteredHooks(Hook.TENANT_DATA_EXPORT).filter(
+      ({ handler }) => handler.name === "exportTenantMarketingData",
+    );
+    let data;
+    const returned = await countReturned(async () => {
+      ({ data } = await marketing.handler(
+        tenantId,
+        {
+          /** @param {string} _path @param {import("node:stream").Readable} stream */
+          async addStream(_path, stream) {
+            await json(stream);
+          },
+        },
+        new AbortController().signal,
+      ));
+    });
+    assert.deepEqual(
+      data.statistics,
+      websites.toReversed().flatMap(({ id: websiteId, days }) =>
+        days.map((day) => ({
+          _id: dayRowId(websiteId, day.day),
+          websiteId,
+          ...day,
+        })),
+      ),
+    );
+    assert.equal(Math.floor(returned / storedRows), 1);
   });
 });
 

@@ -69,12 +69,22 @@ async function cardOf(
   };
 }
 
+/**
+ * The cards of the websites, in their order. The first is read alone: its read
+ * loads, then stores, the days of the whole workspace that the event store has
+ * not stored yet, so the others find them.
+ */
 export async function websitesSummary(
   tenantId: string,
   websites: Website[],
 ): Promise<WebsiteCard[]> {
   const activity = await loadWebsiteActivity(tenantId, websites);
-  return Promise.all(websites.map((website) => cardOf(website, activity)));
+  const [first, ...others] = websites;
+  if (!first) return [];
+  return [
+    await cardOf(first, activity),
+    ...(await Promise.all(others.map((website) => cardOf(website, activity)))),
+  ];
 }
 
 /**
