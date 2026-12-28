@@ -211,6 +211,16 @@ export function resolveCompareWindow(query: PeriodQuery): QueryWindow | null {
   return shiftedWindow(bounds, read ? daysAhead(read) : 0);
 }
 
+/** The same number of days right before `window`. */
+export function previousWindow(window: QueryWindow): QueryWindow {
+  const lastDay = window.firstDay - MS_PER_DAY;
+  return windowOfDays(
+    lastDay - (window.days - 1) * MS_PER_DAY,
+    lastDay,
+    window.localOffset,
+  );
+}
+
 /**
  * Share of the UTC day in progress already behind us, 1 for a window over
  * past days: what a comparison counts of its matching day, so a day still

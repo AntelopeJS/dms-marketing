@@ -3,6 +3,7 @@ const test = it;
 const {
   comparisonKindOf,
   elapsedShare,
+  previousWindow,
   resolveCompareWindow,
   resolveQueryWindow,
   trailingWindow,
@@ -107,6 +108,10 @@ test("a previous-year comparison reads the same days a year before", () => {
     [compare.firstDay, compare.lastDay, compare.days],
     [utcMidnight("2025-09-08"), utcMidnight("2025-09-14"), 7],
   );
+  assert.notEqual(
+    compare.lastDay,
+    previousWindow(resolveQueryWindow(query)).lastDay,
+  );
   assert.equal(comparisonKindOf(query), "previous-year");
   assert.equal(
     resolveCompareWindow({
@@ -116,6 +121,16 @@ test("a previous-year comparison reads the same days a year before", () => {
     }),
     null,
   );
+});
+
+test("the previous window has the same length and ends the day before", () => {
+  const window = resolveQueryWindow({
+    from: "2026-09-08T00:00:00.000Z",
+    to: "2026-09-14T23:59:59.999Z",
+  });
+  const previous = previousWindow(window);
+  assert.equal(previous.days, window.days);
+  assert.equal(previous.lastDay, window.firstDay - DAY);
 });
 
 function utcDay(offsetDays) {
@@ -169,6 +184,7 @@ test("the reader's midnight is read off the bound the period scope sent", () => 
     to: "2026-09-14T21:59:59.999Z",
   });
   assert.equal(window.localOffset, 2 * 60 * 60 * 1000);
+  assert.equal(previousWindow(window).localOffset, window.localOffset);
   assert.equal(
     resolveQueryWindow({ from: start("2026-09-08"), to: end("2026-09-14") })
       .localOffset,
