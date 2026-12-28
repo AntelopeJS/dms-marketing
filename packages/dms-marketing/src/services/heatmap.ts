@@ -287,8 +287,6 @@ export function mergeScrollDepths(
 /** Per-path heatmap activity of one site over a window, for the inventory. */
 export interface PageActivity {
   clicks: Map<string, number>;
-  /** Sampled views per path: each one reports exactly one scroll depth. */
-  sampled: Map<string, number>;
   /**
    * Share of the window's page loads that were sampled: the rate the tracker
    * declared on its pageviews (`data-heatmap-sample` overrides the module
@@ -302,7 +300,6 @@ export interface PageActivity {
  * that add up across sites. */
 interface PageActivityCounts {
   clicks: Map<string, number>;
-  sampled: Map<string, number>;
   /** Pageviews declaring a rate, and the sampled share among them. */
   declaredViews: number;
   sampledShare: number;
@@ -319,9 +316,8 @@ async function countPageActivity(
     since: window.since,
     until: window.until,
   };
-  const [clicks, sampled, declared] = await Promise.all([
+  const [clicks, declared] = await Promise.all([
     events.countByUrl(query, "click"),
-    events.countByUrl(query, "scroll"),
     events.countDeclaredSampleRates(query),
   ]);
   let declaredViews = 0;
@@ -330,7 +326,7 @@ async function countPageActivity(
     declaredViews += views;
     sampledShare += sample * views;
   }
-  return { clicks, sampled, declaredViews, sampledShare };
+  return { clicks, declaredViews, sampledShare };
 }
 
 function addCounts(into: Map<string, number>, from: Map<string, number>) {
@@ -361,18 +357,15 @@ export async function computeScopedPageActivity(
     ),
   );
   const clicks = new Map<string, number>();
-  const sampled = new Map<string, number>();
   let declaredViews = 0;
   let sampledShare = 0;
   for (const counts of counted) {
     addCounts(clicks, counts.clicks);
-    addCounts(sampled, counts.sampled);
     declaredViews += counts.declaredViews;
     sampledShare += counts.sampledShare;
   }
   return {
     clicks,
-    sampled,
     sampleRate:
       declaredViews >= MIN_PAGEVIEWS_FOR_SAMPLE_RATE
         ? sampledShare / declaredViews

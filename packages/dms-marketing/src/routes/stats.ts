@@ -221,7 +221,6 @@ interface PageRow {
   path: string;
   pageviews: number;
   clicks: number;
-  sampled: number;
   /** Null for no capture; absent while the site has snapshots off. */
   snapshot?: PageSnapshotSummary | null;
 }
@@ -267,8 +266,8 @@ export class StatsController extends Controller(`${API_BASE_PATH}/stats`) {
    * never a route registry or a sitemap. Top maps are capped
    * (MAX_ENTRIES_PER_TOP_MAP) and emptied past TOP_MAPS_RETENTION_DAYS, so a
    * missing path is not "no clicks" — hence the surface also accepts a typed
-   * path. Each path carries its clicks and sampled views (raw events, same
-   * window), and paths with clicks but no rollup entry are listed too.
+   * path. Each path carries its clicks (raw events, same window), and paths
+   * with clicks but no rollup entry are listed too.
    * `sampleRate` is the measured share of sampled page loads — the rate the
    * snippet really applies — and `trackerEnabled` tells "collection off".
    * `sort=clicks` orders by clicks, anything else by views. While the site
@@ -321,7 +320,6 @@ export class StatsController extends Controller(`${API_BASE_PATH}/stats`) {
           path,
           pageviews: views[path] ?? 0,
           clicks: activity.clicks.get(path) ?? 0,
-          sampled: activity.sampled.get(path) ?? 0,
         };
         if (snapshots) {
           row.snapshot = snapshots.get(path) ?? null;

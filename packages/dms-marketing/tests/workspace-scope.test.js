@@ -324,7 +324,6 @@ describe("combined heatmaps", () => {
       window,
     );
     assert.equal(activity.clicks.get("/orders"), 4);
-    assert.equal(activity.sampled.get("/orders"), 2);
     assert.equal(activity.sampleRate, 0.75);
   });
 

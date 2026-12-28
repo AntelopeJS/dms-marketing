@@ -188,7 +188,7 @@ test("the captures of one path are read without the other captures of the site",
   );
 });
 
-test("page activity counts clicks and sampled views per path, and reads the declared rate", async () => {
+test("page activity counts clicks per path, and reads the declared rate", async () => {
   await useHeatmapModels();
   const rows = [
     event("c1", "click", "/a"),
@@ -205,8 +205,6 @@ test("page activity counts clicks and sampled views per path, and reads the decl
 
   const quiet = await computePageActivity(TENANT, SITE, window);
   assert.equal(quiet.clicks.get("/a"), 2);
-  assert.equal(quiet.sampled.get("/a"), 1);
-  assert.equal(quiet.sampled.get("/b"), 1);
   assert.equal(quiet.sampleRate, null);
 
   const more = [event("forged", "pageview", "/b", { data: { sample: "1" } })];
