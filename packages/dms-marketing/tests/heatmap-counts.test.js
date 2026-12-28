@@ -35,7 +35,10 @@ const {
   MAX_HELD_HEATMAP_CELLS,
 } = require("../dist/types/constants");
 const { mockModels } = require("./helpers/fake-models");
-const { EVENTS_COLLECTION } = require("./helpers/marketing-events");
+const {
+  EVENTS_COLLECTION,
+  profiledReads,
+} = require("./helpers/marketing-events");
 
 /** @typedef {import("../dist/db").MarketingEvent} MarketingEvent */
 
@@ -66,26 +69,6 @@ function declared(Table) {
 const events = () => db.collection(EVENTS_COLLECTION);
 const snapshots = () => db.collection(`${SCHEMA}__${pageSnapshotsTableName}`);
 const deleteEvents = () => events().deleteMany({ _instance: TENANT });
-
-/**
- * The documents MongoDB examined for each read of `collection` that `work` made.
- * @param {import("mongodb").Collection} collection
- * @param {() => Promise<unknown>} work
- * @returns {Promise<number[]>}
- */
-async function examinedBy(collection, work) {
-  /** @type {import("mongodb").Collection<{ ns: string; docsExamined: number }>} */
-  const profile = db.collection("system.profile");
-  await db.command({ profile: 2 });
-  try {
-    await work();
-  } finally {
-    await db.command({ profile: 0 });
-  }
-  const reads = await profile.find({ ns: collection.namespace }).toArray();
-  await profile.drop();
-  return reads.map((read) => read.docsExamined);
-}
 
 /**
  * @param {string} id
@@ -225,9 +208,13 @@ test("the pages list summarizes the captures of one website without loading a st
   );
   /** @type {Awaited<ReturnType<typeof summarizeSnapshots>> | undefined} */
   let summaries;
-  const examined = await examinedBy(snapshots(), async () => {
-    summaries = await summarizeSnapshots(TENANT, SITE);
-  });
+  const reads = await profiledReads(
+    db,
+    async () => {
+      summaries = await summarizeSnapshots(TENANT, SITE);
+    },
+    snapshots().collectionName,
+  );
 
   assert.deepEqual(
     summaries,
@@ -242,7 +229,10 @@ test("the pages list summarizes the captures of one website without loading a st
       ]),
     ),
   );
-  assert.deepEqual(new Set(examined), new Set([0]));
+  assert.deepEqual(
+    new Set(reads.map((read) => read.docsExamined)),
+    new Set([0]),
+  );
 });
 
 test("page activity counts clicks and sampled views per path, and reads the declared rate", async () => {
@@ -554,12 +544,13 @@ test("reading one website of a workspace examines no more events than that websi
   );
   const window = trailingWindow(7);
 
-  const examined = await examinedBy(events(), async () => {
+  const reads = await profiledReads(db, async () => {
     await computePageActivity(TENANT, SITE, window);
     await computeClickHeatmap(TENANT, [SITE], "/a", window);
     await computeScrollDepth(TENANT, [SITE], "/a", window);
   });
 
+  const examined = reads.map((read) => read.docsExamined);
   assert.ok(examined.length > 0);
   assert.ok(
     examined.every((documents) => documents <= own),
