@@ -34,6 +34,7 @@ import {
   forgetSession,
   resolveSession,
   type SessionResolution,
+  type SessionStore,
 } from "./sessionize";
 import { getVisitorHashSecret } from "./settings";
 import {
@@ -88,12 +89,13 @@ export interface IngestIdentity {
    */
   imported?: {
     importId: string;
+    sessions: SessionStore;
     holdRollup: (delta: MarketingStatsDelta) => void;
     /** Takes the events over, or answers false: the batch then stores them. */
     holdEvents: (
       session: MarketingSession,
       docs: NewMarketingEvent[],
-    ) => boolean;
+    ) => Promise<boolean>;
   };
 }
 
@@ -112,6 +114,7 @@ interface BatchContext {
   identity: IngestIdentity;
   now: Date;
   ownHostnames: ReadonlySet<string>;
+  sessions: SessionStore;
 }
 
 const writesInFlight = new Set<Promise<unknown>>();
@@ -202,6 +205,9 @@ export async function ingestPreparedBatch(
     identity,
     now: identity.now,
     ownHostnames: collectOwnHostnames(website, prepared),
+    sessions:
+      identity.imported?.sessions ??
+      GetModel(MarketingSessionsModel, website.tenantId),
   };
 
   const resolution = await openSession(context, prepared);
@@ -212,7 +218,9 @@ export async function ingestPreparedBatch(
     buildEventDoc(context, resolution.session, event),
   );
 
-  const held = identity.imported?.holdEvents(resolution.session, docs) ?? false;
+  const held =
+    identity.imported !== undefined &&
+    (await identity.imported.holdEvents(resolution.session, docs));
   const storing = held
     ? Promise.resolve()
     : new MarketingEventsModel(website.tenantId).append(docs);
@@ -227,10 +235,7 @@ export async function ingestPreparedBatch(
   const activity = touchSession(context, resolution, docs);
   const delta = statsDelta(context, resolution, docs, previous);
   try {
-    await GetModel(MarketingSessionsModel, website.tenantId).recordActivity(
-      session._id,
-      activity,
-    );
+    await context.sessions.recordActivity(session._id, activity);
   } catch (err) {
     forgetSession(session);
     throw err;
@@ -334,30 +339,27 @@ async function openSession(
 ): Promise<SessionResolution | undefined> {
   const pageview = prepared.find((event) => event.input.kind === PAGEVIEW_KIND);
   const first = pageview ?? prepared[0];
-  return resolveSession(
-    GetModel(MarketingSessionsModel, context.website.tenantId),
-    {
-      websiteId: context.website._id,
-      visitorId: context.identity.visitorId,
-      now: context.now,
-      startedAt: eventTimestamp(context, first.input),
-      opensSession: pageview !== undefined,
-      sessionIdleTimeoutMs: getConfig().sessionIdleTimeout,
-      entryUrl: first.url.path,
-      referrerDomain: extractReferrerDomain(
-        first.input.referrer,
-        context.ownHostnames,
-      ),
-      utm: first.url.utm,
-      clickIdParam: first.url.clickIdParam,
-      device: context.identity.device,
-      screen: first.input.screen,
-      language: first.input.language,
-      country: context.identity.country,
-      bypassCache: context.identity.trustTimestamps,
-      importId: context.identity.imported?.importId,
-    },
-  );
+  return resolveSession(context.sessions, {
+    websiteId: context.website._id,
+    visitorId: context.identity.visitorId,
+    now: context.now,
+    startedAt: eventTimestamp(context, first.input),
+    opensSession: pageview !== undefined,
+    sessionIdleTimeoutMs: getConfig().sessionIdleTimeout,
+    entryUrl: first.url.path,
+    referrerDomain: extractReferrerDomain(
+      first.input.referrer,
+      context.ownHostnames,
+    ),
+    utm: first.url.utm,
+    clickIdParam: first.url.clickIdParam,
+    device: context.identity.device,
+    screen: first.input.screen,
+    language: first.input.language,
+    country: context.identity.country,
+    bypassCache: context.identity.trustTimestamps,
+    importId: context.identity.imported?.importId,
+  });
 }
 
 function eventTimestamp(context: BatchContext, event: TrackedEventInput): Date {

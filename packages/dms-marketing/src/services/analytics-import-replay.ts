@@ -1,3 +1,4 @@
+import { setImmediate as nextTurn } from "node:timers/promises";
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import { getConfig } from "@/config";
 import {
@@ -23,6 +24,7 @@ import {
   type ImportRow,
   overtaken,
 } from "./analytics-import-claim";
+import { DaySessions } from "./analytics-import-sessions";
 import {
   ingestPreparedBatch,
   type IngestIdentity,
@@ -42,7 +44,9 @@ import { computeVisitorId } from "./visitor-id";
 const TRACKER_FLUSH_INTERVAL_MS = 5000;
 /** Visitors replayed side by side; one visitor's events stay in order. */
 const IMPORT_CONCURRENCY = 4;
-const IMPORT_APPEND_SIZE = 1000;
+const IMPORT_WRITE_SIZE = 1000;
+/** Batches a visitor replays, all in memory, before other work gets a turn. */
+const BATCHES_PER_TURN = 50;
 /** Imported visitors hash apart from live ones: never the same visitor id. */
 const IMPORTED_VISITOR_PREFIX = "import:";
 const PAGEVIEW_KIND = "pageview";
@@ -56,6 +60,12 @@ export interface VisitorEvent {
 }
 
 type ReplayCounts = Omit<ImportedDay, "day">;
+
+/** What one visitor sent on one UTC day. */
+interface VisitorDay {
+  visitorId: string;
+  batches: VisitorEvent[][];
+}
 
 export interface HeldImport {
   importId: string;
@@ -111,38 +121,36 @@ async function requireWebsite({ _id, tenantId }: Website): Promise<void> {
   }
 }
 
+/** Throws once the import must stop: its claim is lost or the modules stop. */
+function requireRunning(claim: ImportClaim): void {
+  if (!claim.isHeld()) throw overtaken();
+  if (isModulesStopping()) throw new Error("the modules are stopping");
+}
+
 /**
  * Replays one visitor's batches of a day through live ingestion, each on the
- * clock of its last event — the instant the tracker would have sent it. Stops
- * before the next batch once the modules are stopping, so one busy visitor
- * cannot hold a shutdown.
+ * clock of its last event — the instant the tracker would have sent it. Lets
+ * other work run every few batches and stops before the next one once the
+ * import must, so one busy visitor cannot hold a shutdown or live collection.
  */
 async function replayVisitor(
   website: Website,
-  visitor: string,
-  batches: VisitorEvent[][],
+  claim: ImportClaim,
+  { visitorId, batches }: VisitorDay,
   imported: NonNullable<IngestIdentity["imported"]>,
 ): Promise<ReplayCounts> {
   const counts: ReplayCounts = { sessions: 0, events: 0, dropped: 0 };
-  for (const batch of batches) {
-    if (isModulesStopping()) {
-      throw new Error("the modules are stopping");
-    }
+  for (const [index, batch] of batches.entries()) {
+    if (index % BATCHES_PER_TURN === 0) await nextTurn();
+    requireRunning(claim);
     const first = batch[0];
     const last = batch.at(-1);
     if (!first || !last) continue;
-    await requireWebsite(website);
     const outcome: IngestOutcome | undefined = await ingestPreparedBatch(
       website,
       batch.map((entry) => entry.event),
       {
-        visitorId: computeVisitorId(
-          getVisitorHashSecret(),
-          website._id,
-          IMPORTED_VISITOR_PREFIX + visitor,
-          "",
-          new Date(first.at),
-        ),
+        visitorId,
         now: new Date(last.at),
         device: first.device,
         country: first.country,
@@ -171,7 +179,9 @@ function batchesByDay(
       if (!head) continue;
       const day = getUtcMidnight(new Date(head.at));
       const ofDay = days.get(day) ?? new Map<string, VisitorEvent[][]>();
-      ofDay.set(visitor, [...(ofDay.get(visitor) ?? []), batch]);
+      const batches = ofDay.get(visitor) ?? [];
+      batches.push(batch);
+      ofDay.set(visitor, batches);
       days.set(day, ofDay);
     }
   }
@@ -179,40 +189,52 @@ function batchesByDay(
 }
 
 /**
- * Replays one day and holds its rollup. Every worker has stopped by the time
- * this settles, so a failure leaves nothing still writing.
+ * Replays one day and holds its rollup. The sessions the day opens and their
+ * events wait in memory for its end, sessions first: a call that resumes the
+ * import finds both by its id. The events of an older session are stored before
+ * its counters change, since such a call finds that session through them.
+ * Every worker has stopped by the time this settles, so a failure leaves
+ * nothing still writing.
  */
 async function replayDay(
   website: Website,
   { importId, claim }: HeldImport,
+  day: number,
   visitors: Map<string, VisitorEvent[][]>,
 ): Promise<{ deltas: MarketingStatsDelta[]; counts: ReplayCounts }> {
+  const queue = [...visitors].map(([visitor, batches]) => ({
+    visitorId: computeVisitorId(
+      getVisitorHashSecret(),
+      website._id,
+      IMPORTED_VISITOR_PREFIX + visitor,
+      "",
+      new Date(day),
+    ),
+    batches,
+  }));
+  const model = GetModel(MarketingSessionsModel, website.tenantId);
+  const sessions = new DaySessions(model);
   const deltas: MarketingStatsDelta[] = [];
   const held: NewMarketingEvent[] = [];
   const imported = {
     importId,
+    sessions,
     holdRollup: (delta: MarketingStatsDelta) => deltas.push(delta),
-    holdEvents: (session: MarketingSession, docs: NewMarketingEvent[]) => {
-      const discardFindsSession =
-        session.importId === importId &&
-        getUtcMidnight(new Date(session.startedAt)) === docs[0]?.day;
-      if (discardFindsSession) held.push(...docs);
-      return discardFindsSession;
+    holdEvents: async (
+      session: MarketingSession,
+      docs: NewMarketingEvent[],
+    ) => {
+      const holds = sessions.hasOpened(session);
+      if (holds) held.push(...docs);
+      else await requireWebsite(website);
+      return holds;
     },
   };
-  const queue = [...visitors.entries()];
   const counts: ReplayCounts = { sessions: 0, events: 0, dropped: 0 };
   const worker = async () => {
     for (let next = queue.shift(); next; next = queue.shift()) {
-      requireHeld(claim);
       try {
-        const visitor = await replayVisitor(
-          website,
-          next[0],
-          next[1],
-          imported,
-        );
-        addCounts(counts, visitor);
+        addCounts(counts, await replayVisitor(website, claim, next, imported));
       } catch (error) {
         queue.length = 0;
         throw error;
@@ -225,29 +247,27 @@ async function replayDay(
   for (const result of settled) {
     if (result.status === "rejected") throw result.reason;
   }
-  await storeHeld(website, held, claim);
+  await storeInChunks(website, claim, sessions.opened, async (opened) => {
+    await model.insert(opened);
+  });
+  await storeInChunks(website, claim, held, async (docs) => {
+    await new MarketingEventsModel(website.tenantId).append(docs);
+    noteCollected(website.tenantId, docs.length);
+  });
   return { deltas, counts };
 }
 
-async function storeHeld(
+/** Checks before each write that the import may go on and has its website. */
+async function storeInChunks<T>(
   website: Website,
-  held: NewMarketingEvent[],
   claim: ImportClaim,
+  rows: readonly T[],
+  store: (chunk: T[]) => Promise<void>,
 ): Promise<void> {
-  for (let start = 0; start < held.length; start += IMPORT_APPEND_SIZE) {
-    requireHeld(claim);
-    if (isModulesStopping()) throw new Error("the modules are stopping");
-    const docs = held.slice(start, start + IMPORT_APPEND_SIZE);
+  for (let start = 0; start < rows.length; start += IMPORT_WRITE_SIZE) {
+    requireRunning(claim);
     await requireWebsite(website);
-    await new MarketingEventsModel(website.tenantId).append(docs);
-    noteCollected(website.tenantId, docs.length);
-  }
-}
-
-/** Throws once the claim's renewal found another instance's token. */
-function requireHeld(claim: ImportClaim): void {
-  if (!claim.isHeld()) {
-    throw overtaken();
+    await store(rows.slice(start, start + IMPORT_WRITE_SIZE));
   }
 }
 
@@ -359,7 +379,7 @@ export async function replayAll(
     : [];
   const committed = new Set(before.map(({ day }) => day));
   if (resumed) {
-    requireHeld(held.claim);
+    requireRunning(held.claim);
     await discardUncommitted(website, held, committed);
   }
   const total: ReplayCounts = { sessions: 0, events: 0, dropped: 0 };
@@ -367,7 +387,7 @@ export async function replayAll(
   const days = batchesByDay(visitors);
   for (const [day, ofDay] of [...days].sort(([a], [b]) => a - b)) {
     if (committed.has(day)) continue;
-    const { deltas, counts } = await replayDay(website, held, ofDay);
+    const { deltas, counts } = await replayDay(website, held, day, ofDay);
     addCounts(total, counts);
     countedDays.push({ day, ...counts });
     await commitDay(
