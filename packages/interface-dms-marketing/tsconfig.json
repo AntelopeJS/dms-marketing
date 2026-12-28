@@ -2,6 +2,7 @@
   "extends": "../../tsconfig.json",
   "compilerOptions": {
     "types": ["node"],
+    "removeComments": false,
     "sourceMap": true,
     "outDir": "dist",
     "rootDir": "src",

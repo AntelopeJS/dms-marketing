@@ -89,6 +89,11 @@ describe("what a project installs from the registry", function () {
         ),
         `exports ${name}`,
       );
+    assert.match(
+      declarations,
+      /\*\/\s*export (declare )?const ImportAnalytics\b/,
+      "the declarations keep the TSDoc the README sends readers to",
+    );
   });
 
   it("the README compatibility table lists the interface ranges the module depends on as packed, its interface-dms-marketing range accepts the interface in the tree, and the dashboard layer pins its renderer minor", () => {

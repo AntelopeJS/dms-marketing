@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 /** @typedef {import("../packages/dms-marketing/tests/journeys/marketing.mjs").Ctx} Ctx */
 /** @typedef {import("../packages/dms-marketing/tests/journeys/marketing.mjs").Tab} Tab */
 
-const GONE = /signs in and leaves \/auth|ECONNREFUSED|ECONNRESET|fetch failed|socket hang up|Target closed|has been closed|browser has disconnected|terminated|UND_ERR/i;
+const GONE = /ECONNREFUSED|ECONNRESET|fetch failed|socket hang up|Target closed|has been closed|browser has disconnected|terminated|UND_ERR/i;
 
 /**
  * Whether the run's backend and dashboard still answer, probed synchronously so any recorded step can be judged.

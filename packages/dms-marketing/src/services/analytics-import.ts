@@ -234,9 +234,12 @@ function isResumable(row: MarketingImport): boolean {
   return row.status !== "done" && row.ledgered === true;
 }
 
-/** What a call answers for an import id it finds already claimed. */
+/**
+ * What a call answers for an import that cannot resume. Only a release up to
+ * 0.8.0 left one `running`, and nothing finishes it.
+ */
 const CLAIMED_STATUS = {
-  running: "in_progress",
+  running: "failed",
   done: "skipped",
   failed: "failed",
 } as const satisfies Record<MarketingImport["status"], string>;
