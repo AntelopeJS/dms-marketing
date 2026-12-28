@@ -180,6 +180,7 @@ it('snapshot options present the JSON refusal once without changing the website'
       period: null,
       sampleRateLabel: null,
       trackerEnabled: true,
+      inventory: null,
     },
     locale: computed({ get: () => 'en', set: () => {} }),
     confirm: async () => true,

@@ -1,4 +1,4 @@
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import {
   usePageSnapshot,
   useHeatmapCountRead,
@@ -10,6 +10,7 @@ import type { LayoutPreset, PagePreviewProps } from '../types/pagePreview'
 import type { useI18n } from '#dms/frontend-module'
 import type {
   useMarketingApi,
+  MarketingPages,
   MarketingSnapshotLayout,
   MarketingWebsite,
   MarketingWebsitePatch,
@@ -33,6 +34,41 @@ function formatMebibytes(bytes: number, locale: string): string {
   return new Intl.NumberFormat(locale, {
     maximumFractionDigits: 1,
   }).format(bytes / (1024 * 1024))
+}
+
+/**
+ * Whether the capture of `path` may have changed between two reads of the
+ * pages list. A list without the path tells nothing of it, so it may have.
+ */
+function mayHaveNewCapture(
+  previous: MarketingPages,
+  current: MarketingPages,
+  path: string,
+): boolean {
+  const [before, after] = [previous, current].map(
+    (list) => list.pages.find((page) => page.path === path)?.snapshot,
+  )
+  return after === undefined || JSON.stringify(before) !== JSON.stringify(after)
+}
+
+/** Reads the capture again once the pages list says it changed, or after a failed read. */
+function followCapture(
+  read: ReturnType<typeof usePageSnapshot>,
+  props: Readonly<PagePreviewProps>,
+): void {
+  watch(
+    () => props.inventory,
+    (current, previous) => {
+      if (
+        read.error.value ||
+        (previous &&
+          current &&
+          mayHaveNewCapture(previous, current, props.path))
+      ) {
+        void read.refresh()
+      }
+    },
+  )
 }
 
 /**
@@ -84,6 +120,7 @@ export function usePreviewSnapshot(options: PreviewSnapshotOptions) {
     maskText: () => props.website?.snapshotMaskText === true,
     workspace: () => props.workspace,
   })
+  followCapture(snapshotRead, props)
   const isSnapshotAsked = computed(
     () => snapshotsEnabled.value && !!props.website?._id && !!props.path,
   )

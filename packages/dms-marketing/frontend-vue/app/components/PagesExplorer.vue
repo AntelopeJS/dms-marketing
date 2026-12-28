@@ -537,6 +537,7 @@ const sortItems = computed(() => [
             :period="period"
             :sample-rate-label="sampleRateLabel"
             :tracker-enabled="trackerEnabled"
+            :inventory="inventoryRead.data.value"
             :pageviews="selectedPage?.pageviews"
             :used-in="usedIn"
             :height="paneHeight"

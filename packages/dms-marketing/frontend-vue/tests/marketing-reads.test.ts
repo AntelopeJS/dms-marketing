@@ -262,7 +262,7 @@ describe('the page preview', () => {
     })
   })
 
-  it('reads the capture again once the text mask changes, which discards it', () => {
+  it('reads the capture again once the text mask changes, which discards it, and not with the page', () => {
     const maskText = ref(false)
     void usePageSnapshot({
       websiteId: 'acme-shop',
@@ -272,6 +272,7 @@ describe('the page preview', () => {
       maskText,
     })
     const [snapshot] = calls
+    expect(snapshot?.options.refreshOnPageRefresh).toBe(false)
     const sources = snapshot?.options.watch
     expect(sources?.map((source) => source())).toEqual([false])
     maskText.value = true
