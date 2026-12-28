@@ -1,5 +1,6 @@
 const assert = require("node:assert/strict");
 const { mock } = require("node:test");
+const { gzipSync } = require("node:zlib");
 const test = it;
 const { HTTPResult } = require("@antelopejs/interface-api");
 const models = require("@antelopejs/interface-database-decorators/model");
@@ -9,7 +10,10 @@ const {
 } = require("@antelopejs/interface-dms-marketing");
 const { PageSnapshotsModel } = require("../dist/db");
 const { StatsController } = require("../dist/routes/stats");
-const { readPageSnapshot } = require("../dist/services/snapshots");
+const {
+  readPageSnapshot,
+  readScopedPageSnapshot,
+} = require("../dist/services/snapshots");
 
 /** Read while the files load, before any test has mocked it. */
 const realGetModel = models.GetModel;
@@ -133,6 +137,58 @@ describe("a page snapshot declared from code", () => {
       EnsurePageSnapshot(page("<p>x</p>", { tenantId: " default" })),
       /tenantId/,
     );
+    await assert.rejects(
+      EnsurePageSnapshot(page("<p>text</p><base>".repeat(30_000))),
+      /costs too much to sanitize/,
+    );
+  });
+});
+
+describe("a stored snapshot that kept the targets of its page links", () => {
+  const LINKS =
+    '<a title="1 > 0" href="#/patients/jane?token=secret">a</a>' +
+    '<map><area href=" #secret"></map>' +
+    '<svg><a xlink:href="#secret"><use xlink:href="#icon"></use></a></svg>' +
+    '<a href="https://example.com/plans">b</a>';
+  const model = () => realGetModel(PageSnapshotsModel, "default");
+
+  beforeEach(async () => {
+    mock.method(models, "GetModel", realGetModel);
+    await ensureWebsites();
+  });
+  afterEach(() => mock.restoreAll());
+
+  async function assertHiddenWithAndWithoutMask() {
+    const [before] = await model().getByPath("declared-snapshots", "/links");
+    for (const mask of [false, true]) {
+      const snapshot = await readScopedPageSnapshot(
+        [{ tenantId: "default", websiteId: "declared-snapshots" }],
+        "/links",
+        "desktop",
+        mask,
+      );
+      const html = snapshot?.html ?? "";
+      assert.doesNotMatch(html, /secret|patients/);
+      assert.equal(html.match(/<a [^#]*href="#">/g)?.length, 2);
+      assert.match(html, /<area href="#"/);
+      assert.match(html, /<use xlink:href="#icon">/);
+      assert.match(html, /<a href="https:\/\/example\.com\/plans">/);
+    }
+    const [after] = await model().getByPath("declared-snapshots", "/links");
+    assert.deepEqual(after, before);
+  }
+
+  test("is read without them, its row left as stored", async () => {
+    await EnsurePageSnapshot(page(LINKS, { url: `https://${HOST}/links` }));
+    await assertHiddenWithAndWithoutMask();
+  });
+
+  test("is read without them when its attributes hold a bare >", async () => {
+    await EnsurePageSnapshot(page(LINKS, { url: `https://${HOST}/links` }));
+    const [row] = await model().getByPath("declared-snapshots", "/links");
+    const html = gzipSync(LINKS).toString("base64");
+    await model().upsert(Object.assign(row, { html }));
+    await assertHiddenWithAndWithoutMask();
   });
 });
 

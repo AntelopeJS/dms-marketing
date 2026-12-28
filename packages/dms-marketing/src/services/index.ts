@@ -21,6 +21,7 @@ export * from "./request-meta";
 export * from "./sessionize";
 export * from "./settings";
 export * from "./statistics-copy";
+export * from "./snapshot-sanitizer";
 export * from "./snapshots";
 export * from "./tenant-funnel";
 export * from "./tenant-website";

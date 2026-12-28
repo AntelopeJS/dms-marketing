@@ -23,6 +23,7 @@ const {
 } = loadSnapshotModule();
 const { getConfig, setConfig } = require("../dist/config");
 const { inflateIfGzipped } = require("../dist/services/request-body");
+const { receiveUpload } = require("../dist/services/snapshot-sanitizer");
 const { storedDocument } = require("../dist/services/snapshots");
 const {
   MAX_SNAPSHOT_BYTES,
@@ -32,6 +33,14 @@ const {
 } = require("../dist/types/constants");
 
 after(() => setConfig({}));
+
+/**
+ * What a row stores of an upload.
+ * @param {Record<string, unknown>} capture
+ */
+function stored(capture) {
+  return receiveUpload(Buffer.from(JSON.stringify(capture)), storedDocument);
+}
 
 test("a state or a pseudo-element is tested on its element", () => {
   assert.equal(testedSelector(".a:hover::before"), ".a");
@@ -316,7 +325,7 @@ test("a sheet the browser refuses to read is reported, not guessed", () => {
   assert.equal(styles.sheetSegments(refused, BASE), null);
 });
 
-test("a serialized stylesheet opens no markup and is stored whole", () => {
+test("a serialized stylesheet opens no markup and is stored whole", async () => {
   const css =
     '@media (width < 48rem){.a{display:none}}.b::after{content:"</style><b>"}' +
     "@media (400px<width){.c{top:0}}";
@@ -327,7 +336,7 @@ test("a serialized stylesheet opens no markup and is stored whole", () => {
       '.b::after{content:"<\\2f style><\\62 >"}' +
       "@media (400px<\\77 idth){.c{top:0}}",
   );
-  const { html } = storedDocument({
+  const { html } = await stored({
     website: "w",
     url: BASE,
     viewport: { width: 1280, height: 800 },
@@ -335,10 +344,10 @@ test("a serialized stylesheet opens no markup and is stored whole", () => {
     document: { width: 1280, height: 800 },
     html: `<html><head><style>${text}</style></head><body><p class="a">x</p></body></html>`,
   });
-  const stored = require("node:zlib")
+  const document = require("node:zlib")
     .gunzipSync(Buffer.from(html, "base64"))
     .toString();
-  assert.ok(stored.includes(`<style>${text}</style>`));
+  assert.ok(document.includes(`<style>${text}</style>`));
 });
 
 test("a gzipped upload is inflated, a plain one passes through", () => {
@@ -375,7 +384,7 @@ test("snapshotMaxBytes defaults to 1 MiB and stays within its bounds", () => {
   setConfig({});
 });
 
-test("a stored document stays within a MongoDB row", function () {
+test("a stored document stays within a MongoDB row", async function () {
   this.timeout(60_000);
   const page = {
     website: "w",
@@ -384,13 +393,13 @@ test("a stored document stays within a MongoDB row", function () {
     token: "t",
     document: { width: 1280, height: 4000 },
   };
-  const small = storedDocument({ ...page, html: "<p>hello</p>" });
+  const small = await stored({ ...page, html: "<p>hello</p>" });
   assert.ok(small.html.length > 0);
   assert.deepEqual(small.document, page.document);
   const noise = require("node:crypto")
     .randomBytes(MAX_STORED_SNAPSHOT_CHARS)
     .toString("base64");
-  const huge = storedDocument({ ...page, html: `<p>${noise}</p>` });
+  const huge = await stored({ ...page, html: `<p>${noise}</p>` });
   assert.equal(huge.html, "");
   assert.ok(huge.bytes > MAX_STORED_SNAPSHOT_CHARS);
   assert.ok(MAX_STORED_SNAPSHOT_CHARS < 16 * 1024 * 1024 - 64 * 1024);

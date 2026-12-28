@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+export { serializeAttributes } from "./attributes";
 export { contentSize } from "./capture";
 export { isTransientOverlay } from "./overlays";
 export { splitSelectorList, testedSelector } from "./selectors";

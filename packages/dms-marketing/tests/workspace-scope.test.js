@@ -15,10 +15,8 @@ const {
   mergeClickHeatmaps,
   mergeScrollDepths,
 } = require("../dist/services/heatmap");
-const {
-  maskSnapshotHtml,
-  readScopedPageSnapshot,
-} = require("../dist/services/snapshots");
+const { maskSnapshotHtml } = require("../dist/services/snapshot-html");
+const { readScopedPageSnapshot } = require("../dist/services/snapshots");
 const { trailingWindow } = require("../dist/services/period");
 const {
   ALL_WORKSPACES,
@@ -352,6 +350,39 @@ describe("foreign backdrops", () => {
       masked,
       /^<!DOCTYPE html><meta http-equiv="Content-Security-Policy"/,
     );
+  });
+
+  test("masks the text a style writes on the page, keeps icons, fonts and images", () => {
+    const kept = [
+      '.icon::before{content:"\\f101"}',
+      '.font{font-family:"Open Sans";--font:"Open Sans","Fallback Sans"}',
+      '.image{background:url(data:image/png;base64,AA==);--image:url("https://example.com/b.png")}',
+      ".before\\:content-\\[\\'Q\\'\\]::before{content:var(--written)}",
+    ];
+    const masked = maskSnapshotHtml(
+      `<style>${kept[0]}.a::before{content:"Jane" / "Jane's; \\"Doe\\""}/* it's */.b::after{CONTENT : 'Jane' attr(data-owner)}${kept.slice(1).join("")}` +
+        `.c{--written:"Jane";color:red}.d::before{content:var(--none, "Jane")}</style>` +
+        `<svg><style>.e::before{content:"\\4a ane"}</style></svg>` +
+        `<p data-owner="Jane" data-state="open" style="--written:&quot;Jane&quot;;color:red">Jane</p>`,
+    );
+    assert.doesNotMatch(masked, /jane|doe|4a|ane/i);
+    for (const rule of kept) assert.ok(masked.includes(rule), rule);
+    assert.ok(masked.includes('content:"xxxx" / "xxxxxxx xxxxx"}'), masked);
+    assert.ok(masked.includes('.c{--written:"xxxx";color:red}'), masked);
+    assert.ok(
+      masked.includes(
+        '<p data-owner="xxxx" data-state="open" style="--written:&quot;xxxx&quot;;color:red">xxxx</p>',
+      ),
+      masked,
+    );
+  });
+
+  test("masks a style that embeds an image of several MiB", () => {
+    const image = `url(data:image/png;base64,${"A".repeat(4 * 2 ** 20)})`;
+    const masked = maskSnapshotHtml(
+      `<style>.a{background:${image}}.a::before{content:"Jane"}</style>`,
+    );
+    assert.ok(masked.includes(`${image}}.a::before{content:"xxxx"}`));
   });
 
   /**

@@ -4,9 +4,17 @@ import { isTransientOverlay } from "./overlays";
 import {
   type CollectedSheet,
   type Segment,
+  type StyleCollector,
   createStyleCollector,
 } from "./style-collector";
-import { escapeAttribute, escapeText, maskText, styleText } from "./text";
+import { StyleMask } from "./style-mask";
+import {
+  escapeAttribute,
+  escapeText,
+  isEditable,
+  maskText,
+  styleText,
+} from "./text";
 
 const VOID_TAGS = new Set([
   "area",
@@ -69,10 +77,6 @@ function isHiddenInput(element: Element): boolean {
   return element instanceof HTMLInputElement && element.type === "hidden";
 }
 
-function isEditable(element: Element): boolean {
-  return element instanceof HTMLElement && element.isContentEditable;
-}
-
 /** The display a blocked element needs to hold its size: an inline one takes none, and neither its tag nor its inline style may be there to give it. */
 function blockedDisplay(element: Element, tag: string): string {
   const { display } = getComputedStyle(element);
@@ -122,7 +126,9 @@ function canvasDataUrl(element: HTMLCanvasElement): string {
  * attributes is escaped.
  */
 export class DocumentSerializer {
-  private readonly styles = createStyleCollector(document);
+  private readonly styleMask: StyleMask;
+
+  private readonly styles: StyleCollector;
 
   private readonly pendingSheets: CollectedSheet[] = [];
 
@@ -134,8 +140,14 @@ export class DocumentSerializer {
     private readonly maskAllText: boolean,
     scrollRoot: Element | null,
   ) {
+    const styleMask = new StyleMask(document, maskAllText);
+    this.styleMask = styleMask;
+    this.styles = createStyleCollector(document, (rule, text) =>
+      styleMask.rule(rule, text),
+    );
     this.attributeOptions = {
       maskAllText,
+      styleMask,
       scrollRoot,
       noteVariables: (text) => this.styles.noteVariables(text),
     };
@@ -175,7 +187,7 @@ export class DocumentSerializer {
     if (segments === null) {
       const text = element.textContent ?? "";
       this.styles.noteVariables(text);
-      return `<style${mediaAttribute(element)}>${styleText(text)}</style>`;
+      return `<style${mediaAttribute(element)}>${styleText(this.styleMask.sheetText(text))}</style>`;
     }
     return this.sheetPlaceholder(segments, mediaAttribute(element));
   }

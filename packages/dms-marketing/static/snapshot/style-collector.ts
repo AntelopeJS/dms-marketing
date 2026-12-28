@@ -34,6 +34,8 @@ export interface CollectedSheet {
   readonly media: string;
 }
 
+type MaskRule = (rule: CSSRule, text: string) => string;
+
 type GroupingRule = CSSRule & { readonly cssRules: CSSRuleList };
 
 function isImportRule(rule: CSSRule): rule is CSSImportRule {
@@ -135,8 +137,11 @@ export class StyleCollector {
 
   private readonly verdictBySelectorList = new Map<string, boolean>();
 
-  /** `scope` is what the rules are tested against: the document. */
-  constructor(private readonly scope: ParentNode) {
+  /** `scope` is what the rules are tested against: the document. `maskRule` masks the text of a rule, or of a part of it. */
+  constructor(
+    private readonly scope: ParentNode,
+    private readonly maskRule: MaskRule,
+  ) {
     this.classes = classesIn(scope);
   }
 
@@ -178,9 +183,10 @@ export class StyleCollector {
     });
   }
 
-  private keptText(text: string): string {
+  private keptText(rule: CSSRule, base: string): string {
+    const text = absolutizeCss(rule.cssText, base);
     cssVariables(text, this.used);
-    return text;
+    return this.maskRule(rule, text);
   }
 
   private ruleApplies(selectorText: string): boolean {
@@ -216,13 +222,14 @@ export class StyleCollector {
         continue;
       }
       rest = rest.replace(source, "");
-      declarations.push({ name, source });
+      declarations.push({ name, source: this.maskRule(rule, source) });
       const values = this.definitions.get(name) || [];
       values.push(value);
       this.definitions.set(name, values);
     }
     cssVariables(rest, this.used);
-    return declarations.length > 0 ? { text, declarations } : text;
+    const masked = this.maskRule(rule, text);
+    return declarations.length > 0 ? { text: masked, declarations } : masked;
   }
 
   private ruleListSegments(rules: CSSRuleList, base: string): Segment[] {
@@ -238,7 +245,7 @@ export class StyleCollector {
       ? this.sheetSegments(rule.styleSheet, rule.styleSheet.href || base)
       : null;
     if (imported === null) {
-      return [this.keptText(absolutizeCss(rule.cssText, base))];
+      return [this.keptText(rule, base)];
     }
     const media = rule.media?.mediaText;
     const layered = isString(rule.layerName)
@@ -253,7 +260,7 @@ export class StyleCollector {
       return [];
     }
     return rule.cssRules?.length
-      ? [this.keptText(absolutizeCss(rule.cssText, base))]
+      ? [this.keptText(rule, base)]
       : [this.styleRuleSegment(rule, base)];
   }
 
@@ -277,7 +284,7 @@ export class StyleCollector {
     if (holdsRules(rule)) {
       return this.groupSegments(rule, base);
     }
-    return [this.keptText(absolutizeCss(rule.cssText, base))];
+    return [this.keptText(rule, base)];
   }
 
   /** Every variable reachable from what the capture uses. */
@@ -300,6 +307,9 @@ export class StyleCollector {
   }
 }
 
-export function createStyleCollector(scope: ParentNode): StyleCollector {
-  return new StyleCollector(scope);
+export function createStyleCollector(
+  scope: ParentNode,
+  maskRule: MaskRule = (_rule, text) => text,
+): StyleCollector {
+  return new StyleCollector(scope, maskRule);
 }

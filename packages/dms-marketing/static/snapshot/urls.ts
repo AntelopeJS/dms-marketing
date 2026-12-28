@@ -34,6 +34,9 @@ export function absoluteUrl(value: string, base: string): string | null {
  * its origin alone, because a profile path names its person.
  */
 export function withoutQuery(url: string, masked: boolean): string {
+  if (url.startsWith("#")) {
+    return "#";
+  }
   try {
     const parsed = new URL(url);
     if (masked) {

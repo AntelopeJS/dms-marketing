@@ -230,13 +230,14 @@ export interface CampaignSession extends CampaignUtm {
 /**
  * How a UTM value is compared and stored: trimmed, and source and medium in
  * lower case — "Email", "email" and "email " are one medium to a marketer,
- * while a campaign keeps the case it was named with.
+ * while a campaign keeps the case it was named with. It loses the separator
+ * of the campaign keys, so it always fills one part of its key.
  */
 export function normalizeUtm(
   field: "source" | "medium" | "campaign" | "term" | "content",
   value: string | undefined,
 ): string | undefined {
-  const trimmed = value?.trim();
+  const trimmed = value?.replaceAll(CAMPAIGN_KEY_SEPARATOR, "").trim();
   if (!trimmed) {
     return undefined;
   }

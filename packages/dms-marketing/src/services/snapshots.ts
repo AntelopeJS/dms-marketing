@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { gunzipSync, gzipSync } from "node:zlib";
+import { gunzipSync } from "node:zlib";
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import { getConfig } from "@/config";
 import {
@@ -16,7 +16,7 @@ import {
   SNAPSHOT_LAYOUTS,
   type SnapshotColorScheme,
   type SnapshotLayout,
-  type SnapshotRequestInput,
+  type SnapshotUpload,
 } from "@/types";
 import {
   MAX_SNAPSHOTS_PER_WEBSITE,
@@ -30,15 +30,15 @@ import { BoundedCache } from "./bounded-cache";
 import { websiteAcceptsHostname } from "./origin-guard";
 import { noteCollected } from "./realtime";
 import { findOpenSession } from "./sessionize";
-import { maskSnapshotHtml, sanitizeSnapshotHtml } from "./snapshot-html";
+import { hideHashTargets } from "./snapshot-html";
+import {
+  type SanitizeUpload,
+  sanitizeInWorker,
+  SnapshotSanitizerError,
+} from "./snapshot-sanitizer";
 import { parseTrackedUrl } from "./url";
 
-export { maskSnapshotHtml, sanitizeSnapshotHtml } from "./snapshot-html";
-
 const PAGE_PROTOCOLS = ["http:", "https:"];
-
-/** Marks the container a capture unrolled (static/snapshot/). */
-const SCROLL_ROOT_ATTRIBUTE = "data-marketing-scroll-root";
 
 /** What the negotiation knows of one key's row. */
 interface CaptureState {
@@ -77,6 +77,10 @@ const promised = new BoundedCache<SnapshotPromise>(
 
 const TOKEN_BYTES = 16;
 
+function newToken(): string {
+  return randomBytes(TOKEN_BYTES).toString("hex");
+}
+
 async function captureStateOf(
   website: Website,
   id: string,
@@ -97,11 +101,6 @@ async function captureStateOf(
     : NO_CAPTURE;
   captureStates.set(id, state);
   return state;
-}
-
-/** Whether a serialized page marks the inner container it scrolls. */
-export function hasScrollRoot(html: string): boolean {
-  return html.includes(SCROLL_ROOT_ATTRIBUTE);
 }
 
 /** What the negotiation reads for a snapshot written outside a capture. */
@@ -145,7 +144,7 @@ export async function wantsSnapshot(
   if (fresh || promised.get(id)) {
     return undefined;
   }
-  const token = randomBytes(TOKEN_BYTES).toString("hex");
+  const token = newToken();
   promised.set(id, {
     token,
     visitorId,
@@ -223,31 +222,49 @@ async function takesCaptures(
 /**
  * The row's document: gzipped and base64 (the size a row reaches is about
  * 4/3 of the compressed upload), or an oversize report — the upload's own,
- * or a document that would not fit a row once stored (`bytes` is then the
- * serialized size).
+ * or a document that would not fit a row once stored or has too much to strip
+ * (`bytes` is then the serialized size).
  */
-export function storedDocument(input: SnapshotRequestInput) {
-  if ("html" in input) {
-    const html = gzipSync(sanitizeSnapshotHtml(input.html)).toString("base64");
-    const bytes = Buffer.byteLength(input.html);
-    if (html.length <= MAX_STORED_SNAPSHOT_CHARS) {
-      return { document: input.document, bytes, html };
-    }
-    return { document: { width: 0, height: 0 }, bytes, html: "" };
+export async function storedDocument(
+  input: SnapshotUpload,
+  sanitize: SanitizeUpload,
+) {
+  if ("oversizeBytes" in input) {
+    return {
+      document: { width: 0, height: 0 },
+      bytes: input.oversizeBytes,
+      html: "",
+    };
   }
-  return {
-    document: { width: 0, height: 0 },
-    bytes: input.oversizeBytes,
-    html: "",
-  };
+  const html = await sanitize();
+  const { bytes } = input;
+  if (html && html.length <= MAX_STORED_SNAPSHOT_CHARS) {
+    return { document: input.document, bytes, html };
+  }
+  return { document: { width: 0, height: 0 }, bytes, html: "" };
+}
+
+/** What the sanitizer's worker answers, or null when it did not finish. */
+async function unlessNotSanitized<T>(work: Promise<T>): Promise<T | null> {
+  try {
+    return await work;
+  } catch (error) {
+    if (error instanceof SnapshotSanitizerError) {
+      return null;
+    }
+    throw error;
+  }
 }
 
 /**
  * False when the capture is refused: no matching negotiation, an origin the
  * site does not declare, snapshots turned off or a text mask changed since the
- * negotiation, or a site already holding its cap of snapshots and this key
- * being a new one. A refusal stamps no capture time: the key stays wanted, held
- * off at most by its promise's TTL.
+ * negotiation, a site already holding its cap of snapshots and this key
+ * being a new one, or a document the sanitizer did not finish. A refusal stamps
+ * no capture time: the key stays wanted, held off at most by its promise's TTL.
+ *
+ * The key is held off while the document is sanitized, under a token nobody
+ * has, and stays so when that fails: the next visit would send the same page.
  *
  * The settings are read again after the write. A change that lands in between
  * deletes the site's snapshots either before the write, and the second read
@@ -255,8 +272,9 @@ export function storedDocument(input: SnapshotRequestInput) {
  */
 export async function storeSnapshot(
   website: Website,
-  input: SnapshotRequestInput,
+  input: SnapshotUpload,
   visitorId: string,
+  sanitize: SanitizeUpload,
 ): Promise<boolean> {
   const origin = pageOrigin(website, input.url);
   if (!origin) {
@@ -277,7 +295,12 @@ export async function storeSnapshot(
   ) {
     return false;
   }
-  const stored = storedDocument(input);
+  promised.set(id, { ...promise, token: newToken() });
+  const stored = await unlessNotSanitized(storedDocument(input, sanitize));
+  if (!stored) {
+    return false;
+  }
+  promised.delete(id);
   const now = new Date();
   await model.upsert({
     _id: id,
@@ -293,7 +316,7 @@ export async function storeSnapshot(
     capturedAt: now,
     bytes: stored.bytes,
     html: stored.html,
-    scrollRoot: "html" in input && hasScrollRoot(input.html),
+    scrollRoot: "scrollRoot" in input && input.scrollRoot,
   });
   if (!(await takesCaptures(website._id, promise.maskText))) {
     await model.delete(id);
@@ -400,7 +423,8 @@ export interface PageSnapshotPayload {
   /** The upload cap in force (`snapshotMaxBytes`), for an oversize notice. */
   maxBytes: number;
   html: string | null;
-  /** Text masked by the server on the way out (see maskSnapshotHtml). */
+  /** Text masked by the server on the way out (see maskSnapshotHtml);
+   * `html` is null when that did not finish. */
   masked?: boolean;
 }
 
@@ -446,7 +470,9 @@ export async function readPageSnapshot(
     bytes: row.bytes,
     maxBytes: getConfig().snapshotMaxBytes,
     html: row.html
-      ? gunzipSync(Buffer.from(row.html, "base64")).toString("utf8")
+      ? hideHashTargets(
+          gunzipSync(Buffer.from(row.html, "base64")).toString("utf8"),
+        )
       : null,
   };
 }
@@ -485,7 +511,12 @@ export async function readScopedPageSnapshot(
   }
   return {
     ...best,
-    html: best.html === null ? null : maskSnapshotHtml(best.html),
+    html:
+      best.html === null
+        ? null
+        : await unlessNotSanitized(
+            sanitizeInWorker({ html: best.html, purpose: "mask" }),
+          ),
     masked: true,
   };
 }

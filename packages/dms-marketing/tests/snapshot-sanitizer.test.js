@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const test = it;
-const { sanitizeSnapshotHtml } = require("../dist/services/snapshots");
+const { sanitizeSnapshotHtml } = require("../dist/services/snapshot-html");
 
 test("a stored snapshot carries nothing executable and no form value", () => {
   const html = sanitizeSnapshotHtml(
@@ -72,6 +72,51 @@ test("a sanitized snapshot keeps what renders the page", () => {
   );
   assert.match(html, /<select><option>Shown<\/option><\/select>/);
   assert.doesNotMatch(html, /<\/(br|img|wbr)>/);
+});
+
+test("a document made of elements to strip is refused before it costs more than a page", () => {
+  const stripped = [
+    "<base>",
+    "<meta>",
+    "<script></script>",
+    "<template></template>",
+    "<iframe></iframe>",
+    "<style><a</style>",
+  ];
+  for (const element of stripped) {
+    const row = `<p>${"text ".repeat(20)}</p>${element}`;
+    assert.equal(sanitizeSnapshotHtml(row.repeat(8000)), null, element);
+    assert.equal(
+      sanitizeSnapshotHtml(row.repeat(1000))?.match(/<p>/g)?.length,
+      1000,
+      element,
+    );
+  }
+});
+
+test("a document with more markup than a page is refused, one with as much is kept", () => {
+  assert.equal(
+    sanitizeSnapshotHtml("<b></b>".repeat(500_000))?.match(/<b>/g)?.length,
+    500_000,
+  );
+  assert.equal(sanitizeSnapshotHtml("<b></b>".repeat(500_001)), null);
+  assert.equal(sanitizeSnapshotHtml("&".repeat(1_000_001)), null);
+});
+
+test("styles buried under open elements are refused before they cost more than a page", () => {
+  const sheet = `<svg><style>${".a{width:calc(1px &lt; 2px)} ".repeat(20)}</style></svg>`;
+  const page = `${"<div>".repeat(60)}${sheet.repeat(200)}`;
+  assert.equal(sanitizeSnapshotHtml(page)?.match(/<style>/g)?.length, 200);
+
+  const buried = "<div>".repeat(900);
+  assert.equal(
+    sanitizeSnapshotHtml(`${buried}<svg><style>${"< ".repeat(200_000)}`),
+    null,
+  );
+  assert.equal(
+    sanitizeSnapshotHtml(`${buried}${"<style>a</style>".repeat(20_000)}`),
+    null,
+  );
 });
 
 test("a stylesheet survives a < that opens no markup, never one that does", () => {

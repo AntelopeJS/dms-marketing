@@ -34,6 +34,7 @@ const MODULE_FILES = [
   "frontend-vue/i18n/locales/marketing-fr-FR.json",
   "dist/static/tracker.js",
   "dist/static/snapshot.js",
+  "dist/services/snapshot-worker.js",
 ];
 
 describe("what a project installs from the registry", function () {

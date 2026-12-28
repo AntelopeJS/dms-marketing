@@ -68,7 +68,37 @@ export const snapshotRequestSchema = z.union([
   }),
 ]);
 
-export type SnapshotRequestInput = z.infer<typeof snapshotRequestSchema>;
+/** What the request thread learns of an upload from the worker that reads it:
+ * a page without its document, or an oversize report. */
+const snapshotUploadSchema = z.union([
+  snapshotPageSchema.extend({
+    document: dimensionSchema(MAX_SNAPSHOT_DOCUMENT_PX),
+    /** The document's size as received. */
+    bytes: z.number(),
+    /** Whether the document marks the inner container the page scrolls. */
+    scrollRoot: z.boolean(),
+  }),
+  snapshotPageSchema.extend({ oversizeBytes: z.number() }),
+]);
+
+export type SnapshotUpload = z.infer<typeof snapshotUploadSchema>;
+
+/** The first answer of the sanitizer's worker to an upload. */
+export const snapshotUploadAnswerSchema = z.union([
+  z.object({ upload: snapshotUploadSchema }),
+  z.object({ refusal: z.object({ status: z.number(), message: z.string() }) }),
+]);
+
+export type SnapshotUploadAnswer = z.infer<typeof snapshotUploadAnswerSchema>;
+
+/** What the sanitizer's worker is started with: a document to store or to mask,
+ * or an upload's body as received. */
+export const sanitizerJobSchema = z.discriminatedUnion("purpose", [
+  z.object({ purpose: z.enum(["declaration", "mask"]), html: z.string() }),
+  z.object({ purpose: z.literal("upload"), body: z.instanceof(Uint8Array) }),
+]);
+
+export type SanitizerJob = z.infer<typeof sanitizerJobSchema>;
 
 /** A snapshot declared from code (EnsurePageSnapshot): an upload's page and
  * document, same limits, without the negotiation token. */
