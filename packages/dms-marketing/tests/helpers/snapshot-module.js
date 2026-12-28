@@ -20,6 +20,23 @@ const PURE_PARTS = path.join(__dirname, "../../static/snapshot/pure-parts.ts");
  * @typedef {object} SnapshotModule
  * @property {(value: string, base: string) => string} absolutizeSrcset
  * @property {(
+ *   element: {
+ *     localName: string,
+ *     attributes: { name: string, value: string }[],
+ *     hasAttribute(name: string): boolean,
+ *   },
+ *   masked: boolean,
+ *   options: {
+ *     maskAllText: boolean,
+ *     styleMask: {
+ *       inline(value: string): string,
+ *       writesAttribute(): boolean,
+ *     },
+ *     scrollRoot: null,
+ *     noteVariables(text: string): void,
+ *   },
+ * ) => string} serializeAttributes
+ * @property {(
  *   root: { scrollWidth: number, scrollHeight: number },
  *   scrollRoot: { scrollHeight: number, clientHeight: number } | null,
  * ) => { width: number, height: number }} contentSize

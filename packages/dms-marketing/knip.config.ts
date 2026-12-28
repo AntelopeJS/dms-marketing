@@ -9,10 +9,11 @@ import type { KnipConfig } from "knip";
  * `src/services/prune.ts` and `src/services/origin-guard.ts`, whose exports
  * the retention suite and the journeys helper require from `dist`, which Knip
  * does not map back onto `src`; `src/frontend-module.ts`, the `dmsFrontend`
- * entry of package.json; and the controllers, pages
- * and module AntelopeJS discovers at runtime through their decorators and
- * RegisterModule, not through an import of the exported class; the two
- * entries of the browser scripts that `scripts/build-static.mts` bundles; and
+ * entry of package.json; `src/services/snapshot-worker.ts`, which
+ * `src/services/snapshot-sanitizer.ts` starts as a thread by its path; and the
+ * controllers, pages and module AntelopeJS discovers at runtime through their
+ * decorators and RegisterModule, not through an import of the exported class;
+ * the two entries of the browser scripts that `scripts/build-static.mts` bundles; and
  * the parts of the capture script that the unit suite bundles through
  * `tests/helpers/snapshot-module.js`.
  *
@@ -28,6 +29,7 @@ const config: KnipConfig = Object.assign(
       "src/services/prune.ts",
       "src/services/origin-guard.ts",
       "src/frontend-module.ts",
+      "src/services/snapshot-worker.ts",
       "src/data-api/{funnels,websites}.ts",
       "src/pages/module.ts",
       "src/pages/*/page.ts",

@@ -22,21 +22,24 @@ import {
   websiteAcceptsHostname,
 } from "@/services/origin-guard";
 import { queryString, type QueryParameter } from "@/services/query-param";
-import { inflateIfGzipped, parseJsonOr400 } from "@/services/request-body";
 import { userAgentOf } from "@/services/request-meta";
 import { getVisitorHashSecret } from "@/services/settings";
+import {
+  receiveUpload,
+  type SanitizeUpload,
+  SnapshotSanitizerError,
+} from "@/services/snapshot-sanitizer";
 import { staticScript } from "@/services/static-script";
 import { storeSnapshot, wantsSnapshot } from "@/services/snapshots";
 import { parseTrackedUrl } from "@/services/url";
 import { computeVisitorId } from "@/services/visitor-id";
 import { resolveWebsite } from "@/services/website-cache";
-import { snapshotRequestSchema } from "@/types";
+import type { SnapshotUpload } from "@/types";
 import {
   API_BASE_PATH,
   HTTP_FORBIDDEN,
   HTTP_NOT_FOUND,
   HTTP_PAYLOAD_TOO_LARGE,
-  MAX_SNAPSHOT_INFLATED_BYTES,
   MAX_SNAPSHOT_MAX_BYTES,
   MAX_URL_LENGTH,
 } from "@/types/constants";
@@ -180,8 +183,9 @@ export class SnapshotController extends Controller(API_BASE_PATH) {
    * text/plain JSON like collect (no preflight), gzipped when the browser
    * can compress it. `@RawBody` reads the body under the highest cap
    * `snapshotMaxBytes` may take, then the configured one applies to the body
-   * as it came (413 past either), and a gzipped body inflates under a cap
-   * of its own before anything parses it; refusals past
+   * as it came (413 past either), before anything unpacks it. The sanitizer's
+   * worker unpacks it under a cap of its own and parses it; an upload it has no
+   * room for is refused as the ones below. Refusals past
    * the origin check are silent 200s, as on collect — headerless uploads
    * included, since the capture script's fetch always carries an Origin.
    */
@@ -197,10 +201,23 @@ export class SnapshotController extends Controller(API_BASE_PATH) {
     if (body.length > config.snapshotMaxBytes) {
       throw new HTTPResult(HTTP_PAYLOAD_TOO_LARGE, TOO_LARGE_MESSAGE);
     }
-    const data = parseJsonOr400(
-      inflateIfGzipped(body, MAX_SNAPSHOT_INFLATED_BYTES),
-      snapshotRequestSchema,
-    );
+    try {
+      return await receiveUpload(body, async (data, sanitize) => ({
+        accepted: await this.accept(context, data, sanitize),
+      }));
+    } catch (error) {
+      if (error instanceof SnapshotSanitizerError) {
+        return REFUSED;
+      }
+      throw error;
+    }
+  }
+
+  private async accept(
+    context: RequestContext,
+    data: SnapshotUpload,
+    sanitize: SanitizeUpload,
+  ): Promise<boolean> {
     const website = await resolveWebsite(data.website);
     if (!website || !website.trackingEnabled) {
       throw new HTTPResult(HTTP_NOT_FOUND, UNKNOWN_WEBSITE_MESSAGE);
@@ -219,14 +236,13 @@ export class SnapshotController extends Controller(API_BASE_PATH) {
       isAutomatedClient(userAgentOf(context)) ||
       !snapshotRateLimiter.consume(`${website._id}\n${ip}`, 1)
     ) {
-      return REFUSED;
+      return false;
     }
-    return {
-      accepted: await storeSnapshot(
-        website,
-        data,
-        visitorOf(context, website, ip),
-      ),
-    };
+    return storeSnapshot(
+      website,
+      data,
+      visitorOf(context, website, ip),
+      sanitize,
+    );
   }
 }

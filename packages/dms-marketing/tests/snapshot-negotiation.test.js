@@ -11,17 +11,24 @@ const sessionize = require("../dist/services/sessionize");
 const { resetHeatmap } = require("../dist/services/heatmap");
 const { pruneSnapshots } = require("../dist/services/prune");
 const {
+  receiveUpload,
+  sanitizeInWorker,
+} = require("../dist/services/snapshot-sanitizer");
+const {
   deleteSnapshots,
   forgetCaptureTimes,
+  readScopedPageSnapshot,
   storeSnapshot,
   summarizeSnapshots,
   wantsSnapshot,
 } = require("../dist/services/snapshots");
+const constants = require("../dist/types/constants");
+const { longestHold } = require("./helpers/event-loop");
 const {
   MAX_SNAPSHOTS_PER_WEBSITE,
   SNAPSHOT_CAPTURE_CACHE_TTL_MS,
   SNAPSHOT_PROMISE_TTL_MS,
-} = require("../dist/types/constants");
+} = constants;
 
 /**
  * @typedef {import("../dist/db/tables/websites.table").Website} Website
@@ -69,24 +76,39 @@ async function capture(site, path, visitor = "visitor") {
 }
 
 /**
+ * @param {string} path
+ * @param {string | undefined} token
+ * @param {string} html
+ */
+function bodyOf(path, token, html) {
+  assert.ok(token, `a capture of ${path} is wanted`);
+  const capture = {
+    website: SITE,
+    url: `https://${HOST}${path}`,
+    viewport: { width: DESKTOP, height: 800 },
+    document: { width: DESKTOP, height: 2400 },
+    token,
+    html,
+  };
+  return Buffer.from(JSON.stringify(capture));
+}
+
+/**
  * @param {Website} site
  * @param {string} path
  * @param {string} visitor
  * @param {string | undefined} token
+ * @param {string} [html]
  */
-async function upload(site, path, visitor, token) {
-  assert.ok(token, `a capture of ${path} is wanted`);
-  return storeSnapshot(
-    site,
-    {
-      website: SITE,
-      url: `https://${HOST}${path}`,
-      viewport: { width: DESKTOP, height: 800 },
-      document: { width: DESKTOP, height: 2400 },
-      token,
-      html: "<html><body><main data-marketing-scroll-root>Page",
-    },
-    visitor,
+async function upload(
+  site,
+  path,
+  visitor,
+  token,
+  html = "<html><body><main data-marketing-scroll-root>Page",
+) {
+  return receiveUpload(bodyOf(path, token, html), (page, sanitize) =>
+    storeSnapshot(site, page, visitor, sanitize),
   );
 }
 
@@ -120,6 +142,28 @@ function advance(ms) {
   const now = Date.now();
   mock.method(Date, "now", () => now + ms);
 }
+
+/**
+ * A stored capture of the site, by default without the scroll root mark.
+ * @param {string} path
+ * @param {Record<string, unknown>} [extra]
+ * @returns {PageSnapshot}
+ */
+const legacy = (path, extra = {}) => ({
+  _id: snapshotId(SITE, "desktop", path),
+  websiteId: SITE,
+  url: path,
+  layout: "desktop",
+  origin: `https://${HOST}`,
+  viewportWidth: DESKTOP,
+  viewportHeight: 800,
+  documentWidth: DESKTOP,
+  documentHeight: 800,
+  capturedAt: new Date(),
+  bytes: 10,
+  html: "",
+  ...extra,
+});
 
 describe("the snapshot negotiation", () => {
   beforeEach(() => {
@@ -201,6 +245,19 @@ describe("the snapshot negotiation", () => {
     assert.ok(await wantsSnapshot(site, "/site-wide", DESKTOP, "next"));
   });
 
+  test("keeps the size alone of a page with too much to strip", async () => {
+    const site = await website();
+    currentPath = "/hostile";
+    const token = await wantsSnapshot(site, currentPath, DESKTOP, "visitor");
+    const html = "<p>text</p><base>".repeat(50_000);
+    assert.equal(await upload(site, currentPath, "visitor", token, html), true);
+    const [row] = await snapshots().getByPath(SITE, currentPath);
+    assert.deepEqual(
+      [row?.html, row?.documentWidth, row?.bytes],
+      ["", 0, html.length],
+    );
+  });
+
   test("does not count a refused upload as a capture", async () => {
     const site = await website();
     currentPath = "/refused";
@@ -221,26 +278,6 @@ describe("the snapshot negotiation", () => {
 
   test("replaces early a capture taken before the scroll root mark", async () => {
     const site = await website();
-    /**
-     * @param {string} path
-     * @param {Record<string, unknown>} [extra]
-     * @returns {PageSnapshot}
-     */
-    const legacy = (path, extra = {}) => ({
-      _id: snapshotId(SITE, "desktop", path),
-      websiteId: SITE,
-      url: path,
-      layout: "desktop",
-      origin: `https://${HOST}`,
-      viewportWidth: DESKTOP,
-      viewportHeight: 800,
-      documentWidth: DESKTOP,
-      documentHeight: 800,
-      capturedAt: new Date(),
-      bytes: 10,
-      html: "",
-      ...extra,
-    });
     await snapshots().upsert(legacy("/legacy"));
     await snapshots().upsert(legacy("/checked", { scrollRoot: false }));
     assert.equal(
@@ -324,6 +361,63 @@ describe("a capture the owner's settings overtake", () => {
       assert.equal(await snapshots().countByWebsite(SITE), 0);
     });
   }
+});
+
+describe("a page slow to sanitize", () => {
+  const SLOW = "<i>".repeat(985) + "</p>".repeat(200_000);
+  const { MAX_SNAPSHOT_SANITIZE_MS } = constants;
+  let currentPath = "/";
+  beforeEach(() => {
+    mock.method(models, "GetModel", realGetModel);
+    mock.method(sessionize, "findOpenSession", async () => ({
+      exitUrl: currentPath,
+    }));
+  });
+  afterEach(() => {
+    mock.restoreAll();
+    constants.MAX_SNAPSHOT_SANITIZE_MS = MAX_SNAPSHOT_SANITIZE_MS;
+  });
+
+  test("holds up no other request, uploaded or read masked", async () => {
+    const site = await website();
+    currentPath = "/slow";
+    const token = await wantsSnapshot(site, currentPath, DESKTOP, "visitor");
+    const uploaded = await longestHold(async () => {
+      const stored = await upload(site, currentPath, "visitor", token, SLOW);
+      assert.equal(stored, true);
+    });
+    assert.ok(uploaded < 0.5, `the upload held ${uploaded} of its time`);
+    const read = await longestHold(async () => {
+      const snapshot = await readScopedPageSnapshot(
+        [{ tenantId: TENANT, websiteId: SITE }],
+        currentPath,
+        "desktop",
+        true,
+      );
+      assert.match(snapshot?.html ?? "", /<p><\/p>/);
+    });
+    assert.ok(read < 0.5, `the masked read held ${read} of its time`);
+  });
+
+  test("is dropped past the time limit, then left alone for a while", async () => {
+    const site = await website();
+    currentPath = "/too-slow";
+    const token = await wantsSnapshot(site, currentPath, DESKTOP, "visitor");
+    const page = await receiveUpload(
+      bodyOf(currentPath, token, SLOW),
+      async (received) => received,
+    );
+    constants.MAX_SNAPSHOT_SANITIZE_MS = 100;
+    const answer = await storeSnapshot(site, page, "visitor", () =>
+      sanitizeInWorker({ purpose: "declaration", html: SLOW }),
+    );
+    assert.equal(answer, false);
+    assert.deepEqual(await snapshots().getByPath(SITE, currentPath), []);
+    const next = () => wantsSnapshot(site, currentPath, DESKTOP, "next");
+    assert.equal(await next(), undefined);
+    advance(SNAPSHOT_PROMISE_TTL_MS);
+    assert.ok(await next());
+  });
 });
 
 describe("the pages list's snapshot summary", () => {

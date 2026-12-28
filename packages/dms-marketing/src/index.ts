@@ -21,6 +21,7 @@ import {
   pruneAllTenants,
   reloadSettings,
   stopCollectedNotices,
+  stopSnapshotSanitizer,
 } from "./services";
 import { trackModulesStopping } from "./services/modules-stopping";
 import { MS_PER_SECOND } from "./types/constants";
@@ -112,9 +113,10 @@ function copyStatistics(): Promise<void> {
 export function destroy(): void {}
 
 /**
- * Stops the settings reload and the prune task, waits for the writes of the
- * collect batches already answered, then drops the notices they armed. The
- * core stops this module before the ones it writes through.
+ * Stops the settings reload, the prune task and the snapshot sanitizer, waits
+ * for the writes of the collect batches already answered, then drops the
+ * notices they armed. The core stops this module before the ones it writes
+ * through.
  */
 export async function stop(): Promise<void> {
   if (settingsReload) {
@@ -125,6 +127,6 @@ export async function stop(): Promise<void> {
     void pruneTask.stop();
     pruneTask = null;
   }
-  await drainCollectedWrites();
+  await Promise.all([stopSnapshotSanitizer(), drainCollectedWrites()]);
   stopCollectedNotices();
 }

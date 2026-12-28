@@ -15,8 +15,10 @@
  * alt, labels, placeholders, data-*) and the path of its links.
  * `data-dms-marketing-block` (or the `dms-marketing-block` class) replaces an
  * element with an empty box of its size. `maskText` masks every text node and
- * text attribute of the page; data-* and link paths stay, since styles select
- * on them.
+ * text attribute of the page; link paths stay, and so does a data-* that no
+ * style writes on the page, since styles select on them. Both also mask the
+ * text that styles write: `content` strings, the variables they use, and the
+ * data-* attributes they name.
  *
  * Transient overlays open at capture time (a prompt, a toast, an open menu or
  * popover floating over the page) are left out, see `isTransientOverlay`:

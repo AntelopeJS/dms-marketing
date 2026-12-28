@@ -99,9 +99,8 @@ export const COUNTS_RETENTION_DAYS = 2;
 /**
  * Joins utm source, medium, campaign and the session's channel into one
  * `topCampaigns` map key (see `campaignKey`). The
- * unit separator is the one delimiter no keyboard produces: a UTM value could
- * still smuggle it in percent-encoded, in which case the key splits into
- * extra parts the read side ignores.
+ * unit separator is the one delimiter no keyboard produces: a UTM value can
+ * still carry it percent-encoded, and `normalizeUtm` takes it out.
  */
 export const CAMPAIGN_KEY_SEPARATOR = "\u001f";
 
@@ -154,6 +153,35 @@ export const MAX_SNAPSHOT_INFLATED_BYTES = 32 * 1024 * 1024;
 /** A stored document (gzip, base64) past this is kept as an oversize
  * report instead: a row must stay under MongoDB's 16 MiB. */
 export const MAX_STORED_SNAPSHOT_CHARS = 12 * 1024 * 1024;
+/**
+ * What one pass of the snapshot sanitizer may copy to take elements out: each
+ * removal copies the output written before it, so a small upload full of them
+ * would hold the process for minutes. A 1 MiB document fits about 2000
+ * removals; a capture carries one, and one per frame of the page.
+ */
+export const MAX_SNAPSHOT_REMOVAL_CHARS = 1024 * 1024 * 1024;
+/**
+ * How many `<` and `&` a document may hold: a tag or a piece of text starts
+ * at each, and the sanitizer's time follows them more than the bytes. A page
+ * past it has some 500,000 elements.
+ */
+export const MAX_SNAPSHOT_MARKS = 1_000_000;
+/**
+ * What the styles of one document may cost the sanitizer: each piece of a
+ * style's text looks through every element open around it, and in an SVG each
+ * `<` or entity starts a piece. 1000 styles of 100 pieces, 100 elements deep,
+ * fit.
+ */
+export const MAX_SNAPSHOT_STYLE_STEPS = 10_000_000;
+/** How long the worker may take over one document: a page with as many marks
+ * as a document may hold takes under 4 seconds. */
+export const MAX_SNAPSHOT_SANITIZE_MS = 10 * MS_PER_SECOND;
+/** Heap of the sanitizer's worker: the costliest document the limits above
+ * let through needs between 256 and 512 MiB. */
+export const MAX_SNAPSHOT_SANITIZER_HEAP_MB = 512;
+/** How many uploads may wait for the worker, each holding a document of up to
+ * MAX_SNAPSHOT_INFLATED_BYTES. */
+export const MAX_WAITING_SNAPSHOT_UPLOADS = 2;
 export const MAX_SNAPSHOTS_PER_WEBSITE = 1000;
 export const MAX_REPORTED_SNAPSHOT_BYTES = 256 * 1024 * 1024;
 export const MAX_SNAPSHOT_VIEWPORT_PX = 10_000;

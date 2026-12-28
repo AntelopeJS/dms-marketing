@@ -1,5 +1,6 @@
 import { SCROLL_ROOT_ATTRIBUTE } from "../shared/page";
 import { MASK_MARKER } from "./markers";
+import type { StyleMask } from "./style-mask";
 import { escapeAttribute, maskText } from "./text";
 import {
   absolutizeCss,
@@ -45,8 +46,9 @@ const TEXT_ATTRIBUTES = new Set([
 
 /** What attribute serialization needs from the capture in progress. */
 export interface AttributeOptions {
-  /** `maskText`: every text node and text attribute of the page is masked; data-* and link paths stay, since styles select on them. */
+  /** `maskText`: every text node and text attribute of the page is masked; link paths stay, and so does a data-* no style writes, since styles select on them. */
   readonly maskAllText: boolean;
+  readonly styleMask: Pick<StyleMask, "inline" | "writesAttribute">;
   /** The page's inner scroll container, marked in the capture, or null when the document scrolls. */
   readonly scrollRoot: Element | null;
   /** Records the custom properties a value refers to. */
@@ -69,17 +71,22 @@ function isOmitted(element: Element, name: string): boolean {
 }
 
 function maskedValue(
-  name: string,
-  value: string,
+  element: Element,
+  { name, value }: Attr,
   masked: boolean,
-  maskAllText: boolean,
+  { maskAllText, styleMask }: AttributeOptions,
 ): string {
+  if (name === "style") {
+    return styleMask.inline(value, masked);
+  }
   const text = (masked || maskAllText) && TEXT_ATTRIBUTES.has(name);
   const data =
     masked &&
     name.startsWith("data-") &&
     !name.startsWith(`data-${MASK_MARKER}`);
-  return text || data ? maskText(value) : value;
+  return text || data || styleMask.writesAttribute(element, name, value)
+    ? maskText(value)
+    : value;
 }
 
 function imageSource(element: HTMLImageElement, value: string): string {
@@ -134,7 +141,7 @@ export function serializeAttributes(
     const value = resolvedValue(
       element,
       name,
-      maskedValue(name, attribute.value, masked, options.maskAllText),
+      maskedValue(element, attribute, masked, options),
       masked,
     );
     if (value === null) {

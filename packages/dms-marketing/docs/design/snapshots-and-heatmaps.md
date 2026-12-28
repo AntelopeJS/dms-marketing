@@ -31,8 +31,8 @@ The capture posts the serialized document as `text/plain` JSON, with no prefligh
 The upload passes these checks in order:
 
 1. `@RawBody` reads the body under a hard cap, `MAX_SNAPSHOT_MAX_BYTES` (8 MiB), the highest value `snapshotMaxBytes` can take. It refuses a declared length past the cap before it reads a byte, and cuts an undeclared one the moment it crosses the cap, with 413.
-2. The configured `snapshotMaxBytes` (1 MiB by default) applies to the body as received, with 413 past it. A gzipped body inflates under `MAX_SNAPSHOT_INFLATED_BYTES` (32 MiB), with 413 past it.
-3. zod validates the body.
+2. The configured `snapshotMaxBytes` (1 MiB by default) applies to the body as received, with 413 past it.
+3. [A worker](#a-worker-reads-and-sanitizes-the-upload) takes the body, or drops it when too many wait. It inflates a gzipped body under `MAX_SNAPSHOT_INFLATED_BYTES` (32 MiB), with 413 past it, then parses it, and zod validates it, with 400 for an invalid one.
 4. An unknown website, or a site whose tracking is off, answers 404.
 5. The origin gate answers 403 for an undeclared host. A request with neither `Origin` nor `Referer` gets the 403 too, where collect answers 200 and drops the batch, because the capture's `fetch` always sends one.
 6. The bot filter, and a budget of `MAX_SNAPSHOTS_PER_WINDOW_PER_SOURCE` (3) uploads a minute per website and IP.
@@ -40,9 +40,22 @@ The upload passes these checks in order:
 8. The negotiation itself. The upload must return the token that was handed out for that website, path and layout to the same visitor (the same anonymous hash). That visitor's open session must sit on that path, as its last pageview, which the tracker sends before it negotiates. The token is spent on use. The settings must also be those of the negotiation: the module reads the site's row again, before and after it stores the capture, and keeps none once snapshots are off or the text mask changed, on whichever instance the owner changed them.
 9. A site holds at most `MAX_SNAPSHOTS_PER_WEBSITE` (1000) captures. The cap blocks a new key only. Replacing an existing key is allowed.
 
-Refusals after the origin gate answer 200 with `accepted: false`.
+Refusals after the origin gate, and drops by the worker, answer 200 with `accepted: false`.
 
-The server does not trust the document. It strips scripts, frames, plugins, event handlers, script URLs and form values again. It drops any `<style>` whose text holds a `<` that could open markup, meaning a `<` before a letter, `!`, `/` or `?`. The capture writes the character after such a `<` as a CSS escape, so no real stylesheet is dropped, and a bare `<` such as `@media (width < 48rem)` stays. The server then puts a `Content-Security-Policy` meta in front (`script-src 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'`), on top of the console's script-less sandbox.
+The server does not trust the document. It strips scripts, frames, plugins, event handlers, script URLs and form values again. It drops any `<style>` whose text holds a `<` that could open markup, meaning a `<` before a letter, `!`, `/` or `?`. The capture writes the character after such a `<` as a CSS escape, so no real stylesheet is dropped, and a bare `<` such as `@media (width < 48rem)` stays. A document may hold at most `MAX_SNAPSHOT_MARKS` (1 million) `<` and `&`, because the sanitizer's time follows them. Each removal copies the document written so far, so one pass may copy at most `MAX_SNAPSHOT_REMOVAL_CHARS` (1 Gi characters, about 2000 removals in a 1 MiB document). Each piece of a style's text looks through the elements open around it, so a first pass counts those steps, at most `MAX_SNAPSHOT_STYLE_STEPS` (10 million). Past any of the three limits, an upload is stored as an oversize report, and `EnsurePageSnapshot` refuses the declaration. [The sanitizer runs in a worker](#a-worker-reads-and-sanitizes-the-upload), off the request thread. The server then puts a `Content-Security-Policy` meta in front (`script-src 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'`), on top of the console's script-less sandbox.
+
+#### A worker reads and sanitizes the upload
+
+A 32 KB body can inflate to 32 MiB, and a document inside the limits above can still take the sanitizer several seconds. Each upload therefore gets a worker thread of its own (`services/snapshot-worker.ts`, started by `services/snapshot-sanitizer.ts`), and other requests go on meanwhile. The worker inflates, parses and validates the body, then tells the request thread everything but the document. The request thread runs the checks from step 4 on. Only when they all pass does the worker sanitize and compress the document. `EnsurePageSnapshot` and the masked preview sanitize their document in a worker too:
+
+- One worker runs at a time, with a heap of `MAX_SNAPSHOT_SANITIZER_HEAP_MB` (512 MiB). It ends with its upload or document.
+- An upload or document that takes longer than `MAX_SNAPSHOT_SANITIZE_MS` (10 seconds), or more than that heap, is dropped, and a warning is logged.
+- `MAX_WAITING_SNAPSHOT_UPLOADS` (2) uploads may wait, and one more is dropped. Declarations and previews always wait, ahead of the uploads.
+- When the module stops, it ends the running worker and drops what waits.
+
+A dropped upload stores nothing. Its key stays held off until the promise expires, a minute later, so the next visit does not send the same page at once. The visit's events travel through `/collect` and still count. A dropped declaration rejects, and a dropped preview shows no page.
+
+#### One row per key
 
 The row's ID is the hash of the website, layout and path, so each key has one row, replaced in place. The document is stored gzipped and base64-encoded, about 4/3 of the compressed upload. An 8 MiB upload stays near 11 MiB, under MongoDB's 16 MiB document limit. A document past `MAX_STORED_SNAPSHOT_CHARS` (12 MiB) is stored as an oversize report instead. Storage stays compressed, because the console reads and inflates one row at a time while the table holds up to 1000 rows per site.
 
@@ -63,6 +76,8 @@ While the site has snapshots on, the pages list (`GET /stats/pages`) adds a `sna
 **A determined forger can still replace a backdrop.** A script that sends a pageview, negotiates and uploads from one address with browser headers gets through, as a forged beacon does. What it gains is bounded: a page on the site's own hosts, once a day per key, inert and without form values. **Reset** in the console removes it.
 
 **A page too heavy to capture says so, once.** Without the oversize report, such a page left no row. `wantsSnapshot` then picked another visitor to serialize it a minute later, forever, and the console could not tell it from a page never visited. The report row holds the key for a refresh age like any capture, so the retry is daily and the console can show the weight. It costs one of the site's 1000 slots. If the page grows past the cap between two captures, an oversize report replaces the backdrop, and the next capture under the cap takes it back.
+
+**A flood of uploads costs captures, not the dashboard.** The worker reads a body before the server knows its website, so uploads for no known website take turns too. At ten a second, most genuine captures find the queue full and are dropped. Their pages are asked for again a minute later, and events are not affected.
 
 **A forged capture is a forged page.** A scripted client with a browser user agent and a matching `Origin` can upload any document for a path of a site that opted in, within the caps. It can also claim a weight the page never had, up to `MAX_REPORTED_SNAPSHOT_BYTES`, and remove that path's backdrop until a real capture replaces it. The document renders inert, since the console frame runs no script, submits no form and navigates nowhere. The remedy is the same as for forged events, detection and the per-site purge. The heatmap reset deletes snapshots too.
 

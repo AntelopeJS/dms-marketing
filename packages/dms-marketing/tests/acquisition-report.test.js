@@ -218,6 +218,25 @@ test("the campaign key keeps the channel the session was counted under", () => {
   assert.equal(campaignKey({ referrerDomain: "google.com" }), undefined);
 });
 
+test("a separator smuggled into a UTM value moves no part of the campaign key", () => {
+  const { utm } = parseTrackedUrl(
+    "/?utm_source=ne%1Fws&utm_medium=em%1Fail&utm_campaign=c%1Fpaid",
+  );
+  const key = campaignKey({
+    utmSource: utm.source,
+    utmMedium: utm.medium,
+    utmCampaign: utm.campaign,
+    referrerDomain: "example.com",
+  });
+  assert.deepEqual(splitCampaignKey(key), {
+    source: "news",
+    medium: "email",
+    campaign: "cpaid",
+    channel: "email",
+  });
+  assert.deepEqual(parseTrackedUrl("/?utm_campaign=%1F").utm, {});
+});
+
 test("a campaign key without its channel is left out, values read as stored", () => {
   const keys = {
     [["qa-mail", "email", "X"].join(SEPARATOR)]: 2,

@@ -1,4 +1,3 @@
-import { gzipSync } from "node:zlib";
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import type {
   MarketingDeclarationStatus,
@@ -15,12 +14,9 @@ import {
   describeIssue,
   MarketingDeclarationError,
 } from "./declarations";
-import {
-  hasScrollRoot,
-  pageOrigin,
-  rememberCaptureTime,
-  sanitizeSnapshotHtml,
-} from "./snapshots";
+import { hasScrollRoot } from "./snapshot-html";
+import { pageOrigin, rememberCaptureTime } from "./snapshots";
+import { sanitizeInWorker, SnapshotSanitizerError } from "./snapshot-sanitizer";
 import { parseTrackedUrl } from "./url";
 
 const OPERATION = "EnsurePageSnapshot";
@@ -45,6 +41,29 @@ async function requireWebsite(
     );
   }
   return website;
+}
+
+/** The document as a row stores it. */
+async function sanitizeDeclared(url: string, html: string): Promise<string> {
+  let stored: string | null;
+  try {
+    stored = await sanitizeInWorker({ html, purpose: "declaration" });
+  } catch (error) {
+    if (error instanceof SnapshotSanitizerError) {
+      throw refuse(
+        url,
+        "the html was not sanitized: it took too long or too much memory, or the module stopped",
+      );
+    }
+    throw error;
+  }
+  if (stored === null) {
+    throw refuse(
+      url,
+      "the html costs too much to sanitize: it holds too many tags, elements to strip or deeply nested styles",
+    );
+  }
+  return stored;
 }
 
 async function writeSnapshot(
@@ -98,7 +117,7 @@ export async function ensurePageSnapshot(
   }
   const url = parseTrackedUrl(input.url).path;
   const layout = layoutOfWidth(input.viewport.width);
-  const html = sanitizeSnapshotHtml(input.html);
+  const html = await sanitizeDeclared(label, input.html);
   const now = new Date();
   const row: PageSnapshot = {
     _id: snapshotId(website._id, layout, url),
@@ -113,8 +132,8 @@ export async function ensurePageSnapshot(
     colorScheme: input.colorScheme,
     capturedAt: now,
     bytes: Buffer.byteLength(input.html),
-    scrollRoot: hasScrollRoot(html),
-    html: gzipSync(html).toString("base64"),
+    scrollRoot: hasScrollRoot(input.html),
+    html,
   };
   const status = await writeSnapshot(tenantId, website, row);
   if (status === "created") {

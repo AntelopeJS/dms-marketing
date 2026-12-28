@@ -16,6 +16,11 @@ export function escapeAttribute(value: string): string {
     .replace(/</g, "&lt;");
 }
 
+/** The visitor types in it: its text is theirs. */
+export function isEditable(element: Element): boolean {
+  return element instanceof HTMLElement && element.isContentEditable;
+}
+
 /** Whitespace survives so lines still wrap where they did. */
 export function maskText(text: string): string {
   return text.replace(/\S/g, MASK_CHAR);
