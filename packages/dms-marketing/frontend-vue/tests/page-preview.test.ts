@@ -5,10 +5,12 @@ import {
   ref,
   toValue,
   type MaybeRefOrGetter,
+  type Ref,
 } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
   MarketingPages,
+  MarketingPageSnapshotResponse,
   MarketingPageSnapshotSummary,
   MarketingWebsite,
 } from '../app/composables/useMarketingApi'
@@ -27,20 +29,27 @@ const WEBSITE: MarketingWebsite = {
   snapshotsEnabled: true,
 }
 
-const CAPTURE = {
-  snapshot: { html: '<p>pricing</p>', viewport: { width: 1, height: 1 } },
+const CAPTURE: MarketingPageSnapshotResponse = {
+  snapshot: {
+    layout: 'desktop',
+    exact: true,
+    capturedAt: 1000,
+    origin: 'https://shop.example.com',
+    viewport: { width: 1, height: 1 },
+    document: { width: 1, height: 1 },
+    bytes: 14,
+    html: '<p>pricing</p>',
+  },
 }
 const HEATMAP = { points: [], maxWeight: 0, totalClicks: 0, truncated: false }
 
 let sampledViews: number
 let scrollFails: boolean
 let snapshotFails: boolean
+let capture: Ref<MarketingPageSnapshotResponse | null>
 let snapshotReads: number
 
 function answerOf(url: string) {
-  if (url.endsWith('/snapshot')) {
-    return CAPTURE
-  }
   return url.endsWith('/heatmap')
     ? HEATMAP
     : { views: sampledViews, reached: [], truncated: false }
@@ -53,7 +62,10 @@ function read(url: MaybeRefOrGetter<string | null>) {
     (scrollFails && asked.endsWith('/scroll')) ||
     (snapshotFails && asked.endsWith('/snapshot'))
   return {
-    data: ref(failed ? null : answerOf(asked)),
+    data:
+      asked.endsWith('/snapshot') && !failed
+        ? capture
+        : ref(failed ? null : answerOf(asked)),
     error: ref(failed ? new Error('unreachable') : null),
     status: ref(failed ? 'error' : 'success'),
     pending: ref(false),
@@ -68,6 +80,7 @@ beforeEach(() => {
   scrollFails = false
   snapshotFails = false
   snapshotReads = 0
+  capture = ref(CAPTURE)
   vi.stubGlobal('useApiData', read)
   vi.stubGlobal('useAuthFetch', () => ({ $authFetch: async () => ({}) }))
   vi.stubGlobal('useApiErrorPresenter', () => ({ presentError() {} }))
@@ -152,6 +165,36 @@ describe('the capture of a page preview', () => {
     'is read again once the pages list tells of %s',
     async (_, snapshot) => {
       expect(await readsAfter(listed(DESKTOP), listed(snapshot))).toBe(1)
+    },
+  )
+
+  it.each([
+    ['none yet', { snapshot: null }, DESKTOP, 1],
+    ['an older one', CAPTURE, { ...DESKTOP, capturedAt: 2000 }, 1],
+    ['the same one', CAPTURE, DESKTOP, 0],
+    [
+      'maybe an older one, of another layout',
+      CAPTURE,
+      { ...DESKTOP, capturedAt: 2000, layouts: ['desktop', 'phone'] },
+      0,
+    ],
+  ] satisfies [
+    string,
+    MarketingPageSnapshotResponse,
+    MarketingPageSnapshotSummary,
+    number,
+  ][])(
+    'answered before the first pages list, with %s, is read again only when it missed one',
+    async (_, answer, snapshot, reads) => {
+      capture.value = answer
+      expect(await readsAfter(listed(snapshot))).toBe(reads)
+
+      snapshotReads = 0
+      capture = ref(null)
+      expect(await readsAfter(listed(snapshot))).toBe(0)
+      capture.value = answer
+      await nextTick()
+      expect(snapshotReads).toBe(reads)
     },
   )
 

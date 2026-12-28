@@ -228,7 +228,7 @@ function overflowStrip(options: PreviewStatusOptions): StatusStrip | null {
  */
 export function usePreviewStatus(options: PreviewStatusOptions) {
   const { props, snapshot, foreign, t, truncatedState, locale } = options
-  const LOCAL_HOST = /^(?:localhost|127\.|\[?::1\]?$)/
+  const LOCAL_HOST = /^(?:localhost|127(?:\.\d+){3}|\[?::1\]?)$/
 
   const externalUrl = computed(() => {
     const domain = props.website?.domain

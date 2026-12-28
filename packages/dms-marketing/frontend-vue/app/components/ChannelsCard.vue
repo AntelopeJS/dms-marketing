@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { useDmsRoute, useDmsRouter, useI18n } from '#dms/frontend-module'
 import { channelStyle } from '../utils/channels'
-import { formatNumber } from '../utils/format'
+import { formatNumber, formatSignedDelta } from '../utils/format'
 import { fractionDigits } from '../constants'
 
 /**
@@ -112,11 +112,9 @@ function deltaClass(delta: number | null): string {
 }
 
 function deltaLabel(delta: number | null): string {
-  if (delta === null) {
-    return '—'
-  }
-  const sign = delta > 0 ? '+' : delta < 0 ? '−' : '±'
-  return `${sign}${formatPercentage(Math.abs(delta) / 100, locale.value, fractionDigits(1))}`
+  return delta === null
+    ? '—'
+    : formatSignedDelta(delta, 'percent', locale.value)
 }
 
 /** The campaigns table, found by its heading: stock blocks carry no id. */

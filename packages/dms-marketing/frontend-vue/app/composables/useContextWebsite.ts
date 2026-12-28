@@ -25,6 +25,7 @@ export interface ContextWebsiteState {
   selected: ComputedRef<ContextWebsite | null>
   /** A pick is being saved. */
   switching: Ref<boolean>
+  /** Moves the URL to a website, without the `?path=` of a page of the previous one. */
   select: (id: string) => Promise<void>
   /** The websites and their last events again; a failure keeps them as is. */
   reload: () => Promise<void>
@@ -77,7 +78,9 @@ export function useContextWebsite(): ContextWebsiteState {
     switching.value = true
     try {
       context.value = await api.selectContextWebsite(id)
-      await router.push({ query: { ...route.query, website: id } })
+      await router.push({
+        query: { ...route.query, website: id, path: undefined },
+      })
     } catch (error) {
       errorPresenter.presentError(error, {
         fallbackKey: 'page.marketing.context.switch_error',

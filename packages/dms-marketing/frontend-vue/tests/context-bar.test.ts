@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Context from '../app/components/Context.vue'
 import WebsitePicker from '../app/components/WebsitePicker.vue'
 import type { MarketingContextPayload } from '../app/composables/useMarketingContext'
+import { useContextWebsite } from '../app/composables/useContextWebsite'
 import { setDmsRouteQuery, useDmsRouter } from './stubs/frontend-module'
 
 const NOW = Date.UTC(2026, 9, 16, 12)
@@ -174,6 +175,18 @@ describe('the website picker of the page toolbar', () => {
     await vi.advanceTimersByTimeAsync(5 * 60_000)
     expect(blockRefreshes).toBe(0)
     expect(topicHandlers.size).toBe(0)
+  })
+})
+
+describe('a website picked in the toolbar', () => {
+  it("leaves the previous site's page out of the URL, and keeps the period", async () => {
+    const period = { 'marketing.period': 'last-7-days' }
+    setDmsRouteQuery({ website: 'acme-shop', path: '/pricing', ...period })
+    const push = vi.spyOn(useDmsRouter(), 'push')
+    await useContextWebsite().select('empty-shop')
+    expect(push).toHaveBeenCalledExactlyOnceWith({
+      query: { website: 'empty-shop', path: undefined, ...period },
+    })
   })
 })
 
