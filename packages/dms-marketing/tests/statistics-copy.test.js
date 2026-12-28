@@ -2,6 +2,7 @@ const assert = require("node:assert/strict");
 const { mock } = require("node:test");
 const test = it;
 const models = require("@antelopejs/interface-database-decorators/model");
+const { internal } = require("@antelopejs/interface-mongodb");
 const { setConfig } = require("../dist/config");
 const {
   MarketingCountsModel,
@@ -61,6 +62,21 @@ async function seed(tenant, rows) {
 
 async function copy() {
   await copyOldStatistics((failure) => assert.fail(failure));
+}
+
+/**
+ * What the event store wrote down of the changes to the days of a workspace. It
+ * gives a day a new revision each time the day is stored.
+ * @param {string} tenant
+ */
+async function revisionsOf(tenant) {
+  const client = await internal.client;
+  return client
+    .db("marketing_retention")
+    .collection("event-store-database__event_changes")
+    .find({ tenant })
+    .sort({ _id: 1 })
+    .toArray();
 }
 
 /** The real models with the clock held at NOW, for each test of a suite. */
@@ -189,6 +205,44 @@ describe("the copy of the statistics 0.16.0 stored", () => {
       ["copying the statistics of website 'copy-broken' failed"],
     );
     assert.equal((await counts.getDays({ websiteId: "copy-whole" })).length, 1);
+  });
+});
+
+describe("the copy of a day that is stored already", () => {
+  useRealModelsAtNow();
+
+  for (const { newest, ages } of [
+    { newest: "three days ago", ages: [4, 3] },
+    { newest: "today", ages: [1, 0] },
+  ]) {
+    test(`writes nothing when it runs again over unchanged days, the newest ${newest}`, async () => {
+      const websiteId = `copy-unchanged-${ages.join("-")}`;
+      const tops = { topPages: { "/b": 1, "/a": 4, "/gone": 0, "": 2 } };
+      await seed(
+        websiteId,
+        ages.map((age) => oldRow(websiteId, TODAY - age * DAY, { tops })),
+      );
+      await copy();
+      const revisions = await revisionsOf(websiteId);
+      assert.ok(revisions.length > 0);
+      await copy();
+      assert.deepEqual(await revisionsOf(websiteId), revisions);
+    });
+  }
+
+  test("repairs a stored day whose lists alone differ from the old row", async () => {
+    const websiteId = "copy-lists";
+    const row = oldRow(websiteId, TODAY - 3 * DAY);
+    const { counts } = await seed("copy-lists", [row]);
+    await copy();
+    const changed = {
+      ...dayOf(row),
+      tops: { ...row.tops, topPages: { "/a": 9, "/b": 1 } },
+    };
+    await counts.storeDays(websiteId, "statistics", [changed]);
+    assert.deepEqual(await counts.getDays({ websiteId }), [changed]);
+    await copy();
+    assert.deepEqual(await counts.getDays({ websiteId }), [dayOf(row)]);
   });
 });
 
