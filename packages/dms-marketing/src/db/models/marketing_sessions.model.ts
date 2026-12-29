@@ -2,6 +2,7 @@ import { BasicDataModel } from "@antelopejs/interface-database-decorators";
 import {
   MarketingSession,
   marketingSessionsTableName,
+  type SessionBeforeImport,
 } from "../tables/marketing_sessions.table";
 import type { MarketingEvent } from "../tables/marketing_events.table";
 import { deleteExpiredRows, EPOCH_LOWER_BOUND } from "./retention";
@@ -12,6 +13,7 @@ export interface SessionActivityDelta {
   /** Absent when the batch joined an expired session it must not revive. */
   lastSeenAt?: Date;
   exitUrl?: string;
+  beforeImport?: SessionBeforeImport;
 }
 
 export class MarketingSessionsModel extends BasicDataModel(
@@ -83,6 +85,7 @@ export class MarketingSessionsModel extends BasicDataModel(
           lastSeenAt: delta.lastSeenAt,
         }),
         ...(delta.exitUrl !== undefined && { exitUrl: delta.exitUrl }),
+        ...(delta.beforeImport && { beforeImport: delta.beforeImport }),
       }))
       .run();
   }
@@ -169,6 +172,28 @@ export class MarketingSessionsModel extends BasicDataModel(
       .getAll([websiteId], "websiteId")
       .filter((doc) => doc.key("importId").eq(importId))
       .run();
+  }
+
+  /** What the sessions an import last counted a day in held before that day. */
+  async listBeforeImport(
+    websiteId: string,
+    importId: string,
+  ): Promise<Map<string, SessionBeforeImport>> {
+    const sessions = await this.table
+      .getAll([websiteId], "websiteId")
+      .filter((doc) =>
+        doc
+          .key("beforeImport")
+          .cast<SessionBeforeImport>()
+          .key("importId")
+          .eq(importId),
+      )
+      .run();
+    return new Map(
+      sessions.flatMap(({ _id, beforeImport }) =>
+        beforeImport ? [[_id, beforeImport]] : [],
+      ),
+    );
   }
 
   async deleteMany(sessionIds: string[]): Promise<number> {

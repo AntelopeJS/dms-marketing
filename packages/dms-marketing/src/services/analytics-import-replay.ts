@@ -213,7 +213,7 @@ async function replayDay(
     batches,
   }));
   const model = GetModel(MarketingSessionsModel, website.tenantId);
-  const sessions = new DaySessions(model);
+  const sessions = new DaySessions(model, importId, day);
   const deltas: MarketingStatsDelta[] = [];
   const held: NewMarketingEvent[] = [];
   const imported = {
@@ -280,10 +280,11 @@ function addCounts(total: ReplayCounts, counts: ReplayCounts): void {
 /**
  * Takes back what a stopped attempt wrote on the days it does not name: their
  * raw rows, and the statistics of the day it stopped at, the first after the
- * days it names. A visit that crossed into such a day keeps its session,
- * recounted from the events that stay. Each write is derived from the rows that
- * exist, so repeating this after another stop converges. The import row is read
- * again before the statistics go: a taker may have counted those days since.
+ * days it names. A visit that crossed into such a day keeps its session and gets
+ * back what it held before that day. An earlier release did not store that: a
+ * visit it counted is recounted from the events that stay. Repeating this after
+ * another stop converges. The import row is read again before the statistics go:
+ * a taker may have counted those days since.
  */
 async function discardUncommitted(
   website: Website,
@@ -302,6 +303,17 @@ async function discardUncommitted(
     .map((session) => session._id);
   const crossing = new Set(discarded.map((event) => event.sessionId));
   for (const sessionId of opened) crossing.delete(sessionId);
+  const before = await sessions.listBeforeImport(website._id, importId);
+  for (const [sessionId, held] of before) {
+    crossing.delete(sessionId);
+    if (committed.has(held.day)) continue;
+    await sessions.update(sessionId, {
+      pageviewsCount: held.pageviewsCount,
+      eventsCount: held.eventsCount,
+      lastSeenAt: new Date(held.lastSeenAt),
+      exitUrl: held.exitUrl,
+    });
+  }
   const discardedIds = new Set(discarded.map((event) => event._id));
   for (const sessionId of crossing) {
     const kept = (await events.listBySession(website._id, sessionId)).filter(

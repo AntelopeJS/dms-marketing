@@ -24,6 +24,16 @@ const VISITOR_SESSION_INDEX = "websiteId_visitorId_startedAt";
  */
 const LAST_ACTIVITY_INDEX = "websiteId_lastSeenAt";
 
+/** What a session held before an import counted `day` in it; `lastSeenAt` in epoch ms. */
+export interface SessionBeforeImport {
+  importId: string;
+  day: number;
+  pageviewsCount: number;
+  eventsCount: number;
+  lastSeenAt: number;
+  exitUrl: string;
+}
+
 /**
  * One visit: a run of events from the same visitor with less than the session
  * window between them. Carries the acquisition context (referrer, UTM) and
@@ -112,6 +122,14 @@ export class MarketingSession extends Table {
   /** The import that opened this session; absent on live traffic. */
   @Field("string")
   declare importId?: string;
+
+  /**
+   * Set when an import counts a day in a session stored before that day. A call
+   * that resumes the import on that day puts it back, which needs none of the
+   * raw events: their retention may have deleted them.
+   */
+  @Field("any")
+  declare beforeImport?: SessionBeforeImport;
 
   /** ISO 3166-1 alpha-2, derived from the collect IP (never stored) against
    * the operator-supplied GeoIP database; absent when none is configured. */

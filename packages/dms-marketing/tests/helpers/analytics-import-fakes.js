@@ -68,6 +68,21 @@ function fakeSessions() {
         (s) => s.websiteId === websiteId && s.importId === importId,
       );
     },
+    /**
+     * @param {string} websiteId
+     * @param {string} importId
+     */
+    async listBeforeImport(websiteId, importId) {
+      return new Map(
+        store.sessions
+          .filter(
+            (s) =>
+              s.websiteId === websiteId &&
+              s.beforeImport?.importId === importId,
+          )
+          .map((s) => [s._id, s.beforeImport]),
+      );
+    },
     /** @param {string[]} ids */
     async deleteMany(ids) {
       store.sessions = store.sessions.filter((s) => !ids.includes(s._id));
@@ -113,6 +128,7 @@ function fakeSessions() {
       session.eventsCount += delta.events;
       if (delta.lastSeenAt !== undefined) session.lastSeenAt = delta.lastSeenAt;
       if (delta.exitUrl !== undefined) session.exitUrl = delta.exitUrl;
+      if (delta.beforeImport) session.beforeImport = delta.beforeImport;
     },
   };
 }

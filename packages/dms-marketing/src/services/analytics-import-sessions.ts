@@ -1,18 +1,26 @@
 import type { MarketingSessionsModel, SessionActivityDelta } from "@/db";
-import type { MarketingSession } from "@/db/tables/marketing_sessions.table";
+import type {
+  MarketingSession,
+  SessionBeforeImport,
+} from "@/db/tables/marketing_sessions.table";
 import type { SessionStore } from "./sessionize";
 
 /**
  * The sessions of one replayed day. A visitor's latest session is read once.
- * One stored before the day takes each batch that joins it at once. Those the
- * day opens stay in memory, counted by ingestion, until the import stores each
+ * One stored before the day takes each batch that joins it at once, with what
+ * it held before the day. Those the day opens stay in memory, counted by ingestion, until the import stores each
  * of them once.
  */
 export class DaySessions implements SessionStore {
   private readonly latest = new Map<string, MarketingSession | undefined>();
   private readonly openedById = new Map<string, MarketingSession>();
+  private readonly beforeDay = new Map<string, SessionBeforeImport>();
 
-  constructor(private readonly model: MarketingSessionsModel) {}
+  constructor(
+    private readonly model: MarketingSessionsModel,
+    private readonly importId: string,
+    private readonly day: number,
+  ) {}
 
   /** The sessions to store, each with the counters of the batches it took. */
   get opened(): MarketingSession[] {
@@ -28,10 +36,21 @@ export class DaySessions implements SessionStore {
     visitorId: string,
   ): Promise<MarketingSession | undefined> {
     if (!this.latest.has(visitorId)) {
-      this.latest.set(
+      const stored = await this.model.findLatestForVisitor(
+        websiteId,
         visitorId,
-        await this.model.findLatestForVisitor(websiteId, visitorId),
       );
+      this.latest.set(visitorId, stored);
+      if (stored) {
+        this.beforeDay.set(stored._id, {
+          importId: this.importId,
+          day: this.day,
+          pageviewsCount: stored.pageviewsCount,
+          eventsCount: stored.eventsCount,
+          lastSeenAt: stored.lastSeenAt.getTime(),
+          exitUrl: stored.exitUrl,
+        });
+      }
     }
     return this.latest.get(visitorId);
   }
@@ -50,6 +69,9 @@ export class DaySessions implements SessionStore {
     delta: SessionActivityDelta,
   ): Promise<void> {
     if (this.openedById.has(sessionId)) return;
-    await this.model.recordActivity(sessionId, delta);
+    await this.model.recordActivity(sessionId, {
+      ...delta,
+      beforeImport: this.beforeDay.get(sessionId),
+    });
   }
 }

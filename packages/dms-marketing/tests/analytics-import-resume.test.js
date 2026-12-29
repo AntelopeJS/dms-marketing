@@ -112,6 +112,26 @@ describe("a resumed analytics import writes what an uninterrupted one does", () 
     assert.deepEqual(written(site), written(whole));
   });
 
+  test("in a visit that an earlier release counted before the stop", async () => {
+    const history = [
+      view(at(0, 23, 50)),
+      view(at(1, 0, 5)),
+      view(at(1, 0, 10)),
+    ];
+    const whole = website("upgraded-whole");
+    await load(whole, "history", history);
+
+    const site = website("upgraded-resumed");
+    await stopped(
+      () => load(site, "history", history),
+      (time) => time === at(1, 0, 10),
+    );
+    for (const session of store().sessions) delete session.beforeImport;
+    await load(site, "history", history);
+
+    assert.deepEqual(written(site), written(whole));
+  });
+
   test("past a day whose events were all dropped", async () => {
     const history = [
       click(at(0, 10, 0)),
