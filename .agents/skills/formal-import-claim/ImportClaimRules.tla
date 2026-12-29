@@ -24,7 +24,7 @@ CountedOnce ==
   \A d \in DaySet : namings[d] <= 1 /\ (namings[d] = 1 <=> d \in named)
 
 (* Once no call runs, the raw rows of a counted day come from one replay:*)
-(* a resume never discards a counted day's rows (replay.ts:295-302).     *)
+(* a resume never discards a counted day's rows (replay.ts:296-303).     *)
 StoredOnce ==
   Quiet => \A d \in named : Cardinality(raw[d]) <= 1
 

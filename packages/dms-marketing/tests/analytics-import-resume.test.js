@@ -112,6 +112,26 @@ describe("a resumed analytics import writes what an uninterrupted one does", () 
     assert.deepEqual(written(site), written(whole));
   });
 
+  test("in a visit that an earlier release counted before the stop", async () => {
+    const history = [
+      view(at(0, 23, 50)),
+      view(at(1, 0, 5)),
+      view(at(1, 0, 10)),
+    ];
+    const whole = website("upgraded-whole");
+    await load(whole, "history", history);
+
+    const site = website("upgraded-resumed");
+    await stopped(
+      () => load(site, "history", history),
+      (time) => time === at(1, 0, 10),
+    );
+    for (const session of store().sessions) delete session.beforeImport;
+    await load(site, "history", history);
+
+    assert.deepEqual(written(site), written(whole));
+  });
+
   test("past a day whose events were all dropped", async () => {
     const history = [
       click(at(0, 10, 0)),
@@ -147,4 +167,56 @@ describe("a resumed analytics import writes what an uninterrupted one does", () 
     const { events, dropped } = await load(site, "history", history);
     assert.deepEqual({ events, dropped }, { events: 2, dropped: 0 });
   });
+});
+
+describe("an analytics import resumed once the retention deleted its raw events", () => {
+  useFakeModels();
+
+  for (const { visit, before, history, stopsAt } of [
+    {
+      visit: "a visit that crossed into the stopped day",
+      before: [],
+      history: [
+        view(at(0, 23, 50)),
+        view(at(1, 0, 5)),
+        view(at(1, 0, 10)),
+        view(at(1, 0, 15)),
+      ],
+      stopsAt: at(1, 0, 15),
+    },
+    {
+      visit: "an expired visit a click joined",
+      before: [],
+      history: [view(at(0, 22, 0)), click(at(1, 0, 5)), view(at(1, 0, 10))],
+      stopsAt: at(1, 0, 10),
+    },
+    {
+      visit: "a visit an earlier import opened",
+      before: [view(at(0, 10, 0))],
+      history: [view(at(0, 10, 10)), view(at(0, 10, 20))],
+      stopsAt: at(0, 10, 20),
+    },
+  ]) {
+    test(`counts ${visit} once`, async () => {
+      const whole = website("purged-whole");
+      await load(whole, "first", before);
+      await load(whole, "next", history);
+
+      const site = website("purged-resumed");
+      await load(site, "first", before);
+      await stopped(
+        () => load(site, "next", history),
+        (time) => time === stopsAt,
+      );
+      store().events = [];
+      await load(site, "next", history);
+
+      const { days, sessions } = written(site);
+      const expected = written(whole);
+      assert.deepEqual(
+        { days, sessions },
+        { days: expected.days, sessions: expected.sessions },
+      );
+    });
+  }
 });

@@ -13,7 +13,7 @@ Newest(days) == IF days = {} THEN 0 ELSE CHOOSE d \in days : \A e \in days : e <
 
 (* discardUncommitted deletes the import's raw rows on every day the row *)
 (* did not name, after an isHeld() check that throws once it is false    *)
-(* (replay.ts:382, 288-319).                                             *)
+(* (replay.ts:394, 289-331).                                             *)
 Discard(c) ==
   /\ pc[c] = "discard"
   /\ IF holds[c]
@@ -25,7 +25,7 @@ Discard(c) ==
                  crashes, lost, fence, fenceOf>>
 
 (* It reads the import row again and throws once another call replaced   *)
-(* its fence (replay.ts:321, claim.ts:61-64).                            *)
+(* its fence (replay.ts:333, claim.ts:61-64).                            *)
 Recheck(c) ==
   /\ pc[c] = "recheck"
   /\ Go(c, IF Fenced(c) THEN "clear" ELSE "markFailed")
@@ -33,7 +33,7 @@ Recheck(c) ==
   /\ Frozen
 
 (* then deletes the import's statistics after the newest day the row     *)
-(* named (replay.ts:322-326).                                            *)
+(* named (replay.ts:334-338).                                            *)
 Clear(c) ==
   /\ pc[c] = "clear"
   /\ stats' = [d \in DaySet |->
@@ -68,7 +68,7 @@ WriteRaw(c) ==
                  crashes, lost, fence, fenceOf>>
 
 (* commitDay reads the import row and throws once another call replaced  *)
-(* its fence (replay.ts:347, claim.ts:61-64).                            *)
+(* its fence (replay.ts:359, claim.ts:61-64).                            *)
 Commit(c) ==
   /\ pc[c] = "commit"
   /\ Go(c, IF Fenced(c) THEN "store" ELSE "markFailed")
@@ -77,7 +77,7 @@ Commit(c) ==
 
 (* then stores the day's statistics under the import's origin, in the    *)
 (* place of the version stored before, with no look at the claim         *)
-(* (replay.ts:349-353, counts.ts:205-262).                               *)
+(* (replay.ts:361-365, counts.ts:205-262).                               *)
 StoreDay(c) ==
   /\ pc[c] = "store"
   /\ stats' = [stats EXCEPT ![day[c]] = c]
@@ -88,7 +88,7 @@ StoreDay(c) ==
 
 (* then names the day in the import row under the call's fence, writing  *)
 (* the whole list it knows, and throws when the fence was replaced       *)
-(* (replay.ts:356, claim.ts:46-58). The next day is the first one the    *)
+(* (replay.ts:368, claim.ts:46-58). The next day is the first one the    *)
 (* call does not know as counted.                                        *)
 NameDay(c) ==
   /\ pc[c] = "name"
