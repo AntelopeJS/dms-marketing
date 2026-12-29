@@ -350,7 +350,7 @@ test("a document that scrolls keeps being the scroll root", () => {
   assert.deepEqual(tracker.sent("scroll"), [{ depth: 50 }]);
 });
 
-test("a view whose tab is hidden several times reports one depth", () => {
+test("a view hidden several times reports the depth of the first, the next view its own", () => {
   const page = shell();
   const tracker = loadTracker(page);
   for (const share of [0.25, 0.5, 1]) {
@@ -358,7 +358,9 @@ test("a view whose tab is hidden several times reports one depth", () => {
     tracker.scroll(page.panel);
     tracker.hideAndShow();
   }
-  assert.equal(tracker.sent("scroll").length, 1);
+  tracker.setWebsite("next-site");
+  tracker.scroll(page.panel);
+  assert.deepEqual(tracker.sent("scroll"), [{ depth: 25 }, { depth: 100 }]);
 });
 
 test("a website change sends the depth reached under the previous one", () => {

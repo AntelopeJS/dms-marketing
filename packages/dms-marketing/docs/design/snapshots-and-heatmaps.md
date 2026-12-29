@@ -119,7 +119,7 @@ The click and scroll-depth overlays switch above one persistent iframe, through 
 
 ### Scroll depth
 
-A `scroll` event stores the maximum depth reached per sampled view, as an integer percentage of the visitor's scrollable range. The tracker sends it on leave and on SPA navigation. A sampled view that never scrolls reports 0, and a page that fits its viewport reports 100.
+A `scroll` event stores the maximum depth a sampled view had reached when it was sent, as an integer percentage of the visitor's scrollable range. The tracker sends it once, on SPA navigation or the first time the page is hidden or left, because a browser may end a hidden page without another event. What the visitor scrolls after coming back is not counted. A sampled view that never scrolls reports 0, and a page that fits its viewport reports 100.
 
 The read (`GET /api/marketing/stats/scroll`, `services/heatmap.ts`) reports a cumulative reached-at-depth distribution over measured views, not over all traffic. Older events recorded only views that scrolled, so historical windows can have a different denominator.
 
