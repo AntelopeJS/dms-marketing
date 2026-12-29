@@ -9,9 +9,7 @@ import { FIVE_MINUTES, site, storedEvents, storedSessions } from "./collect-help
 export const journeys = [
   {
     id: "visitors-are-anonymous-hashes-of-the-website-the-address-and-the-agent",
-    tag: "@smoke",
-    title: "the same website, address and agent make one visitor; another agent, another website or another address make another; the hash is not the address",
-    entryPoint: "POST /api/marketing/collect",
+    title: "the same website, address and agent make one visitor; another agent or another website make another; the hash is not the address",
     async run(/** @type {Ctx} */ ctx) {
       const shop = await site(ctx);
       const other = await site(ctx);
@@ -38,8 +36,7 @@ export const journeys = [
   },
   {
     id: "a-pageview-opens-a-session-and-idle-time-ends-it",
-    title: "only a pageview opens a session; a click or a scroll with no session is dropped; the idle timeout ends a session; a new campaign starts one; the client time is trusted within 5 minutes",
-    entryPoint: "POST /api/marketing/collect",
+    title: "only a pageview opens a session; a click with no session is dropped; the idle timeout ends a session; a new campaign starts one; the client time is trusted within 5 minutes",
     async run(/** @type {Ctx} */ ctx) {
       const shop = await site(ctx);
       const click = { kind: "click", url: `https://${shop.domain}/a`, data: { x: 0.5, y: 0.5 } };
@@ -81,8 +78,7 @@ export const journeys = [
   },
   {
     id: "a-referrer-of-the-site-itself-is-not-a-source",
-    title: "a referrer on the website's domain, or on a host the batch was tracked from, is dropped; another site's referrer is kept as its bare domain",
-    entryPoint: "POST /api/marketing/collect",
+    title: "a referrer on the website's domain or its www host is dropped; another site's referrer is kept as its bare domain",
     async run(/** @type {Ctx} */ ctx) {
       const shop = await site(ctx);
       const referrers = [
@@ -105,7 +101,6 @@ export const journeys = [
   {
     id: "a-pageview-keeps-only-a-sample-rate-in-its-data",
     title: "the sampling rate a pageview declares is stored, any other pageview payload is dropped and the pageview is kept",
-    entryPoint: "POST /api/marketing/collect",
     async run(/** @type {Ctx} */ ctx) {
       const shop = await site(ctx);
       const answer = await collect(ctx, "pageviews with a sample rate, a bad one and none", shop, [
@@ -126,7 +121,6 @@ export const journeys = [
   {
     id: "the-overview-reads-what-the-collector-rolled-up",
     title: "the daily rollups count the events as they are written: pageviews, sessions, new visitors, custom events and the bounce of a one-page session",
-    entryPoint: "POST /api/marketing/collect, GET /api/marketing/stats/overview",
     async run(/** @type {Ctx} */ ctx) {
       const shop = await site(ctx);
       const firefox = "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0";

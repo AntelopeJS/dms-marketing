@@ -10,7 +10,6 @@ export const journeys = [
   {
     id: "a-batch-stores-thin-events-and-says-what-it-kept",
     title: "a pageview and a custom event are stored thin: the path alone, no address, no agent, one session, and the answer counts them",
-    entryPoint: "POST /api/marketing/collect",
     async run(/** @type {Ctx} */ ctx) {
       const shop = await site(ctx);
       const answer = await collect(ctx, "a pageview and a custom event with a query string", shop, [
@@ -42,7 +41,6 @@ export const journeys = [
   {
     id: "an-invalid-event-is-dropped-and-the-rest-of-the-batch-is-kept",
     title: "each failing event is dropped and counted, whatever the reason, and the rest of its batch is stored",
-    entryPoint: "POST /api/marketing/collect",
     async run(/** @type {Ctx} */ ctx) {
       const shop = await site(ctx);
       const good = pageview(shop, "/ok");
@@ -77,7 +75,6 @@ export const journeys = [
   {
     id: "the-boundaries-of-a-batch-and-of-an-event",
     title: "25 events, a name of 50 characters, a click selector of 120 and 4,096 characters of data are kept; 26 events fail the request",
-    entryPoint: "POST /api/marketing/collect",
     async run(/** @type {Ctx} */ ctx) {
       const shop = await site(ctx);
       const batch = (/** @type {number} */ size) => Array.from({ length: size }, (_, index) => pageview(shop, `/p${index}`));
@@ -112,8 +109,7 @@ export const journeys = [
   },
   {
     id: "long-context-text-is-cut-not-refused",
-    title: "a url and a referrer past 500 characters, a title past 200 and a screen or language past 16 are cut and the event is kept",
-    entryPoint: "POST /api/marketing/collect",
+    title: "a url past 500 characters and a screen or language past 16 are cut, a referrer past 500 keeps its domain, and a title past 200 is accepted",
     async run(/** @type {Ctx} */ ctx) {
       const shop = await site(ctx);
       const longPath = `/${"a".repeat(600)}`;
@@ -135,7 +131,6 @@ export const journeys = [
   {
     id: "the-request-body-is-json-whatever-its-type-and-capped-at-256-kib",
     title: "a JSON body is read whatever its content type, anything else answers 400, and a body one byte over 256 KiB answers 413",
-    entryPoint: "POST /api/marketing/collect",
     async run(/** @type {Ctx} */ ctx) {
       const shop = await site(ctx);
       const event = pageview(shop, "/body");

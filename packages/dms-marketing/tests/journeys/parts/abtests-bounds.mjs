@@ -9,11 +9,10 @@ const STEPS = [{ kind: "url", value: "/pricing" }];
 
 /**
  * @param {number} count How many variations
- * @param {string} [prefix] Their key prefix
  * @returns {{ key: string, weight: number }[]} The variations
  */
-function arms(count, prefix = "v") {
-  return Array.from({ length: count }, (_, index) => ({ key: `${prefix}${index}`, weight: 1 }));
+function arms(count) {
+  return Array.from({ length: count }, (_, index) => ({ key: `v${index}`, weight: 1 }));
 }
 
 /**
@@ -36,12 +35,11 @@ export async function accepts(ctx, site, route, key, variations) {
   return answer.status === 200;
 }
 
-/** @type {{ id: string, title: string, entryPoint: string, run: (ctx: Ctx) => Promise<void> }[]} */
+/** @type {{ id: string, title: string, run: (ctx: Ctx) => Promise<void> }[]} */
 export const journeys = [
   {
     id: "a-split-has-2-to-8-variations",
     title: "1 and 9 variations are refused, 2 and 8 are accepted, through the interface and through the builder's data route",
-    entryPoint: "EnsureFunnel, POST /api/marketing/tables/funnels/new",
     async run(ctx) {
       const site = await shop(ctx);
       for (const route of /** @type {const} */ (["interface", "builder"])) {
@@ -53,8 +51,7 @@ export const journeys = [
   },
   {
     id: "keys-start-with-a-letter-or-digit-and-hold-lowercase-digits-dash-underscore",
-    title: "experiment keys and variation keys: -x, _x, Hx, a b, an empty key and 65 characters are refused; h-1_x, 0abc and 64 characters are accepted",
-    entryPoint: "EnsureFunnel, POST /api/marketing/tables/funnels/new",
+    title: "experiment keys and variation keys: -x, _x, Hx, a b, a.b and 65 characters are refused; h-1_x, 0abc and 64 characters are accepted",
     async run(ctx) {
       const cases = [
         ["-hero", false],
@@ -87,7 +84,6 @@ export const journeys = [
   {
     id: "weights-are-zero-or-more-and-one-is-above-zero",
     title: "all weights 0 and a negative weight are refused; weights 0 and 1 are accepted",
-    entryPoint: "EnsureFunnel, POST /api/marketing/tables/funnels/new",
     async run(ctx) {
       const site = await shop(ctx);
       for (const route of /** @type {const} */ (["interface", "builder"])) {
@@ -105,7 +101,6 @@ export const journeys = [
   {
     id: "each-challenger-is-tested-at-0-05-over-the-number-of-challengers",
     title: "two arms test at 0.05, three at 0.025 and four at 0.05/3; a challenger with p between 0.025 and 0.05 is not significant against two challengers and has no winner verdict, one with p below 0.025 is",
-    entryPoint: "GET /api/marketing/funnels/:id/results",
     async run(ctx) {
       const specs = {
         near: { a: { n: 200, conv: 60 }, b: { n: 200, conv: 80 }, c: { n: 200, conv: 55 } },

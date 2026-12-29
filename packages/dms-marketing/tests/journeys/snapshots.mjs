@@ -1,6 +1,7 @@
-import { check, list, mkt, pick, same } from "./marketing.mjs";
-import { createSite } from "./site.mjs";
-import { negotiate, snapshotSite, stored, upload, visit } from "./parts/snapshots-helpers.mjs";
+import { check, fixture, list, mkt, pick, same } from "./marketing.mjs";
+import { createSite, withConfig } from "./site.mjs";
+import { site as verifiedSite } from "./parts/collect-helpers.mjs";
+import { negotiate, stored, upload, visit } from "./parts/snapshots-helpers.mjs";
 
 /** @typedef {import("./marketing.mjs").Ctx} Ctx */
 
@@ -10,10 +11,8 @@ const OTHER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit
 export const journeys = [
   {
     id: "the-layout-is-the-viewport-width-bucketed-at-1024-and-600",
-    title: "a viewport of 1024 or more is desktop, 600 to 1023 tablet, below 600 phone; each layout is its own snapshot of the page and the heatmap read finds the nearest one",
-    entryPoint: "EnsurePageSnapshot, GET /api/marketing/stats/snapshot",
+    title: "a viewport of 1024 or more is desktop, 600 to 1023 tablet, below 600 phone; each layout is its own snapshot of the page",
     async run(/** @type {Ctx} */ ctx) {
-      const { fixture } = await import("./marketing.mjs");
       await fixture(ctx, "declare a website with snapshots", "POST", "/website", { tenantId: "default", id: "layout-site", name: "Layout", domain: "layout.example.com", snapshotsEnabled: true });
       const layouts = [];
       for (const width of [1280, 1024, 1023, 768, 600, 599, 390]) {
@@ -32,13 +31,12 @@ export const journeys = [
 
   {
     id: "the-backend-asks-for-a-capture-only-when-it-wants-one",
-    title: "the capture script goes to one visitor when the site opted in, the page has no young capture and nobody else holds the promise; every other case answers an empty script",
-    entryPoint: "GET /api/marketing/snapshot.js",
+    title: "the capture script goes to one visitor when the site opted in, the page has no young capture and nobody else holds the promise; foreign origins, bots, unknown sites, bad paths and a paused module answer an empty script",
     async run(/** @type {Ctx} */ ctx) {
       const off = await createSite(ctx);
       const asked = await negotiate(ctx, off);
       await ctx.verify("a site that did not opt in", [same("empty script", asked.script, "")]);
-      const site = await snapshotSite(ctx);
+      const site = await verifiedSite(ctx, { snapshotsEnabled: true });
       const first = await negotiate(ctx, site);
       await ctx.verify("a site that opted in", [
         check("the script carries a token and the config", first.token !== "" && first.script.includes("\n"), first.script.slice(0, 120)),
@@ -74,9 +72,8 @@ export const journeys = [
   {
     id: "an-upload-needs-its-token-its-visitor-and-its-page",
     title: "the capture is stored when its token, visitor, session page and host match, the token is spent on use, and every refusal after the origin gate is a 200 with accepted false",
-    entryPoint: "POST /api/marketing/snapshot",
     async run(/** @type {Ctx} */ ctx) {
-      const site = await snapshotSite(ctx);
+      const site = await verifiedSite(ctx, { snapshotsEnabled: true });
       await visit(ctx, site, "/pricing");
       const { token } = await negotiate(ctx, site);
       const accepted = await upload(ctx, site, { token });
@@ -113,9 +110,8 @@ export const journeys = [
   {
     id: "uploads-are-limited-to-3-a-minute-per-source",
     title: "a fourth upload within a minute from one website and address is refused",
-    entryPoint: "POST /api/marketing/snapshot",
     async run(/** @type {Ctx} */ ctx) {
-      const site = await snapshotSite(ctx);
+      const site = await verifiedSite(ctx, { snapshotsEnabled: true });
       /** @type {unknown[]} */
       const accepted = [];
       for (const [index, path] of ["/a", "/b", "/c", "/d"].entries()) {
@@ -131,10 +127,8 @@ export const journeys = [
   {
     id: "the-upload-cap-is-the-configured-size-clamped-between-64-kib-and-8-mib",
     title: "a body past snapshotMaxBytes answers 413; a value below 64 KiB is raised to 64 KiB; a heavy page may report its size instead of a document",
-    entryPoint: "POST /api/marketing/snapshot",
     async run(/** @type {Ctx} */ ctx) {
-      const { withConfig } = await import("./site.mjs");
-      const site = await snapshotSite(ctx);
+      const site = await verifiedSite(ctx, { snapshotsEnabled: true });
       await withConfig(ctx, { snapshotMaxBytes: 1000 }, async () => {
         await visit(ctx, site, "/pricing");
         const { token, config } = await negotiate(ctx, site);
@@ -158,9 +152,8 @@ export const journeys = [
   {
     id: "the-stored-document-is-sanitised-again-on-the-server",
     title: "scripts, frames, plugins, handlers, script URLs and form values are stripped, a style that could open markup is dropped and a plain one stays, and the document opens with a Content-Security-Policy",
-    entryPoint: "POST /api/marketing/snapshot",
     async run(/** @type {Ctx} */ ctx) {
-      const site = await snapshotSite(ctx);
+      const site = await verifiedSite(ctx, { snapshotsEnabled: true });
       await visit(ctx, site, "/pricing");
       const { token } = await negotiate(ctx, site);
       const html = '<body><h1>Pricing</h1><script>window.pwned = 1</script><iframe src="https://evil.example.net/"></iframe><object data="x.swf"></object><embed src="y.swf"><a href="javascript:alert(2)" onclick="steal()">go</a><img src="x.png" onerror="steal()"><input type="text" value="secret-token"><textarea>secret-note</textarea><style>.keep{width:7px}</style><style>.drop::before{content:"<b>"}</style><style>@media (width < 48rem){.x{color:red}}</style></body>';
@@ -179,9 +172,8 @@ export const journeys = [
   {
     id: "a-capture-is-not-refreshed-within-a-day-and-an-option-change-discards-the-captures",
     title: "once a page has a capture the backend asks for none for a day; changing Page snapshots or Mask all text discards the site's captures, other edits keep them",
-    entryPoint: "GET /api/marketing/snapshot.js, PUT /api/marketing/websites/:id",
     async run(/** @type {Ctx} */ ctx) {
-      const site = await snapshotSite(ctx);
+      const site = await verifiedSite(ctx, { snapshotsEnabled: true });
       await visit(ctx, site, "/pricing");
       const { token } = await negotiate(ctx, site);
       await upload(ctx, site, { token });

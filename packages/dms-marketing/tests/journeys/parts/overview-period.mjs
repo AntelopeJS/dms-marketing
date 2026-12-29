@@ -1,6 +1,6 @@
 import { list, mkt, num, pick, same } from "../marketing.mjs";
-import { declare } from "./funnels-helpers.mjs";
-import { block, history, period, shop, utcDay } from "./overview-helpers.mjs";
+import { declare, shop } from "./funnels-helpers.mjs";
+import { block, history, period, utcDay } from "./overview-helpers.mjs";
 
 /** @typedef {import("../marketing.mjs").Ctx} Ctx */
 
@@ -9,7 +9,6 @@ export const journeys = [
   {
     id: "a-read-without-a-period-covers-today-and-the-6-days-before",
     title: "with no period the Overview reads 7 days: a session 6 days ago counts, one 7 days ago does not; a 7-day window from the period scope reads the same days",
-    entryPoint: "GET /api/marketing/stats/overview, GET /api/marketing/blocks/kpi",
     async run(/** @type {Ctx} */ ctx) {
       const site = await shop(ctx);
       await history(ctx, site, [
@@ -27,7 +26,6 @@ export const journeys = [
   {
     id: "a-period-running-past-today-reads-its-elapsed-days",
     title: "a period of 7 days whose last 3 are still to come reads its first 4 days, against the first 4 of its comparison",
-    entryPoint: "GET /api/marketing/blocks/kpi, GET /api/marketing/blocks/traffic",
     async run(/** @type {Ctx} */ ctx) {
       const site = await shop(ctx);
       await history(ctx, site, [
@@ -48,7 +46,6 @@ export const journeys = [
   {
     id: "a-period-still-to-come-shows-no-data",
     title: "every read of a period wholly in the future, one starting tomorrow included, answers with no data",
-    entryPoint: "GET /api/marketing/blocks/*, GET /api/marketing/stats/*, GET /api/marketing/funnels/*",
     async run(/** @type {Ctx} */ ctx) {
       const site = await shop(ctx);
       await history(ctx, site, [

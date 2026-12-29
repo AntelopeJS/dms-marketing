@@ -1,6 +1,7 @@
 import { byText, check, counts, list, mkt, num, pick, same, text } from "./marketing.mjs";
 import { eventually, overview } from "./site.mjs";
-import { campaigns, channels, channelsBlock, shop, visit } from "./parts/acquisition-helpers.mjs";
+import { campaigns, channels, channelsBlock, visit } from "./parts/acquisition-helpers.mjs";
+import { shop } from "./parts/funnels-helpers.mjs";
 
 /** @typedef {import("./marketing.mjs").Ctx} Ctx */
 

@@ -11,7 +11,6 @@ export const journeys = [
   {
     id: "the-window-counts-from-the-first-step-and-ends-on-its-last-instant",
     title: "a 1-hour window takes a goal exactly 60 minutes after step 1 and refuses one a second later; a goal 50 minutes after step 2 but 75 after step 1 is refused",
-    entryPoint: "GET /api/marketing/funnels/:id/results",
     async run(/** @type {Ctx} */ ctx) {
       const site = await shop(ctx);
       await declare(ctx, site, { id: "hour", steps: STEPS, conversionWindowHours: 1 });
