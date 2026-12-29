@@ -1,6 +1,5 @@
 const assert = require("node:assert/strict");
 const { mock } = require("node:test");
-const models = require("@antelopejs/interface-database-decorators/model");
 const {
   funnelResultsIn,
   funnelTemplates,
@@ -14,21 +13,7 @@ const {
 
 /** @typedef {Awaited<ReturnType<typeof import("./funnel-fixture").seedFixture>>} Fixture */
 
-const realGetModel = models.GetModel;
-
-/**
- * Mocking an already mocked GetModel stacks the two, and `restoreAll` then
- * puts the inner mock back instead of the original.
- */
-function mockRealModels() {
-  if (!models.GetModel.mock) {
-    mock.method(models, "GetModel", realGetModel);
-  }
-}
-
 function useRealModels() {
-  before(mockRealModels);
-  beforeEach(mockRealModels);
   afterEach(() => {
     mock.restoreAll();
   });

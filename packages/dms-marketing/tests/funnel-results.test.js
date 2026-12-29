@@ -366,26 +366,16 @@ describe("a step that matches more paths than one read filters on", () => {
 
   test("counts the sessions of every path, and none of another", async () => {
     const websiteId = "funnel-results-paths";
-    /**
-     * @param {string} sessionId
-     * @param {string} url
-     * @param {number} time
-     */
-    const view = (sessionId, url, time) => ({
-      websiteId,
-      timestamp: new Date(time),
-      day: Math.floor(time / DAY) * DAY,
-      kind: "pageview",
-      sessionId,
-      visitorId: sessionId,
-      url,
-    });
     await eventStream(TENANT).append(
       Array.from({ length: PATHS_PAST_FILTER }, (_, index) => [
-        view(`blog-${index}`, `/blog/${index}`, at(index / 100)),
-        view(`blog-${index}`, index % 3 === 0 ? "/end" : "/other", at(10)),
-        view(`shop-${index}`, `/shop/${index}`, at(1)),
-        view(`shop-${index}`, "/end", at(2)),
+        stored(websiteId, `blog-${index}`, at(index / 100), {
+          url: `/blog/${index}`,
+        }),
+        stored(websiteId, `blog-${index}`, at(10), {
+          url: index % 3 === 0 ? "/end" : "/other",
+        }),
+        stored(websiteId, `shop-${index}`, at(1), { url: `/shop/${index}` }),
+        stored(websiteId, `shop-${index}`, at(2), { url: "/end" }),
       ]).flat(),
     );
     const { computation } = await funnelResultsIn(

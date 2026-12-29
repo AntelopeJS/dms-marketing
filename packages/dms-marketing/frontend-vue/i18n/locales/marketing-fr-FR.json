@@ -20,7 +20,6 @@
           "note": "Une ligne par source × support × campagne et canal obtenu par ses sessions. « non renseigné » : paramètre absent de l'URL d'arrivée.",
           "per_day": "Par jour",
           "sessions": "Sessions",
-          "share": "Part",
           "source": "Source",
           "tagged": "{count} session balisée · {share} du trafic | {count} sessions balisées · {share} du trafic",
           "title": "Campagnes UTM"
@@ -374,7 +373,6 @@
         "edit": "Modifier",
         "load_error": "Impossible de charger ce bloc",
         "more": "Plus",
-        "new": "Nouveau",
         "retry": "Réessayer",
         "save_changes": "Enregistrer"
       },
@@ -651,7 +649,6 @@
         },
         "columns": {
           "conversion": "Conversion",
-          "entered": "Entrées",
           "kind": "Type",
           "name": "Nom",
           "status": "Statut",

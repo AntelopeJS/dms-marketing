@@ -7,9 +7,7 @@ const {
 } = require("../dist/services/dashboard");
 const { deltaText } = require("../dist/services/composed");
 const { byDimension } = require("../dist/types");
-
-const DAY = 86_400_000;
-const FIRST = Date.UTC(2026, 8, 1);
+const { DAY, FIRST, window } = require("./helpers/dashboard-window");
 
 /**
  * @param {number} dayIndex
@@ -25,24 +23,6 @@ function row(dayIndex, sessions) {
     bouncedSessions: 0,
     sessionDurationMs: 0,
     tops: byDimension(() => ({})),
-  };
-}
-
-/**
- * @param {number} days
- * @param {number} [offset]
- * @param {boolean} [inProgress]
- */
-function window(days, offset = 0, inProgress = false) {
-  const firstDay = FIRST + offset * DAY;
-  return {
-    firstDay,
-    lastDay: firstDay + (days - 1) * DAY,
-    days,
-    since: new Date(firstDay),
-    until: new Date(firstDay + days * DAY - 1),
-    inProgress,
-    localOffset: 0,
   };
 }
 

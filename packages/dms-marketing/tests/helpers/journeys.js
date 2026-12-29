@@ -21,7 +21,7 @@ const { fixture, realNow } = require("./journey-fixture");
  * @typedef {{ name: string, checks: Check[] }} Step
  * @typedef {{ email: string, password: string, userId?: string | null }} Account
  * @typedef {{ status: number | null, body: unknown, error: string | null, folder: string }} Answer
- * @typedef {{ method: string, path: string, body?: unknown, as?: string, token?: string }} ApiRequest
+ * @typedef {{ method: string, path: string, body?: unknown, as?: string }} ApiRequest
  * @typedef {{ id: string, title: string, run: (ctx: JourneyContext) => Promise<void>, knownFailures?: Record<string, string> }} Journey
  * @typedef {{ apiUrl: string, webUrl: string, mongoUrl: string, database: string, accounts: Record<string, Account>, tokens: Record<string, string>, extraEnv: Record<string, string> }} JourneyState
  */
@@ -422,7 +422,6 @@ class JourneyContext {
       }
     }
     const url = `${this.state.apiUrl}${request.path}`;
-    if (request.token) return { ...(await send({ ...request, url })), folder };
     const as = request.as ?? "admin";
     if (as === "anon") return { ...(await send({ ...request, url })), folder };
     if (!this.state.tokens[as]) await this.signIn(as);
@@ -466,7 +465,6 @@ class CriticalStep extends Error {
   /** @param {string} step */
   constructor(step) {
     super(`critical step ${step} failed`);
-    this.step = step;
   }
 }
 

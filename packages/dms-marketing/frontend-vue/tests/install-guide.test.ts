@@ -46,7 +46,6 @@ beforeEach(() => {
     toastError: () => {},
   }))
   vi.stubGlobal('apiErrorStatus', () => undefined)
-  vi.stubGlobal('refreshPageBlocks', async () => {})
   vi.stubGlobal('formatDateTime', () => '')
 })
 

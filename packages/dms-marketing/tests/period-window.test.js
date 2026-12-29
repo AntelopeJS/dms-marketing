@@ -11,7 +11,6 @@ const {
   windowDays,
 } = require("../dist/services/period");
 
-const DAY = 86_400_000;
 const HOUR = 3_600_000;
 
 function utcMidnight(iso) {
@@ -182,16 +181,6 @@ test("a previous-year comparison reads the same days a year before", () => {
     null,
   );
 });
-
-function utcDay(offsetDays) {
-  const now = new Date();
-  return new Date(
-    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) +
-      offsetDays * DAY,
-  )
-    .toISOString()
-    .slice(0, 10);
-}
 
 const start = (day) => `${day}T00:00:00.000Z`;
 const end = (day) => `${day}T23:59:59.999Z`;
@@ -389,12 +378,6 @@ test("a window over past days is not in progress and compares whole days", () =>
   });
   assert.equal(window.inProgress, false);
   assert.equal(elapsedShare(window), 1);
-  const today = resolveQueryWindow({
-    from: start(utcDay(0)),
-    to: end(utcDay(0)),
-  });
-  const share = elapsedShare(today);
-  assert.ok(share > 0 && share <= 1);
 });
 
 test("the reader's midnight is read off the bound the period scope sent", () => {

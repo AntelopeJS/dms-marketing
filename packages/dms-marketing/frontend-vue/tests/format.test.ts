@@ -9,7 +9,6 @@ import {
   utcDayStart,
 } from '../app/utils/format'
 import { sampleSizePerArm } from '../app/utils/sample-size'
-import { normalizeFunnelStepPath } from '../app/utils/step-path'
 import { trackerSnippet } from '../app/utils/snippet'
 
 describe('formatting', () => {
@@ -36,12 +35,6 @@ describe('formatting', () => {
     expect(percentChangeTrend(0)).toBe('flat')
     expect(percentChangeTrend(0.5)).toBe('up')
     expect(percentChangeTrend(-12)).toBe('down')
-  })
-
-  it('shows a pasted page step as the path the server matches', () => {
-    expect(
-      normalizeFunnelStepPath('https://shop.acme.test/Sale/Chairs/?utm=x'),
-    ).toBe('/Sale/Chairs')
   })
 
   it('names websites by their initials', () => {

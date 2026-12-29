@@ -9,11 +9,37 @@ const {
   drain,
   eventsOf,
   fakeTimers,
+  holdRenewals,
   interceptWrites,
   store,
   useFakeModels,
+  watchTimesOut,
   website,
 } = require("./helpers/analytics-import-fakes");
+
+/**
+ * Pauses the first insert of the site's history row before it lands.
+ * @param {import("./helpers/analytics-import-fakes").TrackedSite} site
+ */
+function pauseRowInsert(site) {
+  const imports = models.GetModel(MarketingImportsModel);
+  const insert = imports.insert.bind(imports);
+  const holderInserting = Promise.withResolvers();
+  const holderResumes = Promise.withResolvers();
+  let rowInserts = 0;
+  mock.method(
+    imports,
+    "insert",
+    /** @param {import("../dist/db").MarketingImport} row */ async (row) => {
+      if (row._id === `${site._id}:history` && ++rowInserts === 1) {
+        holderInserting.resolve();
+        await holderResumes.promise;
+      }
+      return insert(row);
+    },
+  );
+  return { holderInserting, holderResumes };
+}
 
 describe("an analytics import whose claim was taken over", () => {
   useFakeModels();
@@ -21,22 +47,8 @@ describe("an analytics import whose claim was taken over", () => {
   test("a stalled holder that loses its import row to the taker answers in_progress and writes nothing", async () => {
     const site = website("overtaken");
     const imports = models.GetModel(MarketingImportsModel);
-    const insert = imports.insert.bind(imports);
     const swapClaim = imports.swapClaim.bind(imports);
-    const holderInserting = Promise.withResolvers();
-    const holderResumes = Promise.withResolvers();
-    let rowInserts = 0;
-    mock.method(
-      imports,
-      "insert",
-      /** @param {import("../dist/db").MarketingImport} row */ async (row) => {
-        if (row._id === `${site._id}:history` && ++rowInserts === 1) {
-          holderInserting.resolve();
-          await holderResumes.promise;
-        }
-        return insert(row);
-      },
-    );
+    const { holderInserting, holderResumes } = pauseRowInsert(site);
     let swaps = 0;
     mock.method(
       imports,
@@ -57,10 +69,7 @@ describe("an analytics import whose claim was taken over", () => {
     const holder = importAnalytics(batchFor(site));
     await holderInserting.promise;
     const taker = importAnalytics(batchFor(site));
-    for (let second = 0; second < 30; second += 1) {
-      await drain();
-      mock.timers.tick(1000);
-    }
+    await watchTimesOut();
     await assert.rejects(taker, /failed part-way/);
 
     holderResumes.resolve();
@@ -74,43 +83,18 @@ describe("an analytics import whose claim was taken over", () => {
 
   test("a stalled holder that never renewed answers in_progress and leaves the taker's claim", async () => {
     const site = website("unrenewed");
-    const imports = models.GetModel(MarketingImportsModel);
-    const insert = imports.insert.bind(imports);
-    const holderInserting = Promise.withResolvers();
-    const holderResumes = Promise.withResolvers();
-    let rowInserts = 0;
-    mock.method(
-      imports,
-      "insert",
-      /** @param {import("../dist/db").MarketingImport} row */ async (row) => {
-        if (row._id === `${site._id}:history` && ++rowInserts === 1) {
-          holderInserting.resolve();
-          await holderResumes.promise;
-        }
-        return insert(row);
-      },
-    );
+    const { holderInserting, holderResumes } = pauseRowInsert(site);
     const takerWriting = Promise.withResolvers();
     const takerResumes = Promise.withResolvers();
     interceptWrites(async () => {
       takerWriting.resolve();
       await takerResumes.promise;
     });
-    fakeTimers();
-    const setInterval = globalThis.setInterval;
-    mock.method(
-      globalThis,
-      "setInterval",
-      /** @param {unknown} _renew @param {number} ms */ (_renew, ms) =>
-        setInterval(() => {}, ms),
-    );
+    holdRenewals();
     const holder = importAnalytics(batchFor(site));
     await holderInserting.promise;
     const taker = importAnalytics(batchFor(site));
-    for (let second = 0; second < 30; second += 1) {
-      await drain();
-      mock.timers.tick(1000);
-    }
+    await watchTimesOut();
     await takerWriting.promise;
     const takerClaim = store().imports.get(`${site._id}:`).claimToken;
 
@@ -171,10 +155,7 @@ describe("an analytics import whose renewal saw the takeover", () => {
     const holder = importAnalytics(batchFor(site));
     await holderInserted.promise;
     const taker = importAnalytics(batchFor(site));
-    for (let second = 0; second < 30; second += 1) {
-      await drain();
-      mock.timers.tick(1000);
-    }
+    await watchTimesOut();
     await takerWriting.promise;
 
     renewalResumes.resolve();

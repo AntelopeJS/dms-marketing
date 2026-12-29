@@ -7,7 +7,6 @@
  *
  * @packageDocumentation
  */
-import type { Component } from 'vue'
 
 export function defineDmsPlugin<Setup extends () => void | Promise<void>>(
   setup: Setup,
@@ -54,14 +53,6 @@ export function useDmsRouter() {
 
 export function useDmsRuntimeConfig() {
   return { public: { dms: { baseURL: '' } } }
-}
-
-export function resolveDmsComponent(): Component | undefined {
-  return undefined
-}
-
-export function useDmsCookie<T>(_name: string, options: { default: () => T }) {
-  return { value: options.default() }
 }
 
 export function useDmsUserSession() {

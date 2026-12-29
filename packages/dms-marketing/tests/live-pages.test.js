@@ -24,7 +24,6 @@ const LIVE_PAGES = {
   funnel: MarketingFunnelPage,
 };
 
-/** @typedef {import("@antelopejs/interface-dms/page").PageInfo} PageInfo */
 /** @typedef {import("@antelopejs/interface-dms/realtime").RealtimeMessage} RealtimeMessage */
 /** @typedef {(typeof LIVE_PAGES)[keyof typeof LIVE_PAGES]} LivePage */
 /** @typedef {NonNullable<ReturnType<LivePage["content"]["serializeSync"]>["children"]>[number]["component"]} SerializedBlock */
@@ -40,12 +39,6 @@ const LIVE_PAGES = {
  * @returns {options is Record<string, unknown>}
  */
 const isOptions = (options) => options instanceof Object;
-
-/**
- * The Direct / Pause valve of a page: its own, or an older DMS's `menuOptions`.
- * @param {PageInfo & { menuOptions?: Pick<PageInfo, "live"> }} pageInfo
- */
-const liveOf = (pageInfo) => pageInfo.live ?? pageInfo.menuOptions?.live;
 
 /**
  * Every component under the page's context gate, with its id path.
@@ -100,8 +93,7 @@ const readsData = (block) =>
 test("every analytics page under the context bar is live, through the DMS gate", () => {
   for (const [id, Page] of Object.entries(LIVE_PAGES)) {
     const { pageInfo } = GetMetadata(Page, PageMetadata);
-    const live = liveOf(pageInfo);
-    assert.deepEqual(live, CONTEXT_PAGE_LIVE, id);
+    assert.deepEqual(pageInfo.live, CONTEXT_PAGE_LIVE, id);
   }
   assert.equal(CONTEXT_PAGE_LIVE.rememberKey, "marketing");
   assert.ok(CONTEXT_PAGE_LIVE.maxRate > 0);
@@ -155,7 +147,7 @@ test("the KPI cards follow the arrivals topic themselves", () => {
 
 test("the Websites page reads its cards again on arrivals, at most once a minute", () => {
   const { pageInfo } = GetMetadata(MarketingWebsitesPage, PageMetadata);
-  assert.deepEqual(liveOf(pageInfo), { maxRate: 60 });
+  assert.deepEqual(pageInfo.live, { maxRate: 60 });
   const table = MarketingWebsitesPage.websites.serializeSync();
   assert.equal(table.options.realtimeTopic, MARKETING_EVENTS_TOPIC);
 });

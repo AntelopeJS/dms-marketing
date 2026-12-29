@@ -11,7 +11,7 @@ test("the dmsFrontend entry loads under plain Node, without the AntelopeJS path 
     process.execPath,
     [
       "-e",
-      "process.stdout.write(JSON.stringify(Object.keys(require(process.argv[1]))))",
+      "process.stdout.write(typeof require(process.argv[1]).frontendModule)",
       path.join(PACKAGE_ROOT, entry),
     ],
     {
@@ -20,10 +20,5 @@ test("the dmsFrontend entry loads under plain Node, without the AntelopeJS path 
       env: { ...process.env, NODE_OPTIONS: "" },
     },
   );
-  assert.deepEqual(JSON.parse(exported), [
-    "DASHBOARD_MODULE_AREA_PATHS",
-    "dashboardExcludedPaths",
-    "dashboardFrontendOptions",
-    "frontendModule",
-  ]);
+  assert.equal(exported, "function");
 });

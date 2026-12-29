@@ -9,7 +9,7 @@
 const assert = require("node:assert/strict");
 const { mock } = require("node:test");
 const test = it;
-const models = require("@antelopejs/interface-database-decorators/model");
+const { GetModel } = require("@antelopejs/interface-database-decorators/model");
 const { EnsureWebsite } = require("@antelopejs/interface-dms-marketing");
 const {
   createSession,
@@ -37,15 +37,12 @@ const {
  * @typedef {{ total: number, results: Row[] }} ListAnswer
  */
 
-/** Read while the files load, before any test has mocked it. */
-const realGetModel = models.GetModel;
-
 /** A request of the default tenant, as the JWT fallback reads it. */
 const DEFAULT_TENANT_CTX = { rawRequest: { headers: {} } };
 
 /** @param {string} tenantId */
 async function requestOf(tenantId) {
-  const users = realGetModel(UserModel);
+  const users = GetModel(UserModel);
   const [userId] = await users.insert({
     email: `${tenantId}@example.com`,
     name: tenantId,
@@ -54,7 +51,7 @@ async function requestOf(tenantId) {
   });
   const user = await users.get(userId);
   const sessionId = await createSession(
-    realGetModel(SessionModel),
+    GetModel(SessionModel),
     userId,
     "test",
     "127.0.0.1",
@@ -129,7 +126,6 @@ function tableOptions() {
 }
 
 describe("the Websites table", () => {
-  beforeEach(() => mock.method(models, "GetModel", realGetModel));
   afterEach(() => mock.restoreAll());
 
   test("each listed row takes its card, in the list's order", () => {
@@ -156,7 +152,7 @@ describe("the Websites table", () => {
       name: "Cards A",
       domain: "cards-a.example.com",
     });
-    await realGetModel(WebsitesModel).insert({
+    await GetModel(WebsitesModel).insert({
       _id: "table-cards-foreign",
       tenantId: "table-cards-other",
       name: "Foreign",

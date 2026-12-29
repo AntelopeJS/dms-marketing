@@ -17,6 +17,7 @@ const {
   absolutizeSrcset,
   contentSize,
   createStyleCollector,
+  isTransientOverlay,
   splitSelectorList,
   styleText,
   testedSelector,
@@ -409,8 +410,6 @@ test("a capture records the whole content of an inner scroll root", () => {
 });
 
 describe("transient overlays at capture", () => {
-  const { isTransientOverlay } = loadSnapshotModule();
-
   /**
    * @typedef {object} FakeElement
    * @property {string} localName
@@ -458,7 +457,6 @@ describe("transient overlays at capture", () => {
   function mount(tree) {
     const body = el("body", { children: [tree] });
     return {
-      body,
       /** @param {FakeElement} node */
       dropped: (node) => isTransientOverlay(node, positionOf, body),
     };

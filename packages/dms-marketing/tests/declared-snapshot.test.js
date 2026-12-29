@@ -52,12 +52,16 @@ async function ensureWebsites() {
   });
 }
 
-describe("a page snapshot declared from code", () => {
+function useDeclaredSnapshots() {
   beforeEach(async () => {
     mock.method(models, "GetModel", realGetModel);
     await ensureWebsites();
   });
   afterEach(() => mock.restoreAll());
+}
+
+describe("a page snapshot declared from code", () => {
+  useDeclaredSnapshots();
 
   test("is stored like a capture, once", async () => {
     const first = page("<html><body><h1>Plans</h1><script>x()</script>");
@@ -152,11 +156,7 @@ describe("a stored snapshot that kept the targets of its page links", () => {
     '<a href="https://example.com/plans">b</a>';
   const model = () => realGetModel(PageSnapshotsModel, "default");
 
-  beforeEach(async () => {
-    mock.method(models, "GetModel", realGetModel);
-    await ensureWebsites();
-  });
-  afterEach(() => mock.restoreAll());
+  useDeclaredSnapshots();
 
   async function assertHiddenWithAndWithoutMask() {
     const [before] = await model().getByPath("declared-snapshots", "/links");
@@ -193,11 +193,7 @@ describe("a stored snapshot that kept the targets of its page links", () => {
 });
 
 describe("the snapshot route", () => {
-  beforeEach(async () => {
-    mock.method(models, "GetModel", realGetModel);
-    await ensureWebsites();
-  });
-  afterEach(() => mock.restoreAll());
+  useDeclaredSnapshots();
 
   test("is exact only at a captured layout, and an unknown layout is refused", async () => {
     await EnsurePageSnapshot(

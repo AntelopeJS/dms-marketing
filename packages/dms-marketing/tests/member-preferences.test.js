@@ -1,11 +1,8 @@
 const assert = require("node:assert/strict");
-const { IncomingMessage, ServerResponse } = require("node:http");
-const { Socket } = require("node:net");
 const { mock } = require("node:test");
 const test = it;
 const { GetModel } = require("@antelopejs/interface-database-decorators");
 const { GetRegisteredHooks, Hook } = require("@antelopejs/interface-dms/hooks");
-const { HTTPResult } = require("@antelopejs/interface-api");
 const { User } = require("@antelopejs/interface-dms/auth/db");
 const requestTenant = require("@antelopejs/interface-dms/request-tenant");
 const { MarketingPreferencesModel, WebsitesModel } = require("../dist/db");
@@ -31,14 +28,7 @@ const websiteIdsOf = (/** @type {string} */ tenantId) => [
  * @param {string} tenantId
  */
 function requestOf(tenantId) {
-  const rawRequest = new IncomingMessage(new Socket());
-  return {
-    rawRequest,
-    rawResponse: new ServerResponse(rawRequest),
-    url: new URL(`http://${tenantId}`),
-    routeParameters: {},
-    response: new HTTPResult(),
-  };
+  return { url: new URL(`http://${tenantId}`) };
 }
 
 const userOf = (/** @type {string} */ _id) =>

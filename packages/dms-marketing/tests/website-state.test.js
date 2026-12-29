@@ -1,7 +1,6 @@
 const assert = require("node:assert/strict");
-const { mock } = require("node:test");
 const test = it;
-const models = require("@antelopejs/interface-database-decorators/model");
+const { GetModel } = require("@antelopejs/interface-database-decorators/model");
 const {
   EnsureWebsite,
   ImportAnalytics,
@@ -13,8 +12,6 @@ const {
   toContextWebsite,
 } = require("../dist/services/context");
 
-/** Read while the files load, before any test has mocked it. */
-const realGetModel = models.GetModel;
 const ORIGIN = "https://state-test.example.com";
 const MINUTE = 60_000;
 
@@ -50,9 +47,6 @@ function stateOf(website, lastActivity, importedThrough) {
 }
 
 describe("a website's state", () => {
-  beforeEach(() => mock.method(models, "GetModel", realGetModel));
-  afterEach(() => mock.restoreAll());
-
   test("is imported while no activity is newer than its imports", () => {
     const tracking = { trackingEnabled: true };
     assert.equal(stateOf(tracking), "waiting");
@@ -71,7 +65,7 @@ describe("a website's state", () => {
       domain: new URL(ORIGIN).hostname,
     });
     const read = async () => {
-      const website = await realGetModel(WebsitesModel).get(id);
+      const website = await GetModel(WebsitesModel).get(id);
       const loaded = await loadWebsiteActivity("default", [website]);
       return { website, context: toContextWebsite(website, loaded) };
     };
@@ -106,7 +100,7 @@ describe("a website's state", () => {
   });
 
   test("takes each asked site's newest completed import, whatever the row order", async () => {
-    const imports = realGetModel(MarketingImportsModel, "default");
+    const imports = GetModel(MarketingImportsModel, "default");
     /** @type {[string, string, string, string][]} */
     const rows = [
       ["through-newest-first", "a", "done", "2026-03-20T00:00:00.000Z"],

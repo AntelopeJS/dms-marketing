@@ -1,7 +1,7 @@
 const assert = require("node:assert/strict");
 const { mock } = require("node:test");
 const test = it;
-const models = require("@antelopejs/interface-database-decorators/model");
+const { GetModel } = require("@antelopejs/interface-database-decorators/model");
 const { EnsureWebsite } = require("@antelopejs/interface-dms-marketing");
 const { internal } = require("@antelopejs/interface-mongodb");
 const { z } = require("zod");
@@ -36,8 +36,6 @@ const {
  * @typedef {import("../dist/types/snapshots").SnapshotLayout} SnapshotLayout
  */
 
-/** Read while the files load, before any test has mocked it. */
-const realGetModel = models.GetModel;
 const TENANT = "default";
 const SITE = "snapshot-negotiation";
 const HOST = "negotiation-test.example.com";
@@ -45,6 +43,13 @@ const DESKTOP = 1280;
 const RowsReply = z.object({
   cursor: z.object({ firstBatch: z.array(z.record(z.string(), z.unknown())) }),
 });
+let currentPath = "/";
+
+function stubOpenSession() {
+  mock.method(sessionize, "findOpenSession", async () => ({
+    exitUrl: currentPath,
+  }));
+}
 
 /** @returns {Promise<Website>} */
 async function website() {
@@ -55,24 +60,23 @@ async function website() {
     domain: HOST,
     snapshotsEnabled: true,
   });
-  const row = await realGetModel(WebsitesModel).get(SITE);
+  const row = await GetModel(WebsitesModel).get(SITE);
   assert.ok(row, "the declared website is stored");
   return row;
 }
 
 function snapshots() {
-  return realGetModel(PageSnapshotsModel, TENANT);
+  return GetModel(PageSnapshotsModel, TENANT);
 }
 
 /**
  * A negotiation answered and its upload stored, as one sampled visit.
  * @param {Website} site
  * @param {string} path
- * @param {string} [visitor]
  */
-async function capture(site, path, visitor = "visitor") {
-  const token = await wantsSnapshot(site, path, DESKTOP, visitor);
-  return upload(site, path, visitor, token);
+async function capture(site, path) {
+  const token = await wantsSnapshot(site, path, DESKTOP, "visitor");
+  return upload(site, path, "visitor", token);
 }
 
 /**
@@ -166,18 +170,12 @@ const legacy = (path, extra = {}) => ({
 });
 
 describe("the snapshot negotiation", () => {
-  beforeEach(() => {
-    mock.method(models, "GetModel", realGetModel);
-    mock.method(sessionize, "findOpenSession", async () => ({
-      exitUrl: currentPath,
-    }));
-  });
+  beforeEach(stubOpenSession);
   afterEach(() => {
     mock.restoreAll();
     setConfig({});
   });
 
-  let currentPath = "/";
   /**
    * @param {Website} site
    * @param {string} path
@@ -297,17 +295,13 @@ describe("the snapshot negotiation", () => {
  * @param {Partial<Website>} change
  */
 async function ownerSets(change) {
-  await realGetModel(WebsitesModel).update({ _id: SITE, ...change });
+  await GetModel(WebsitesModel).update({ _id: SITE, ...change });
   await deleteSnapshots(TENANT, SITE);
 }
 
 describe("a capture the owner's settings overtake", () => {
-  let currentPath = "/";
   beforeEach(async () => {
-    mock.method(models, "GetModel", realGetModel);
-    mock.method(sessionize, "findOpenSession", async () => ({
-      exitUrl: currentPath,
-    }));
+    stubOpenSession();
     await website();
     await ownerSets({ snapshotsEnabled: true, snapshotMaskText: false });
   });
@@ -360,13 +354,7 @@ describe("a capture the owner's settings overtake", () => {
 describe("a page slow to sanitize", () => {
   const SLOW = "<i>".repeat(985) + "</p>".repeat(200_000);
   const { MAX_SNAPSHOT_SANITIZE_MS } = constants;
-  let currentPath = "/";
-  beforeEach(() => {
-    mock.method(models, "GetModel", realGetModel);
-    mock.method(sessionize, "findOpenSession", async () => ({
-      exitUrl: currentPath,
-    }));
-  });
+  beforeEach(stubOpenSession);
   afterEach(() => {
     mock.restoreAll();
     constants.MAX_SNAPSHOT_SANITIZE_MS = MAX_SNAPSHOT_SANITIZE_MS;
@@ -415,7 +403,6 @@ describe("a page slow to sanitize", () => {
 });
 
 describe("the pages list's snapshot summary", () => {
-  beforeEach(() => mock.method(models, "GetModel", realGetModel));
   afterEach(() => mock.restoreAll());
 
   test("tells each path's newest capture and layouts from one read", async () => {

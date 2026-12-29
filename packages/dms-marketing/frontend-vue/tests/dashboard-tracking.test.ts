@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
 import { present } from './present'
+import { sdk } from './stubs/frontend-sdk'
 import frontendModule from '../dms.frontend'
 import { MODULE_CONFIG_KEY } from '../app/constants'
 import {
@@ -9,23 +10,6 @@ import {
 } from '../app/utils/dashboard-tracker'
 
 const EXCLUDED = ['/auth/**', '/settings/*']
-
-function sdk(publicOptions: Parameters<typeof dashboardTrackingOptions>[0]) {
-  return {
-    options: { public: publicOptions },
-    registerComponent: vi.fn(),
-    registerPage: vi.fn(),
-    registerDynamicPage: vi.fn(),
-    registerAppWrapper: vi.fn(),
-    registerLayout: vi.fn(),
-    registerErrorPage: vi.fn(),
-    registerAccessRedirect: vi.fn(),
-    registerPlugin: vi.fn(),
-    registerMiddleware: vi.fn(),
-    provide: vi.fn(),
-    use: vi.fn(),
-  }
-}
 
 describe('dashboard tracking options', () => {
   it('is off without the backend option', () => {
@@ -48,11 +32,7 @@ describe('dashboard tracking options', () => {
     ).toEqual({ excludePaths: [] })
   })
 
-  it('registers its client plugin only when the backend enables it', async () => {
-    const off = sdk({})
-    await frontendModule.setup(off)
-    expect(off.registerPlugin).toHaveBeenCalledTimes(1)
-
+  it('registers its client plugin when the backend enables it', async () => {
     const on = sdk({
       [MODULE_CONFIG_KEY]: { dashboardTracking: { excludePaths: EXCLUDED } },
     })

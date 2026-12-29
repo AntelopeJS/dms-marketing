@@ -14,18 +14,13 @@ import {
 import { present } from './present'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import PagesExplorer from '../app/components/PagesExplorer.vue'
-import {
-  type ContextWebsite,
-  MARKETING_CONTEXT_KEY,
-} from '../app/composables/useMarketingContext'
 import type {
   MarketingPageEntry,
   MarketingPages,
 } from '../app/composables/useMarketingApi'
 import { setDmsRouteQuery, setDmsTranslate } from './stubs/frontend-module'
+import { OTHER, OWN, provideMarketingContext } from './stubs/marketing-context'
 
-const OWN = { id: 'tenant-a', name: 'Alpha', current: true }
-const OTHER = { id: 'tenant-b', name: 'Beta', current: false }
 const WEBSITE = {
   _id: 'acme-shop',
   name: 'Acme Shop',
@@ -177,7 +172,6 @@ async function mountExplorer(
     isDmsHydrating: () => false,
     useDmsState: <Value>(_key: string, init: () => Value) => ref(init()),
     formatPercentage: () => '100 %',
-    formatDateTime: () => '',
     useAuthFetch: () => ({ $authFetch: async () => ({}) }),
     useToast: () => ({ add: () => {} }),
     useApiErrorPresenter: () => ({ presentError: vi.fn() }),
@@ -195,13 +189,6 @@ async function mountExplorer(
     value: () => ({ matches: false }),
   })
   setDmsRouteQuery({ path })
-  const website: ContextWebsite = {
-    id: 'acme-shop',
-    name: 'Acme Shop',
-    domain: 'shop.example.com',
-    state: 'live',
-    lastActivityAt: null,
-  }
   const root = document.createElement('div')
   document.body.appendChild(root)
   const app = createApp(() =>
@@ -210,10 +197,7 @@ async function mountExplorer(
   for (const [name, value] of Object.entries(globals)) {
     app.config.globalProperties[name] = value
   }
-  app.provide(MARKETING_CONTEXT_KEY, {
-    websites: computed(() => [website]),
-    selected: computed(() => website),
-  })
+  provideMarketingContext(app)
   for (const name of [
     'DmsAutoLink',
     'DmsNoticeBanner',

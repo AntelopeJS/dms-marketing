@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { websiteCardOf, type WebsiteRow } from '../app/utils/website-card'
-import {
-  WEBSITE_LIVE_WINDOW_MS,
-  websiteDisplayState,
-} from '../app/utils/website-state'
 
 /** A row as the websites table lists it: stored fields, card merged in. */
 function listedRow(overrides: WebsiteRow = {}) {
@@ -97,15 +93,5 @@ describe('websiteCardOf', () => {
     expect(card.extraDomains).toEqual(['a.example.com'])
     expect(card.rejected).toHaveLength(1)
     expect(card.sessions).toBe(0)
-  })
-})
-
-describe('a listed card', () => {
-  const lastActivityAt = Date.UTC(2026, 9, 17, 12)
-
-  it('is not shown live once its last event is over 5 minutes old', () => {
-    const card = websiteCardOf(listedRow({ lastActivityAt }))
-    const later = lastActivityAt + WEBSITE_LIVE_WINDOW_MS + 1
-    expect(websiteDisplayState(card, later)).toBe('idle')
   })
 })

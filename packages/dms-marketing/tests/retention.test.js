@@ -51,7 +51,6 @@ const PRUNED_MODELS = new Set([
 /**
  * @typedef {import("mongodb").Document} Document
  * @typedef {Parameters<typeof databaseQuery.RunQuery>[0]} QueryStages
- * @typedef {abstract new (...args: never[]) => unknown} ModelClass
  */
 
 /** @type {import("mongodb").MongoClient | undefined} */
@@ -390,7 +389,6 @@ test("retention services keep their separate windows and snapshot minimum", asyn
   setConfig({ rawEventsRetention: 5 * DAY, snapshotRetention: 2 * DAY });
   await pruneSnapshots(model);
   assert.deepEqual(cutoffs, [NOW - 5 * DAY, NOW - 180 * DAY, NOW - 2 * DAY]);
-  setConfig();
 });
 
 test("the raw events stay as long as the saved setting says, read at each purge", async () => {

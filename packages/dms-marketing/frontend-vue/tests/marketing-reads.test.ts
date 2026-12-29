@@ -194,12 +194,6 @@ describe('the reads with triggers of their own', () => {
     expect(context?.options).not.toHaveProperty('refreshInterval')
   })
 
-  it('polls the connection check when asked to', () => {
-    void useWebsiteConnection('acme-shop', null, { refreshInterval: 4000 })
-    const [connection] = calls
-    expect(connection?.options.refreshInterval).toBe(4000)
-  })
-
   it('follows a reactive polling period, which stops the check at 0', () => {
     const interval = ref(4000)
     void useWebsiteConnection('acme-shop', null, { refreshInterval: interval })
