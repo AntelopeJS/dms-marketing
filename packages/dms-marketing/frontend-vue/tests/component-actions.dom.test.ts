@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import PagePreviewLegend from '../app/build/components/page-preview/PagePreviewLegend.vue'
 import FunnelBuilder from '../app/components/FunnelBuilder.vue'
 import FunnelFigure from '../app/components/FunnelFigure.vue'
+import FunnelReport from '../app/components/FunnelReport.vue'
 import InstallGuide from '../app/components/InstallGuide.vue'
 import WebsiteCreate from '../app/components/WebsiteCreate.vue'
 import WebsiteSettings from '../app/components/WebsiteSettings.vue'
@@ -181,6 +182,8 @@ async function mount(draw: () => VNode) {
     'DmsFieldRow',
     'DmsFormRequiredLegend',
     'DmsIconWell',
+    'DmsMarketingExperimentReport',
+    'DmsMarketingFunnelFigure',
     'DmsMarketingTrackerSnippet',
     'DmsMarketingVariationsInput',
     'DmsNoticeBanner',
@@ -190,6 +193,7 @@ async function mount(draw: () => VNode) {
     'DmsStatusPill',
     'UButton',
     'UCollapsible',
+    'UDropdownMenu',
     'UIcon',
     'USelect',
     'USkeleton',
@@ -403,6 +407,46 @@ describe('where a funnel says to look next', () => {
     expect(event).toContain('page.marketing.funnel.next.worst_hint')
     expect(event).not.toContain('page.marketing.funnel.next.heatmap')
   })
+})
+
+describe('the report of an A/B test', () => {
+  it.each([
+    ['draft', 'start', 'running'],
+    ['running', 'stop', 'stopped'],
+    ['stopped', 'resume', 'running'],
+  ])(
+    'of a %s test sends the new status alone on %s',
+    async (status, action, target) => {
+      const bodies: (object | undefined)[] = []
+      request = async (_url, options) => {
+        bodies.push(options?.body)
+        return {}
+      }
+      const { funnel, ...results } = funnelOf(['url', 100, 100])
+      const variations = [
+        { key: 'control', weight: 1 },
+        { key: 'bold', weight: 1 },
+      ]
+      const experiment = { key: 'hero', status, variations, runs: [] }
+      vi.stubGlobal('useChartFetch', () => ({
+        data: ref({ ...results, funnel: { ...funnel, experiment } }),
+        isLoading: ref(false),
+        error: ref(null),
+        refresh: async () => {},
+      }))
+      vi.stubGlobal('useConfirm', () => ({
+        confirm: (dialog: { onConfirm: () => Promise<void> }) =>
+          dialog.onConfirm(),
+      }))
+      vi.stubGlobal('useConfirmFrom', () => ({ confirmFrom: async () => {} }))
+      vi.stubGlobal('usePageRecordLabel', () => ({ setLabel: () => {} }))
+      setDmsRouteQuery({ id: 'checkout' })
+      const root = await mount(() => h(FunnelReport))
+      button(root, `page.marketing.funnel.lifecycle.${action}`).click()
+      await settle()
+      expect(bodies).toEqual([{ experiment: { status: target } }])
+    },
+  )
 })
 
 describe('the funnel builder', () => {

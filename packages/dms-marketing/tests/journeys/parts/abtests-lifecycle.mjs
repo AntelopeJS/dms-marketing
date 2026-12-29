@@ -25,9 +25,10 @@ export const journeys = [
       const retuned = await edit("change the variations of a draft", { experiment: { key: "hero2", variations: [{ key: "a", weight: 1 }, { key: "c", weight: 3 }] } });
       const stoppedFromDraft = await edit("stop a draft", { experiment: { key: "hero2", variations: [{ key: "a", weight: 1 }, { key: "c", weight: 3 }], status: "stopped" } });
       await ctx.verify("a draft", [same("status and runs", [draft.status, draft.runs.length], ["draft", 0]), same("key and variations are editable", retuned.status, 200), same("a draft cannot be stopped", stoppedFromDraft.status, 400)]);
-      const start = await edit("start the test", { experiment: { key: "hero2", variations: [{ key: "a", weight: 1 }, { key: "c", weight: 3 }], status: "running" } });
+      const start = await mkt(ctx, "start the test, its status alone", "PUT", `/tables/funnels/edit?id=${id}`, { body: { experiment: { status: "running" } } });
       const running = await state();
-      await ctx.verify("running", [same("start", start.status, 200), same("one open run", [running.status, running.runs.length, pick(running.runs[0], "stoppedAt")], ["running", 1, null])]);
+      const started = (await results(ctx, site, id)).answer.body;
+      await ctx.verify("running", [same("start", start.status, 200), same("one open run", [running.status, running.runs.length, pick(running.runs[0], "stoppedAt")], ["running", 1, null]), same("the rest of the funnel stays", [pick(started, "funnel", "name"), list(started, "funnel", "steps"), pick(started, "funnel", "experiment", "key"), list(started, "funnel", "experiment", "variations")], ["Split", STEPS, "hero2", [{ key: "a", weight: 1 }, { key: "c", weight: 3 }]])]);
       const frozenKey = await edit("change the key of a running split", { experiment: { key: "other", variations: [{ key: "a", weight: 1 }, { key: "c", weight: 3 }] } });
       const frozenWeights = await edit("change the weights of a running split", { experiment: { key: "hero2", variations: [{ key: "a", weight: 2 }, { key: "c", weight: 3 }] } });
       const toDraft = await edit("send a running split back to draft", { experiment: { key: "hero2", variations: [{ key: "a", weight: 1 }, { key: "c", weight: 3 }], status: "draft" } });
