@@ -29,6 +29,7 @@ import { getUtcMidnight, recordCounts } from "./counts";
 import { hidesDashboardPath } from "./dashboard-tracking";
 import { runningExperimentKeys } from "./experiment-definitions";
 import { lookupCountry } from "./geoip";
+import { websiteAcceptsHostname } from "./origin-guard";
 import { noteCollected } from "./realtime";
 import {
   forgetSession,
@@ -113,7 +114,7 @@ interface BatchContext {
   website: Website;
   identity: IngestIdentity;
   now: Date;
-  ownHostnames: ReadonlySet<string>;
+  isOwnHost: (bareHostname: string) => boolean;
   sessions: SessionStore;
 }
 
@@ -204,7 +205,7 @@ export async function ingestPreparedBatch(
     website,
     identity,
     now: identity.now,
-    ownHostnames: collectOwnHostnames(website, prepared),
+    isOwnHost: ownHostTest(website, prepared),
     sessions:
       identity.imported?.sessions ??
       GetModel(MarketingSessionsModel, website.tenantId),
@@ -312,18 +313,17 @@ async function acceptExposures(
 }
 
 /**
- * Every host this batch counts as "the site itself": the domain configured on
- * the website plus the hostnames the tracker actually reported (staging,
- * preview and localhost deployments never match the configured one).
+ * Tells the hosts this batch counts as "the site itself": those the website
+ * accepts events from, plus the hostnames the events actually name (an import
+ * may carry staging, preview or localhost ones the website never declared).
  */
-function collectOwnHostnames(
+function ownHostTest(
   website: Website,
   events: PreparedEvent[],
-): Set<string> {
-  const candidates = [website.domain, ...events.map((e) => e.url.hostname)];
-  return new Set(
-    candidates.map(toBareHostname).filter((bare) => bare !== undefined),
-  );
+): (bareHostname: string) => boolean {
+  const reported = new Set(events.map((e) => toBareHostname(e.url.hostname)));
+  return (bareHostname) =>
+    reported.has(bareHostname) || websiteAcceptsHostname(website, bareHostname);
 }
 
 /**
@@ -349,7 +349,7 @@ async function openSession(
     entryUrl: first.url.path,
     referrerDomain: extractReferrerDomain(
       first.input.referrer,
-      context.ownHostnames,
+      context.isOwnHost,
     ),
     utm: first.url.utm,
     clickIdParam: first.url.clickIdParam,
@@ -391,7 +391,7 @@ function buildEventDoc(
     url: event.url.path,
     referrerDomain: extractReferrerDomain(
       event.input.referrer,
-      context.ownHostnames,
+      context.isOwnHost,
     ),
     name: event.input.name,
     importId: context.identity.imported?.importId,

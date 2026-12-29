@@ -315,6 +315,36 @@ describe("collect sessions", () => {
     assert.equal(store.sessions[1].pageviewsCount, 3);
   });
 
+  test("the site's own hosts and their subdomains are no referrer", async () => {
+    const site = { ...WEBSITE, extraDomains: ["shop.example.net"] };
+    const referrerOf = async (/** @type {string} */ host) => {
+      const referrer = `https://${host}/from`;
+      await processCollectBatch(
+        site,
+        [pageview(PAGE, { referrer })],
+        newVisitor(),
+      );
+      const session = store.sessions.at(-1);
+      return [store.events.at(-1).referrerDomain, session.referrerDomain];
+    };
+    for (const own of [
+      "example.com",
+      "docs.example.com",
+      "shop.example.net",
+      "www.shop.example.net",
+      "eu.shop.example.net",
+    ]) {
+      assert.deepEqual(await referrerOf(own), [undefined, undefined], own);
+    }
+    for (const other of [
+      "notexample.com",
+      "example.net",
+      "example.com.evil.io",
+    ]) {
+      assert.deepEqual(await referrerOf(other), [other, other], other);
+    }
+  });
+
   test("an interaction on an expired session does not revive it", async () => {
     const visitor = newVisitor();
     const scroll = { kind: "scroll", url: PAGE, data: { depth: 50 } };

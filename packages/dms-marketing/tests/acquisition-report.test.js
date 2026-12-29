@@ -318,7 +318,7 @@ test("UTM values are trimmed, source and medium lower-cased", () => {
 });
 
 test("link-shim and mobile hosts collapse onto their network", () => {
-  const own = new Set(["shop.example"]);
+  const own = (/** @type {string} */ host) => host === "shop.example";
   assert.equal(extractReferrerDomain("https://t.co/abc", own), "t.co");
   assert.equal(
     extractReferrerDomain("https://m.shop.example/", own),
