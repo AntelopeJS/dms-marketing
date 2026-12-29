@@ -18,18 +18,13 @@ import {
 
 const VOID_TAGS = new Set([
   "area",
-  "base",
   "br",
   "col",
-  "embed",
   "hr",
   "img",
   "input",
   "link",
-  "meta",
   "param",
-  "source",
-  "track",
   "wbr",
 ]);
 
@@ -55,7 +50,6 @@ const DROPPED_TAGS = new Set([
 /** A canvas past this many data-URL characters ships empty. */
 const MAX_CANVAS_DATA_URL_LENGTH = 200000;
 
-/** A stylesheet waiting for the whole document to say which variables it needs. */
 function computedPosition(element: Element): string {
   return getComputedStyle(element).position;
 }

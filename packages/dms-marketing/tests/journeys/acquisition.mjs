@@ -17,7 +17,6 @@ function rules(id, channel, visits, title) {
   return {
     id,
     title,
-    entryPoint: "POST /api/marketing/collect, GET /api/marketing/blocks/channels",
     async run(/** @type {Ctx} */ ctx) {
       const site = await shop(ctx);
       await visit(ctx, site, visits);
@@ -65,7 +64,6 @@ export const journeys = [
   {
     id: "the-first-matching-rule-wins",
     title: "an ad click id beats an email medium, which beats a social referrer; a social medium beats a search referrer; an organic medium beats a referral referrer",
-    entryPoint: "POST /api/marketing/collect, GET /api/marketing/blocks/channels",
     async run(/** @type {Ctx} */ ctx) {
       const site = await shop(ctx);
       await visit(ctx, site, [
@@ -82,7 +80,6 @@ export const journeys = [
   {
     id: "the-campaigns-table-groups-by-triple-and-channel",
     title: "campaign rows are source, medium, campaign and channel; values are trimmed, source and medium lower-cased, a missing parameter reads not set, the table searches, filters, ranks and pages 25 rows",
-    entryPoint: "GET /api/marketing/blocks/campaigns/rows, GET /api/marketing/blocks/campaigns/notice",
     async run(/** @type {Ctx} */ ctx) {
       const site = await shop(ctx);
       await visit(ctx, site, [
@@ -129,7 +126,6 @@ export const journeys = [
   {
     id: "the-campaigns-table-pages-25-rows-at-a-time",
     title: "26 campaigns make 26 rows, 25 on a page and one on the next",
-    entryPoint: "GET /api/marketing/blocks/campaigns/rows",
     async run(/** @type {Ctx} */ ctx) {
       const site = await shop(ctx);
       await visit(ctx, site, Array.from({ length: 26 }, (_, index) => ({ query: `?utm_source=src${index}&utm_medium=email&utm_campaign=c${index}` })));
@@ -142,7 +138,6 @@ export const journeys = [
   {
     id: "referrers-and-the-lists-behind-the-campaigns",
     title: "top referrers count external domains on new sessions across channels (link shims count as their network), UTM contents and terms list the two parameters outside the triple, the site's own domain is no source",
-    entryPoint: "GET /api/marketing/stats/overview, GET /api/marketing/blocks/tops",
     async run(/** @type {Ctx} */ ctx) {
       const site = await shop(ctx);
       await visit(ctx, site, [

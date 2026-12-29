@@ -25,7 +25,6 @@ export const journeys = [
   {
     id: "retention-and-sampling-options-set-what-settings-start-from",
     title: "rawEventsRetention, statisticsRetention, snapshotRetention and heatmapSampleRate set the defaults the Settings page shows and the tracker serves",
-    entryPoint: "antelope.config.ts, GET /api/marketing/settings, GET /api/marketing/tracker.js",
     async run(/** @type {Ctx} */ ctx) {
       await withConfig(ctx, { rawEventsRetention: 10 * DAY_MS, statisticsRetention: 20 * DAY_MS, snapshotRetention: 5 * DAY_MS, heatmapSampleRate: 0.5 }, async () => {
         const settings = await mkt(ctx, "read the settings", "GET", "/settings");
@@ -40,7 +39,6 @@ export const journeys = [
   {
     id: "the-config-collection-switch-holds-across-restarts-and-settings-saves",
     title: "trackerEnabled false in the config pauses a database that already started and was saved from Settings without the switch under the defaults: the collector drops every event and tracker.js is the paused stub, also after another such save and a restart, until a person resumes the collection, whose choice outlives a restart",
-    entryPoint: "antelope.config.ts trackerEnabled, POST /api/marketing/collect, GET /api/marketing/tracker.js, PUT /api/marketing/settings, POST /api/marketing/settings/collection",
     async run(/** @type {Ctx} */ ctx) {
       const shop = await createSite(ctx);
       await collected(ctx, "a visit under the defaults is collected", shop, [pageview(shop, "/defaults")]);
@@ -79,7 +77,6 @@ export const journeys = [
   {
     id: "the-visitor-hash-secret-feeds-the-visitor-identity",
     title: "an explicit visitorHashSecret changes the visitor id of the same browser, the same secret gives the same id after a restart, and the generated secret is stable across restarts",
-    entryPoint: "antelope.config.ts visitorHashSecret",
     async run(/** @type {Ctx} */ ctx) {
       const shop = await createSite(ctx);
       /** @type {Record<string, string>} */
@@ -105,7 +102,6 @@ export const journeys = [
   {
     id: "dashboard-tracking-is-off-until-enabled-and-provisions-one-website",
     title: "with the option off the route answers 404; on, the first call creates one website named websiteName on the calling host, a second call (or host) creates nothing, a new host an owner opens joins up to 20, and the site cannot be deleted",
-    entryPoint: "POST /api/marketing/dashboard-tracking",
     async run(/** @type {Ctx} */ ctx) {
       const off = await provision(ctx);
       await ctx.verify("off by default", [same("status", off.status, 404)]);
@@ -133,7 +129,6 @@ export const journeys = [
   {
     id: "only-an-owner-adds-a-host-to-the-dashboards-website-by-opening-it-there",
     title: "a member who opens the dashboard on a host the site does not know gets the site's id and changes none of its hosts; beacons from that host are refused; an owner who opens it there adds the host, and the beacons count",
-    entryPoint: "POST /api/marketing/dashboard-tracking",
     async run(/** @type {Ctx} */ ctx) {
       const host = "staging.example.org";
       await member(ctx, "colleague");
@@ -161,7 +156,6 @@ export const journeys = [
   {
     id: "the-collector-refuses-the-module-area-of-the-dashboards-website",
     title: "the collector refuses the module area (/modules, /modules/store, /modules/<module>/...) for the dashboard's website whatever the kind of event, and counts the other paths; another site's /modules page is counted",
-    entryPoint: "POST /api/marketing/collect on the dashboard's website",
     async run(/** @type {Ctx} */ ctx) {
       await withConfig(ctx, { dashboardTracking: { enabled: true, excludePaths: ["/hidden"] } }, async () => {
         const provisioned = await provision(ctx);
@@ -171,11 +165,10 @@ export const journeys = [
         const answer = await collect(ctx, "kept paths", site, kept.map((path) => pageview(site, path)));
         const countedAmongExcluded = [];
         for (const path of dropped) if ((await collect(ctx, `excluded path ${path}`, site, [pageview(site, path)], { ua: `Mozilla/5.0 Chrome/130 path-${path}` })).accepted === 1) countedAmongExcluded.push(path);
-        const refused = { accepted: countedAmongExcluded.length, dropped: dropped.length - countedAmongExcluded.length, counted: countedAmongExcluded };
         const custom = await collect(ctx, "a custom event on the module area", site, [{ kind: "custom", url: `https://${DASHBOARD}/modules/marketing/overview`, name: "x" }]);
         await ctx.verify("which paths are counted", [
           same("the other paths are counted by the collector (the sign-in pages and excludePaths are left out by the dashboard's own tag)", [answer.accepted, answer.dropped], [kept.length, 0]),
-          same("excluded paths that were counted anyway", refused.counted, []),
+          same("excluded paths that were counted anyway", countedAmongExcluded, []),
           same("any kind of event of the module area", custom.accepted, 0),
         ]);
         const other = await createSite(ctx, { domain: "other-site.example.org" });
@@ -186,7 +179,6 @@ export const journeys = [
   {
     id: "malformed-dashboard-tracking-values-fall-back-to-their-defaults",
     title: "only enabled true turns it on and only snapshots true enables captures; a name past 100 characters or blank falls back to Dashboard; the snapshot option stops applying once an owner changes the switch",
-    entryPoint: "antelope.config.ts dashboardTracking",
     async run(/** @type {Ctx} */ ctx) {
       await withConfig(ctx, { dashboardTracking: { enabled: "true" } }, async () => {
         const answer = await provision(ctx);

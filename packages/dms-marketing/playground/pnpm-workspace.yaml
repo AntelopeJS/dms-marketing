@@ -3,7 +3,3 @@ packages:
 minimumReleaseAge: 1440
 minimumReleaseAgeExclude:
   - "@antelopejs/*"
-  - "@antelopejs/interface-event-store@0.1.1"
-  - "@antelopejs/dms-design@0.1.1"
-  - "@antelopejs/dms@0.33.0"
-  - "@antelopejs/interface-dms@0.23.0"

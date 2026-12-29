@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { Controller, Get, JSONBody, Post } from "@antelopejs/interface-api";
+import { Controller, JSONBody, Post } from "@antelopejs/interface-api";
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import { DEFAULT_TENANT_ID } from "@antelopejs/interface-dms/constants";
 import { createUserInviteToken } from "@antelopejs/interface-dms";
@@ -110,10 +110,5 @@ export class VerifyFixtureController extends Controller("/e2e-marketing") {
   @Post("/heatmap")
   heatmap(@JSONBody() body: unknown) {
     return outcome(() => GetClickHeatmap(heatmapSchema.parse(body)));
-  }
-
-  @Get("/tenant")
-  tenant() {
-    return { tenantId: DEFAULT_TENANT_ID };
   }
 }

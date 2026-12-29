@@ -1,4 +1,4 @@
-import { mkt, same } from "./marketing.mjs";
+import { fixture, mkt, same } from "./marketing.mjs";
 import { createSite, member } from "./site.mjs";
 
 /** @typedef {import("./marketing.mjs").Ctx} Ctx */
@@ -75,10 +75,8 @@ export const journeys = [
   {
     id: "every-route-answers-only-the-roles-its-level-names",
     title: "public routes answer everyone; tenant-member routes need a signed-in member; tenant-owner routes need a tenant owner; settings and the data controllers need the platform owner",
-    entryPoint: "/api/marketing/*",
     async run(/** @type {Ctx} */ ctx) {
       const site = await createSite(ctx);
-      const { fixture } = await import("./marketing.mjs");
       await fixture(ctx, "declare a funnel", "POST", "/funnel", { tenantId: "default", id: "access-funnel", websiteId: site.id, name: "Access", steps: [{ kind: "url", value: "/" }] });
       await member(ctx, "member");
       await member(ctx, "towner", { asTenantOwner: true });

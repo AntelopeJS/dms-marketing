@@ -1,5 +1,5 @@
 import { check, pick, same } from "../../../packages/dms-marketing/tests/journeys/marketing.mjs";
-import { open, stored as storedEvents, waitFor } from "./tracker-helpers.mjs";
+import { local, open, stored as storedEvents, waitFor } from "./tracker-helpers.mjs";
 import { stored } from "../../../packages/dms-marketing/tests/journeys/parts/snapshots-helpers.mjs";
 
 /** @typedef {import("../../../packages/dms-marketing/tests/journeys/marketing.mjs").Ctx} Ctx */
@@ -63,9 +63,7 @@ export const journeys = [
     title: "on a sampled visit a real click is stored with its element anchor, a scripted click is not, the depth is sent on leaving, and the capture masks form values, marked text and blocked elements and keeps link targets without query",
     entryPoint: "tracker.js, snapshot.js, POST /api/marketing/snapshot",
     async run(/** @type {Ctx} */ ctx) {
-      const { createSite } = await import("../../../packages/dms-marketing/tests/journeys/site.mjs");
-      const site = await createSite(ctx, { name: "Visitor site", domain: new URL(ctx.state.apiUrl).hostname, snapshotsEnabled: true });
-      await ctx.verify("the website is the API's host", [check("created", site.id !== "", site.answer.body)], { critical: true });
+      const site = await local(ctx, { snapshotsEnabled: true });
       const tab = await open(ctx, site, "capture", { attrs: { "data-heatmap-sample": "1" }, js: PAGE_SCRIPT });
       await tab.page.setViewportSize({ width: 1280, height: 800 });
       await waitFor(ctx, site, "pageview", (found) => found.length >= 1);
@@ -85,7 +83,7 @@ export const journeys = [
         check("the page content", snapshot.html.includes("/e2e-marketing/site/capture") && snapshot.html.includes('id="buy"'), snapshot.html.slice(0, 200)),
         check("a shadow root heavier than an upload may be is left out, its host's own text kept", /id="heavy-widget"[^>]*>widget label</.test(snapshot.html), snapshot.html.length),
         same("the typed value never leaves the page", snapshot.html.includes("typed-secret"), false),
-        same("marked text is masked, whitespace kept", [snapshot.html.includes("private words here"), /id="masked"[^>]*>\s*x{7} x{5} x{4}/.test(snapshot.html) || snapshot.html.includes("xxxxxxx")], [false, true]),
+        same("marked text is masked, whitespace kept", [snapshot.html.includes("private words here"), /id="masked"[^>]*>\s*x{7} x{5} x{4}/.test(snapshot.html)], [false, true]),
         same("the text a style writes in it is masked, elsewhere it stays", [STYLE_SECRETS.filter((secret) => snapshot.html.includes(secret)), snapshot.html.includes('"open words"')], [[], true]),
         same("a blocked element becomes an empty box that keeps its id and class", [snapshot.html.includes("blocked content"), /id="blocked"/.test(snapshot.html), /keep-class/.test(snapshot.html)], [false, true, true]),
         same("a link keeps its target without query or fragment", [snapshot.html.includes("token=abc"), snapshot.html.includes("#frag"), snapshot.html.includes("/elsewhere")], [false, false, true]),
@@ -101,9 +99,7 @@ export const journeys = [
     title: "with Mask all text, the capture masks the strings, variables and attributes a style writes on the page, and keeps the other attributes and the fonts",
     entryPoint: "snapshot.js, POST /api/marketing/snapshot",
     async run(/** @type {Ctx} */ ctx) {
-      const { createSite } = await import("../../../packages/dms-marketing/tests/journeys/site.mjs");
-      const site = await createSite(ctx, { name: "Masked site", domain: new URL(ctx.state.apiUrl).hostname, snapshotsEnabled: true, snapshotMaskText: true });
-      await ctx.verify("the website is the API's host", [check("created", site.id !== "", site.answer.body)], { critical: true });
+      const site = await local(ctx, { name: "Masked site", snapshotsEnabled: true, snapshotMaskText: true });
       await open(ctx, site, "masked", { attrs: { "data-heatmap-sample": "1" }, js: WHOLE_PAGE_SCRIPT });
       const { html } = await captured(ctx, site, "/e2e-marketing/site/masked");
       await ctx.verify("the capture of the page", [

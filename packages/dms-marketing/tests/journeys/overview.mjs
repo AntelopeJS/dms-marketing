@@ -1,4 +1,4 @@
-import { byText, check, list, mkt, num, pick, same } from "./marketing.mjs";
+import { byText, check, fixture, list, mkt, num, pick, same } from "./marketing.mjs";
 import { collected, pageview } from "./site.mjs";
 import { journeys as context } from "./parts/overview-context.mjs";
 import { block, history, period, shop, utcDay } from "./parts/overview-helpers.mjs";
@@ -15,7 +15,6 @@ export const journeys = [
   {
     id: "the-kpi-cards-change-against-the-comparison-window",
     title: "each KPI card gives its value, the previous value, the change in percent and a daily sparkline; with no comparison the change is left out, not 0",
-    entryPoint: "GET /api/marketing/blocks/kpi",
     async run(/** @type {Ctx} */ ctx) {
       const site = await shop(ctx);
       await history(ctx, site, [
@@ -55,7 +54,6 @@ export const journeys = [
   {
     id: "the-traffic-chart-and-the-quality-strip",
     title: "the chart draws sessions or pageviews by day against the comparison window; bounce rate, average duration and pages per session derive from the sessions",
-    entryPoint: "GET /api/marketing/blocks/traffic, GET /api/marketing/blocks/quality",
     async run(/** @type {Ctx} */ ctx) {
       const site = await shop(ctx);
       await history(ctx, site, [
@@ -87,13 +85,12 @@ export const journeys = [
   {
     id: "devices-and-the-tabbed-top-lists",
     title: "devices, pages, entry and exit pages, browsers, languages, custom events with their goal tag are ranked exactly over the period",
-    entryPoint: "GET /api/marketing/blocks/devices, GET /api/marketing/blocks/tops, GET /api/marketing/blocks/top",
     async run(/** @type {Ctx} */ ctx) {
       const site = await shop(ctx);
       const phone = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1";
       await collected(ctx, "a desktop visitor: /a then /b, a signup", site, [pageview(site, "/a", { language: "fr-FR" }), pageview(site, "/b"), { kind: "custom", url: `https://${site.domain}/b`, name: "signup" }]);
       await collected(ctx, "a phone visitor: /a", site, [pageview(site, "/a", { language: "en-US" })], { ua: phone });
-      await ctx.verify("goal events need a funnel", [check("the fixture declares a funnel ending with signup", (await import("./marketing.mjs")).pick(await ctxFunnel(ctx, site), "ok") === true, "funnel")]);
+      await ctx.verify("goal events need a funnel", [check("the fixture declares a funnel ending with signup", pick(await ctxFunnel(ctx, site), "ok") === true, "funnel")]);
       await new Promise((resolve) => setTimeout(resolve, 1500));
       const devices = await block(ctx, site, "/blocks/devices", week());
       await ctx.verify("devices", [same("sessions by type", list(devices.body, "items").map((item) => [item.id, item.value, item.share]).sort(byText), [["desktop", 1, 50], ["mobile", 1, 50]])]);
@@ -130,7 +127,6 @@ export const journeys = [
   {
     id: "the-context-bar-picks-a-website-and-remembers-it",
     title: "the websites are listed most recently active first with their state, the pick is saved per member and a first-run notice shows until the first event",
-    entryPoint: "GET /api/marketing/context, PUT /api/marketing/context, GET /api/marketing/blocks/website-notice",
     async run(/** @type {Ctx} */ ctx) {
       const quiet = await shop(ctx);
       const busy = await shop(ctx);
@@ -165,7 +161,6 @@ export const journeys = [
  * @returns {Promise<unknown>} The fixture's answer
  */
 async function ctxFunnel(ctx, site) {
-  const { fixture } = await import("./marketing.mjs");
   const answer = await fixture(ctx, "declare a funnel that ends with signup", "POST", "/funnel", { tenantId: "default", id: "goal-funnel", websiteId: site.id, name: "Signup", steps: [{ kind: "url", value: "/a" }, { kind: "custom", value: "signup" }] });
   return answer.body;
 }
