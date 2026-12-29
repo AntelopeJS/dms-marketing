@@ -10,7 +10,8 @@ import { getUtcMidnight } from "./counts";
 /**
  * A window of whole UTC days, the unit the rollups are stored in: `firstDay`
  * and `lastDay` are the UTC midnights of its first and last day, `since` and
- * `until` the instants a raw-event read covers.
+ * `until` the instants a raw-event read covers. A period wholly in the future
+ * holds no day: `days` is 0 and `lastDay` the day before `firstDay`.
  */
 export interface QueryWindow {
   firstDay: number;
@@ -141,7 +142,7 @@ function windowOfDays(
     days: Math.round((lastDay - capped) / MS_PER_DAY) + 1,
     since: new Date(capped),
     until: new Date(Math.min(lastDay + MS_PER_DAY - 1, now)),
-    inProgress: lastDay === getUtcMidnight(new Date(now)),
+    inProgress: capped <= lastDay && lastDay === getUtcMidnight(new Date(now)),
     localOffset,
   };
 }
@@ -150,6 +151,11 @@ interface DayBounds {
   firstDay: number;
   lastDay: number;
   localOffset: number;
+  /**
+   * The reader's own date now, as a UTC midnight: in the zone the request
+   * names, else at the offset of the midnight that ends the bounds.
+   */
+  readerToday: number;
 }
 
 function boundedDays(
@@ -163,29 +169,53 @@ function boundedDays(
   const dayOf = zonedDayOf(timeZone);
   const firstDay = dayOf ? dayOf(from) : firstDayOf(from);
   const lastDay = dayOf ? dayOf(to) : lastDayOf(to);
+  const endOffset = lastDay + MS_PER_DAY - (to + 1);
+  const now = Date.now();
   return {
     firstDay,
     lastDay,
-    localOffset: Math.min(firstDay - from, lastDay + MS_PER_DAY - (to + 1)),
+    localOffset: Math.min(firstDay - from, endOffset),
+    readerToday: dayOf ? dayOf(now) : getUtcMidnight(new Date(now + endOffset)),
   };
 }
 
-/**
- * Days a window runs past the UTC day in progress. East of UTC the reader's
- * day starts first: from their midnight until the UTC one (00:00 to 02:00 in
- * Brussels in summer) "today" names a UTC day nothing was counted in yet,
- * while that hour's visits land in the current one. Such a window is moved
- * back to end on the current UTC day, the closest the daily rollups get to
- * the reader's own day.
- */
-function daysAhead(bounds: DayBounds): number {
-  return Math.max(0, bounds.lastDay - getUtcMidnight(new Date()));
+/** What brings a window that runs past today back to it, in milliseconds. */
+interface TodayFit {
+  /** How far the whole window moves back. */
+  shift: number;
+  /** The longest it stays, cut at its end. */
+  length: number;
 }
 
-function shiftedWindow(bounds: DayBounds, shift: number): QueryWindow {
+const UNCHANGED: TodayFit = { shift: 0, length: Infinity };
+
+/**
+ * A window that runs past today is cut there: today is the reader's own date,
+ * or the UTC day in progress while theirs has not begun in UTC. One that ends
+ * on that date is moved back whole instead. East of UTC the reader's day
+ * starts first: from their midnight until the UTC one (00:00 to 02:00 in
+ * Brussels in summer) "today" names a UTC day nothing was counted in yet,
+ * while that hour's visits land in the current one, the closest the daily
+ * rollups get to the reader's own day.
+ */
+function todayFit({ firstDay, lastDay, readerToday }: DayBounds): TodayFit {
+  const today = Math.min(readerToday, getUtcMidnight(new Date()));
+  if (lastDay <= today) {
+    return UNCHANGED;
+  }
+  return lastDay === readerToday
+    ? { shift: lastDay - today, length: Infinity }
+    : { shift: 0, length: Math.max(0, today + MS_PER_DAY - firstDay) };
+}
+
+function fittedWindow(
+  bounds: DayBounds,
+  { shift, length }: TodayFit,
+): QueryWindow {
+  const firstDay = bounds.firstDay - shift;
   return windowOfDays(
-    bounds.firstDay - shift,
-    bounds.lastDay - shift,
+    firstDay,
+    Math.min(bounds.lastDay - shift, firstDay + length - MS_PER_DAY),
     bounds.localOffset,
   );
 }
@@ -209,19 +239,21 @@ export function trailingWindow(days: number): QueryWindow {
  * the last DEFAULT_QUERY_PERIOD_DAYS. Longer than MAX_QUERY_PERIOD_DAYS is
  * cut at its start, so the most recent days always stay in. The rollups keep
  * UTC days: a local day reads the UTC day of the same date (see
- * {@link firstDayOf} and {@link daysAhead}).
+ * {@link firstDayOf}), and the window stops at today (see {@link todayFit}).
  */
 export function resolveQueryWindow(query: PeriodQuery): QueryWindow {
   const bounds = readBounds(query);
   if (bounds) {
-    return shiftedWindow(bounds, daysAhead(bounds));
+    return fittedWindow(bounds, todayFit(bounds));
   }
   return trailingWindow(DEFAULT_QUERY_PERIOD_DAYS);
 }
 
 /**
- * The comparison window the period scope sent (`compareFrom`/`compareTo`,
- * moved back as the read window is), or null when it compares with nothing.
+ * The comparison window the period scope sent (`compareFrom`/`compareTo`), or
+ * null when it compares with nothing. It moves back as the read window does,
+ * and is cut to its length, not by as many days: against a calendar month or
+ * the previous year, the DMS already sends the elapsed days alone.
  */
 export function resolveCompareWindow(query: PeriodQuery): QueryWindow | null {
   const bounds = boundedDays(
@@ -233,7 +265,7 @@ export function resolveCompareWindow(query: PeriodQuery): QueryWindow | null {
     return null;
   }
   const read = readBounds(query);
-  return shiftedWindow(bounds, read ? daysAhead(read) : 0);
+  return fittedWindow(bounds, read ? todayFit(read) : UNCHANGED);
 }
 
 /**

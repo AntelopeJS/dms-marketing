@@ -146,6 +146,27 @@ describe('the website picker of the page toolbar', () => {
     expect(html).not.toMatch(/>\s*UTC\s*</)
   })
 
+  it('says a range is cut when more than 90 of its days have come', async () => {
+    const hint = 'page.marketing.context.range_cut'
+    const day = 86_400_000
+    const today = NOW - 12 * 3_600_000
+    const renderRange = (daysBefore: number, daysAfter: number) => {
+      vi.stubGlobal('usePeriodScope', () =>
+        ref({
+          range: {
+            from: new Date(today - daysBefore * day),
+            to: new Date(today + (daysAfter + 1) * day - 1),
+          },
+        }),
+      )
+      return renderPicker()
+    }
+    expect(await renderRange(90, 0)).toContain(hint)
+    expect(await renderRange(90, 30)).toContain(hint)
+    expect(await renderRange(89, 0)).not.toContain(hint)
+    expect(await renderRange(58, 33)).not.toContain(hint)
+  })
+
   it('names no website before there is one', async () => {
     contextData.value = { websites: [], selectedId: null }
     const html = await renderPicker()
