@@ -125,8 +125,6 @@ export const journeys = guarded([
     async run(/** @type {Ctx} */ ctx) {
       const site = await local(ctx);
       const tab = await open(ctx, site, "events", { twice: true, attrs: { "data-heatmap-sample": "0" } });
-      const warnings = [];
-      tab.page.on("console", (message) => warnings.push(message.text()));
       await waitFor(ctx, site, "pageview", (found) => found.length >= 1);
       await tab.page.evaluate(() => {
         window.dmsMarketing?.track("signup_submitted", { plan: "pro" });

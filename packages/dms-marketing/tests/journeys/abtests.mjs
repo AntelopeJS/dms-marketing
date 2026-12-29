@@ -1,4 +1,4 @@
-import { check, isRow, list, mkt, num, pick, same } from "./marketing.mjs";
+import { check, isRow, list, mkt, num, pick, raw, same } from "./marketing.mjs";
 import { journeys as lifecycle } from "./parts/abtests-lifecycle.mjs";
 import { journeys as bounds } from "./parts/abtests-bounds.mjs";
 import { split, twoSidedP, zScore } from "./parts/abtests-helpers.mjs";
@@ -22,7 +22,6 @@ export const journeys = [
   {
     id: "an-arm-is-scored-per-exposed-session-with-a-two-sided-z-test",
     title: "each arm reports its exposed sessions, conversions and rate; the challenger's lift and p-value match an independent two-proportion z-test; the split check passes on a balanced split",
-    entryPoint: "GET /api/marketing/funnels/:id/results",
     async run(/** @type {Ctx} */ ctx) {
       const site = await shop(ctx);
       const id = await split(ctx, site, { arms: { a: { n: 40, conv: 10 }, b: { n: 40, conv: 25 } } });
@@ -46,7 +45,6 @@ export const journeys = [
   {
     id: "a-significant-reading-is-ready-after-a-week-and-50-conversions-per-arm",
     title: "significant but under 7 days served, or with 49 conversions in the control, reads early; at 7 days and 50 conversions per arm it is a winner",
-    entryPoint: "GET /api/marketing/funnels/:id/results",
     async run(/** @type {Ctx} */ ctx) {
       const readyData = { a: { n: 120, conv: 50 }, b: { n: 120, conv: 90 } };
       /** @type {[string, Parameters<typeof split>[2], string, boolean][]} */
@@ -67,7 +65,6 @@ export const journeys = [
   {
     id: "a-challenger-below-the-control-and-a-flat-reading-and-a-thin-sample",
     title: "a significantly worse challenger is a loser, no difference is flat, and under 5 converted or 5 not converted in an arm the verdict is withheld with the counts",
-    entryPoint: "GET /api/marketing/funnels/:id/results",
     async run(/** @type {Ctx} */ ctx) {
       /** @type {[string, Parameters<typeof split>[2]][]} */
       const cases = [
@@ -87,7 +84,6 @@ export const journeys = [
   {
     id: "a-sample-ratio-mismatch-withholds-the-verdict",
     title: "an observed split far from the configured weights (chi-square p < 0.001) is flagged and the verdict is withheld",
-    entryPoint: "GET /api/marketing/funnels/:id/results",
     async run(/** @type {Ctx} */ ctx) {
       const site = await shop(ctx);
       const id = await split(ctx, site, { arms: { a: { n: 150, conv: 30 }, b: { n: 50, conv: 25 } } });
@@ -101,11 +97,8 @@ export const journeys = [
   },
   {
     id: "the-assignment-script-serves-running-splits-per-visitor",
-    tag: "@smoke",
     title: "experiments.js answers the arm of every running split, the same visitor gets the same arm, a weight of 0 never serves, the answer is private and uncached, and a draft, a stopped split or a paused module serve nothing",
-    entryPoint: "GET /api/marketing/experiments.js",
     async run(/** @type {Ctx} */ ctx) {
-      const { raw } = await import("./marketing.mjs");
       const site = await shop(ctx);
       const read = async (/** @type {string} */ visitor) => {
         const answer = await raw(ctx, `assignment for ${visitor}`, { path: `/api/marketing/experiments.js?website=${site.id}`, headers: { "user-agent": `Mozilla/5.0 Chrome/130 ${visitor}` } });

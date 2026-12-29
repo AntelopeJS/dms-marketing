@@ -23,7 +23,6 @@ export const journeys = [
   {
     id: "a-declared-website-is-written-once-by-its-id",
     title: "EnsureWebsite answers created, then kept for the same id whatever else the call says, and keeps what the first call wrote; the dashboard's rules apply",
-    entryPoint: "EnsureWebsite",
     async run(/** @type {Ctx} */ ctx) {
       const first = await ship(ctx, "website", { ...WEBSITE, extraDomains: ["staging.shop.example.com"], snapshotsEnabled: true });
       const again = await ship(ctx, "website", { ...WEBSITE, name: "Renamed", domain: "other.example.com" });
@@ -46,7 +45,6 @@ export const journeys = [
   {
     id: "every-content-call-needs-an-explicit-tenant",
     title: "a missing, blank or padded tenant id rejects before anything is written, for the four content calls",
-    entryPoint: "EnsureWebsite, EnsureFunnel, EnsurePageSnapshot, ImportAnalytics",
     async run(/** @type {Ctx} */ ctx) {
       /** @type {[string, Record<string, unknown>][]} */
       const calls = [
@@ -68,7 +66,6 @@ export const journeys = [
   {
     id: "a-declared-funnel-follows-the-funnel-rules",
     title: "EnsureFunnel needs an existing website, answers created then kept, stores the steps and the window, and a split with its key and variations",
-    entryPoint: "EnsureFunnel",
     async run(/** @type {Ctx} */ ctx) {
       const orphan = await ship(ctx, "funnel", { tenantId: "default", id: "orphan", websiteId: "missing", name: "Orphan", steps: [{ kind: "url", value: "/" }] });
       await ship(ctx, "website", WEBSITE);
@@ -98,7 +95,6 @@ export const journeys = [
   {
     id: "a-declared-snapshot-needs-a-website-that-opted-in-and-never-replaces-a-capture",
     title: "EnsurePageSnapshot needs snapshotsEnabled, is keyed by path and layout, answers created then kept, is sanitised like a capture and reads back through /stats/snapshot",
-    entryPoint: "EnsurePageSnapshot",
     async run(/** @type {Ctx} */ ctx) {
       await ship(ctx, "website", { ...WEBSITE, id: "off-site", domain: "off.example.com" });
       await ship(ctx, "website", { ...WEBSITE, id: "on-site", domain: "on.example.com", snapshotsEnabled: true });
@@ -122,7 +118,6 @@ export const journeys = [
   {
     id: "an-import-replays-history-once-through-the-collect-pipeline",
     title: "ImportAnalytics answers imported with the sessions, events and drops it replayed, then skipped for the same id; the history rolls up as live collection does; a later call for an earlier window rejects",
-    entryPoint: "ImportAnalytics",
     async run(/** @type {Ctx} */ ctx) {
       await ship(ctx, "website", WEBSITE);
       const day = (/** @type {number} */ back, /** @type {number} */ minute) => new Date(Date.UTC(2026, 9, 20 - back, 9, minute)).toISOString();
@@ -160,7 +155,6 @@ export const journeys = [
   {
     id: "the-heatmap-read-takes-a-tenant-a-path-and-a-window",
     title: "GetClickHeatmap reads the last 7 days without from and to, one website with websiteId or the tenant's websites merged, and answers the points with the total",
-    entryPoint: "GetClickHeatmap",
     async run(/** @type {Ctx} */ ctx) {
       const one = await createSite(ctx, { domain: "one.example.com" });
       const two = await createSite(ctx, { domain: "two.example.com" });

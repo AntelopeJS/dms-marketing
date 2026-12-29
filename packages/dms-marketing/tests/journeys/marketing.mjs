@@ -20,9 +20,6 @@ export const FIXTURE = "/e2e-marketing";
 /** A desktop browser's user agent: the collector drops requests that announce a crawler or send none. */
 export const BROWSER_UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36";
 
-/** A second browser, for a second visitor: the visitor hash is made of the website, the address and the user agent. */
-export const OTHER_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15";
-
 /**
  * @param {unknown} value Anything a JSON answer holds
  * @returns {value is Row} Whether it is an object
@@ -242,18 +239,6 @@ export async function raw(ctx, label, request) {
   const body = bytes.toString("utf8");
   writeFileSync(join(folder, "response.json"), `${JSON.stringify({ status: response.status, headers: received, bytes: bytes.byteLength, sha256: sha256(bytes), body: body.slice(0, 4000) }, null, 2)}\n`);
   return { folder, status: response.status, headers: received, text: body, json: parseJson(body) };
-}
-
-/**
- * Records checks against the evidence folder `raw` made.
- *
- * @param {Ctx} ctx The journey
- * @param {Raw} answer The answer
- * @param {Check[]} checks The checks
- * @returns {boolean} Whether they all passed
- */
-export function recordRaw(ctx, answer, checks) {
-  return ctx.record(answer.folder, checks);
 }
 
 /**

@@ -63,9 +63,7 @@ export class VerifyTenantHooksController extends Controller(
   async delete(@JSONBody() body: unknown) {
     const { tenantId } = tenantSchema.parse(body);
     const handlers = GetRegisteredHooks(Hook.TENANT_DELETED).filter(
-      (hook) =>
-        hook.moduleId?.includes("marketing") === true &&
-        !hook.moduleId.includes("verify"),
+      (hook) => hook.moduleId?.includes("marketing") === true,
     );
     for (const hook of handlers) await hook.handler(tenantId);
     await PurgeWorkspace(tenantId);

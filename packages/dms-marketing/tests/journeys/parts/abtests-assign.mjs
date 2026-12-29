@@ -12,7 +12,6 @@ export const journeys = [
   {
     id: "each-split-draws-its-own-arm-and-the-weights-set-the-shares",
     title: "two splits with the same weights put a visitor on different arms about half the time (the hash takes the key); a weight of 0 never serves; weights of 1 and 3 serve about a quarter and three quarters",
-    entryPoint: "GET /api/marketing/experiments.js",
     async run(/** @type {Ctx} */ ctx) {
       const site = await shop(ctx);
       await split(ctx, site, { key: "hero", weights: { a: 1, b: 1 }, arms: { a: NONE, b: NONE } });

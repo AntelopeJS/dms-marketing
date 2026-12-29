@@ -10,10 +10,11 @@ import { rows } from "../../../packages/dms-marketing/tests/journeys/store.mjs";
  * A website whose domain is the API's host, so a page served by the playground's visitor site is a tracked site.
  *
  * @param {Ctx} ctx The journey
+ * @param {Parameters<typeof createSite>[1]} [spec] Extra website fields
  * @returns {Promise<Site>} The website
  */
-export async function local(ctx) {
-  const created = await createSite(ctx, { name: "Visitor site", domain: new URL(ctx.state.apiUrl).hostname });
+export async function local(ctx, spec = {}) {
+  const created = await createSite(ctx, { name: "Visitor site", domain: new URL(ctx.state.apiUrl).hostname, ...spec });
   await ctx.verify("the website is the API's host", [check("POST /websites answers its id", created.id !== "", created.answer.body)], { critical: true });
   return created;
 }

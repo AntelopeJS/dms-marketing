@@ -12,7 +12,6 @@ export const journeys = [
   {
     id: "steps-match-in-order-within-a-session",
     title: "a session counts for step N only if it matched steps 1 to N-1 earlier in time; a page step ignores case, query, fragment and trailing slash; the report gives sessions, rates and matches per step",
-    entryPoint: "GET /api/marketing/funnels/:id/results",
     async run(/** @type {Ctx} */ ctx) {
       const site = await shop(ctx);
       await declare(ctx, site, { id: "signup", steps: PRICING_THEN_SIGNUP });
@@ -39,7 +38,6 @@ export const journeys = [
   {
     id: "a-trailing-star-matches-every-path-below",
     title: "a final * matches every path that starts with the rest, and nothing else",
-    entryPoint: "GET /api/marketing/funnels/:id/results",
     async run(/** @type {Ctx} */ ctx) {
       const site = await shop(ctx);
       await declare(ctx, site, { id: "blog", steps: [{ kind: "url", value: "/blog/*" }] });
@@ -51,7 +49,6 @@ export const journeys = [
   {
     id: "the-conversion-window-bounds-the-journey",
     title: "a goal reached after the conversion window does not count, one inside it does; the window defaults to 24 hours",
-    entryPoint: "GET /api/marketing/funnels/:id/results",
     async run(/** @type {Ctx} */ ctx) {
       const site = await shop(ctx);
       await declare(ctx, site, { id: "short", steps: PRICING_THEN_SIGNUP, conversionWindowHours: 1 });
@@ -81,7 +78,6 @@ export const journeys = [
   {
     id: "the-preview-and-the-builder-rules-refuse-what-cannot-be-scored",
     title: "the preview scores unsaved steps without saving, answers 400 never 500 for 0 or 11 steps, a step of 501 characters and a window outside 1 to 720 hours",
-    entryPoint: "POST /api/marketing/funnels/preview",
     async run(/** @type {Ctx} */ ctx) {
       const site = await shop(ctx);
       await session(ctx, site, "previewed", [{ path: "/pricing", ago: 20_000 }]);
@@ -116,7 +112,6 @@ export const journeys = [
   {
     id: "templates-suggestions-and-the-list-banner",
     title: "a website without funnels is offered up to two templates built from its own journeys, the builder suggests its pages and events, and the list banner tells what the raw events cover",
-    entryPoint: "GET /api/marketing/funnels/templates, /suggestions, /winner",
     async run(/** @type {Ctx} */ ctx) {
       const site = await shop(ctx);
       for (let index = 0; index < 3; index += 1) await session(ctx, site, `buyer-${index}`, [{ path: "/pricing", ago: 60_000 }, { path: "/checkout", event: "purchase", ago: 30_000 }]);
@@ -139,7 +134,6 @@ export const journeys = [
   {
     id: "the-builder-saves-edits-and-deletes-a-funnel-under-its-rules",
     title: "a funnel saves with a name of up to 100 characters, 1 to 10 steps and a whole-hour window from 1 to 720 (24 by default); an edit without a window keeps it; deleting removes the definition and keeps the events",
-    entryPoint: "POST /api/marketing/tables/funnels/new, PUT .../edit, DELETE .../delete",
     async run(/** @type {Ctx} */ ctx) {
       const site = await shop(ctx);
       const steps = [{ kind: "url", value: "/pricing" }];

@@ -31,9 +31,7 @@ const BUY = { x: 0.2, y: 0.3, dx: 0.2, dy: 0.1, selector: "#buy", ox: 0.5, oy: 0
 export const journeys = [
   {
     id: "the-pages-list-gives-views-clicks-and-sorts",
-    tag: "@smoke",
     title: "each observed path gives its views and clicks, sort=clicks orders by clicks and anything else by views, search narrows the paths, the default page holds 100 paths and says it is truncated",
-    entryPoint: "GET /api/marketing/stats/pages",
     async run(/** @type {Ctx} */ ctx) {
       const shop = await site(ctx, { snapshotsEnabled: true });
       const agent = (/** @type {string} */ name) => ({ ua: `Mozilla/5.0 Chrome/130 ${name}` });
@@ -66,7 +64,6 @@ export const journeys = [
   {
     id: "the-page-list-keeps-every-path-of-a-day-and-its-limit-says-it-is-truncated",
     title: "a day keeps its 125 paths in the list, limit narrows it and says it is truncated, and a path past the limit still has its heatmap",
-    entryPoint: "GET /api/marketing/stats/pages, GET /api/marketing/stats/heatmap",
     async run(/** @type {Ctx} */ ctx) {
       const shop = await site(ctx);
       for (let batch = 0; batch < 5; batch += 1) {
@@ -86,7 +83,6 @@ export const journeys = [
   {
     id: "clicks-stick-to-elements-and-fall-back-to-document-cells",
     title: "clicks on one element add up in one anchored point whatever the window size, clicks without an anchor are counted by document cell, the total and the maximum weight are exact, other paths and other websites are not mixed in",
-    entryPoint: "GET /api/marketing/stats/heatmap",
     async run(/** @type {Ctx} */ ctx) {
       const shop = await site(ctx);
       const other = await site(ctx);
@@ -119,7 +115,6 @@ export const journeys = [
   {
     id: "scroll-depth-counts-the-views-that-reached-each-depth",
     title: "the scroll read gives the sampled views and, per percent, how many reached it",
-    entryPoint: "GET /api/marketing/stats/scroll",
     async run(/** @type {Ctx} */ ctx) {
       const shop = await site(ctx);
       const depth = (/** @type {number} */ value) => ({ kind: "scroll", url: `https://${shop.domain}/long`, data: { depth: value } });
@@ -138,7 +133,6 @@ export const journeys = [
   {
     id: "a-heatmap-reset-deletes-one-path-and-counts-what-it-deletes",
     title: "the reset count and the reset delete the clicks, scroll depths and snapshots of one path (or of the whole site), whatever the period, keep the pageviews, need a website, and leave other paths alone",
-    entryPoint: "GET /api/marketing/stats/heatmap/count, DELETE /api/marketing/stats/heatmap",
     async run(/** @type {Ctx} */ ctx) {
       const shop = await site(ctx);
       await collected(ctx, "clicks and scrolls on two pages", shop, [pageview(shop, "/a"), click(shop, "/a", BUY), click(shop, "/a", BUY), { kind: "scroll", url: `https://${shop.domain}/a`, data: { depth: 50 } }, pageview(shop, "/b"), click(shop, "/b", BUY)]);
@@ -163,7 +157,6 @@ export const journeys = [
   {
     id: "the-sample-rate-is-the-average-of-the-declared-rates-over-enough-views",
     title: "the pages list reports the sampling the tracker really applied: the average of the rates the pageviews declared, once at least 20 pageviews declared one",
-    entryPoint: "GET /api/marketing/stats/pages",
     async run(/** @type {Ctx} */ ctx) {
       const shop = await site(ctx);
       const batch = (/** @type {number} */ rate, /** @type {number} */ count) => Array.from({ length: count }, () => pageview(shop, "/rated", { data: { sample: rate } }));
