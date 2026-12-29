@@ -12,6 +12,15 @@
  * keeps its results for a while, so nothing opens it before the import ends.
  * All scenes share one browser session, so no scene signs out.
  */
+function historyScene(id: string, selector: string) {
+  return {
+    id,
+    route: "/modules/marketing/overview",
+    setup: true,
+    steps: [{ action: "wait", selector }],
+  };
+}
+
 export default [
   {
     id: "onboarding",
@@ -62,51 +71,20 @@ export default [
     route: "/modules/marketing/pages",
     setup: true,
   },
-  {
-    id: "history-3-weeks",
-    route: "/modules/marketing/overview",
-    setup: true,
-    steps: [
-      {
-        action: "wait",
-        selector: "text=/^(1?[0-9]|20) days? ago$|hours? ago|min\\. ago/",
-      },
-    ],
-  },
-  {
-    id: "history-2-weeks",
-    route: "/modules/marketing/overview",
-    setup: true,
-    steps: [
-      {
-        action: "wait",
-        selector: "text=/^(1[0-4]|[0-9]) days? ago$|hours? ago|min\\. ago/",
-      },
-    ],
-  },
-  {
-    id: "history-1-week",
-    route: "/modules/marketing/overview",
-    setup: true,
-    steps: [
-      {
-        action: "wait",
-        selector: "text=/^[0-7] days? ago$|hours? ago|min\\. ago/",
-      },
-    ],
-  },
-  {
-    id: "history-today",
-    route: "/modules/marketing/overview",
-    setup: true,
-    steps: [{ action: "wait", selector: "text=/hours? ago|min\\. ago/" }],
-  },
-  {
-    id: "history-done",
-    route: "/modules/marketing/overview",
-    setup: true,
-    steps: [{ action: "wait", selector: 'text="4,348"' }],
-  },
+  historyScene(
+    "history-3-weeks",
+    "text=/^(1?[0-9]|20) days? ago$|hours? ago|min\\. ago/",
+  ),
+  historyScene(
+    "history-2-weeks",
+    "text=/^(1[0-4]|[0-9]) days? ago$|hours? ago|min\\. ago/",
+  ),
+  historyScene(
+    "history-1-week",
+    "text=/^[0-7] days? ago$|hours? ago|min\\. ago/",
+  ),
+  historyScene("history-today", "text=/hours? ago|min\\. ago/"),
+  historyScene("history-done", 'text="4,348"'),
   {
     id: "websites",
     route: "/modules/marketing/websites",

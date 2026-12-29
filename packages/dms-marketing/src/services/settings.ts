@@ -108,19 +108,6 @@ export async function reloadSettings(
   }
 }
 
-/** No override at all: every setting follows the module config until saved. */
-function defaultDocument(): SettingsDocument {
-  const [tracker] = BOOLEAN_SETTINGS;
-  const [rawEvents, statistics, heatmap, snapshot] = NUMBER_SETTINGS;
-  return {
-    [tracker.configKey]: null,
-    [rawEvents.configKey]: null,
-    [statistics.configKey]: null,
-    [heatmap.configKey]: null,
-    [snapshot.configKey]: null,
-  };
-}
-
 /**
  * The settings in force, in UI units (days / percent). An unset numeric
  * override reads as the effective default, never as an empty field.
@@ -397,7 +384,11 @@ export async function loadSettings(
 ): Promise<void> {
   let doc = await model.getSingleton();
   if (!doc) {
-    doc = await createSingleton(model, defaultDocument(), generateSecret());
+    doc = await createSingleton(
+      model,
+      buildNextSettings({}, undefined),
+      generateSecret(),
+    );
   } else if (!doc.visitorHashSecret) {
     doc.visitorHashSecret = generateSecret();
     await model.update(doc);

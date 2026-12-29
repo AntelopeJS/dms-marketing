@@ -11,7 +11,6 @@ import {
   Context,
   Controller,
   Get,
-  HTTPResult,
   JSONBody,
   Parameter,
   Post,
@@ -25,7 +24,6 @@ import { getRequestTenantId } from "@antelopejs/interface-dms/request-tenant";
 import type { ConfirmDialog } from "@antelopejs/interface-dms/base/types/confirm-dialog";
 import { z } from "zod";
 import { FunnelsModel } from "@/db";
-import type { Funnel } from "@/db/tables/funnels.table";
 import { resolveContextWebsite } from "@/services/context";
 import {
   coversWindow,
@@ -60,7 +58,6 @@ import type { QueryParameter } from "@/services/query-param";
 import { requireTenantFunnel } from "@/services/tenant-funnel";
 import {
   API_BASE_PATH,
-  HTTP_BAD_REQUEST,
   MAX_CONVERSION_WINDOW_HOURS,
   MS_PER_HOUR,
 } from "@/types/constants";
@@ -75,19 +72,9 @@ const INVALID_STEPS_MESSAGE = "$page.marketing.errors.invalid_steps";
 const BUILDER_WINDOW_DAYS = 30;
 
 const previewSchema = z.object({
-  steps: z.unknown().optional(),
+  steps: funnelStepsSchema,
   conversionWindowHours: z.number().positive().max(MAX_CONVERSION_WINDOW_HOURS),
 });
-
-/** The draft's steps, or a 400: a step the builder lets through (too long,
- * unknown kind) must not surface as a server error. */
-function previewSteps(draft: z.output<typeof previewSchema>): Funnel["steps"] {
-  try {
-    return funnelStepsSchema.parse(draft.steps);
-  } catch {
-    throw new HTTPResult(HTTP_BAD_REQUEST, INVALID_STEPS_MESSAGE);
-  }
-}
 
 /** The funnel id of a path segment, which the API hands over percent-encoded. */
 function idOf(segment: string): string {
@@ -233,7 +220,7 @@ export class FunnelsController extends Controller(`${API_BASE_PATH}/funnels`) {
     const site = await resolveContextWebsite(context, user, website);
     const draft: ReadableFunnel = {
       websiteId: site._id,
-      steps: previewSteps(data),
+      steps: data.steps,
       conversionWindowMs: data.conversionWindowHours * MS_PER_HOUR,
       experiment: null,
     };

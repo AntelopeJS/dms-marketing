@@ -20,7 +20,7 @@ const {
 const { WebsitesController } = require("../dist/routes/websites");
 const { dashboardWebsiteId } = require("../dist/services/dashboard-tracking");
 const {
-  computePageActivity,
+  computeScopedPageActivity,
   resetHeatmap,
 } = require("../dist/services/heatmap");
 const { trailingWindow } = require("../dist/services/period");
@@ -335,7 +335,12 @@ async function seededSite(id) {
 
 /** @param {string} id */
 const clicksOf = async (id) =>
-  (await computePageActivity(TENANT, id, trailingWindow(7))).clicks;
+  (
+    await computeScopedPageActivity(
+      [{ tenantId: TENANT, websiteId: id }],
+      trailingWindow(7),
+    )
+  ).clicks;
 
 /** @param {string} id */
 async function eventKinds(id) {

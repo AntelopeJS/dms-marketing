@@ -49,6 +49,17 @@ function bucketsOf({ websiteId, origin, firstDay, lastDay }: DayRange) {
   } as const;
 }
 
+function listsOf(range: DayRange, dimensions: readonly TopDimension[]) {
+  const { filter, ...rest } = bucketsOf(range);
+  return {
+    ...rest,
+    filter: [
+      ...filter,
+      { field: "list", op: "in", value: dimensions } as const,
+    ],
+  };
+}
+
 /** The days of `counters` with their lists. A list that `tops` lacks is empty. */
 export function withTops(
   counters: readonly MarketingDayCounters[],
@@ -122,13 +133,8 @@ export class MarketingCountsModel {
     range: DayRange,
     dimensions: readonly TopDimension[],
   ): Promise<Map<number, Record<TopDimension, TopEntries>>> {
-    const buckets = bucketsOf(range);
     const rows = await GetEventRollup(ListDays, this.tenantId).read({
-      ...buckets,
-      filter: [
-        ...buckets.filter,
-        { field: "list", op: "in", value: dimensions },
-      ],
+      ...listsOf(range, dimensions),
       groupBy: ["start", "list", "key"],
       sort: { field: "key", direction: "asc" },
     });
@@ -148,13 +154,8 @@ export class MarketingCountsModel {
     range: DayRange,
     dimensions: readonly TopDimension[],
   ): Promise<Record<TopDimension, TopEntries>> {
-    const buckets = bucketsOf(range);
     const rows = await GetEventRollup(ListDays, this.tenantId).read({
-      ...buckets,
-      filter: [
-        ...buckets.filter,
-        { field: "list", op: "in", value: dimensions },
-      ],
+      ...listsOf(range, dimensions),
       groupBy: ["list", "key"],
     });
     const totals = byDimension<TopEntries>(() => ({}));
