@@ -198,15 +198,16 @@ interface TodayFit {
 const UNCHANGED: TodayFit = { shift: 0, length: Infinity };
 
 /**
- * A window that runs past the UTC day in progress is cut there: the days still
- * to come hold nothing. One that ends on the reader's own today is moved back
- * whole instead. East of UTC the reader's day starts first: from their
- * midnight until the UTC one (00:00 to 02:00 in Brussels in summer) "today"
- * names a UTC day nothing was counted in yet, while that hour's visits land in
- * the current one, the closest the daily rollups get to the reader's own day.
+ * A window that runs past today is cut there: today is the reader's own date,
+ * or the UTC day in progress while theirs has not begun in UTC. One that ends
+ * on that date is moved back whole instead. East of UTC the reader's day
+ * starts first: from their midnight until the UTC one (00:00 to 02:00 in
+ * Brussels in summer) "today" names a UTC day nothing was counted in yet,
+ * while that hour's visits land in the current one, the closest the daily
+ * rollups get to the reader's own day.
  */
 function todayFit({ firstDay, lastDay, readerToday }: DayBounds): TodayFit {
-  const today = getUtcMidnight(new Date());
+  const today = Math.min(readerToday, getUtcMidnight(new Date()));
   if (lastDay <= today) {
     return UNCHANGED;
   }
@@ -259,8 +260,8 @@ export function resolveQueryWindow(query: PeriodQuery): QueryWindow {
 /**
  * The comparison window the period scope sent (`compareFrom`/`compareTo`), or
  * null when it compares with nothing. It moves back as the read window does,
- * and is cut to its length: the DMS already sends the elapsed days alone of a
- * calendar month, and the whole length of any other period.
+ * and is cut to its length, not by as many days: against a calendar month or
+ * the previous year, the DMS already sends the elapsed days alone.
  */
 export function resolveCompareWindow(query: PeriodQuery): QueryWindow | null {
   const bounds = boundedDays(

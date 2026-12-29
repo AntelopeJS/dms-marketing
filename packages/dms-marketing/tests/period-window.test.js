@@ -363,6 +363,31 @@ test("between Brussels' midnight and the UTC one, a period ending today ends on 
   }
 });
 
+test("in New York's evening, a period ending later stops at the reader's today, not at the UTC day", () => {
+  for (const zone of [{ timeZone: "America/New_York" }, {}]) {
+    /** @param {[string, string]} read */
+    const at = ([from, to]) =>
+      windowsAt("2026-12-29T01:30:00.000Z", {
+        from,
+        to,
+        compareFrom: "2026-11-01T04:00:00.000Z",
+        compareTo: "2026-11-29T04:59:59.999Z",
+        ...zone,
+      }).map(edgesOf);
+    assert.deepEqual(
+      at(["2026-12-01T05:00:00.000Z", "2027-01-01T04:59:59.999Z"]),
+      [
+        ["2026-12-01", "2026-12-28", 28],
+        ["2026-11-01", "2026-11-28", 28],
+      ],
+    );
+    assert.deepEqual(
+      at(["2026-12-29T05:00:00.000Z", "2026-12-30T04:59:59.999Z"])[0],
+      [undefined, undefined, 0],
+    );
+  }
+});
+
 test("today is read in the zone the request names on the day the clocks change", () => {
   const [window] = windowsAt("2026-10-24T22:30:00.000Z", {
     from: "2026-10-24T22:00:00.000Z",
