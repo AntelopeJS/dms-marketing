@@ -9,7 +9,6 @@ import { declare } from "./funnels-helpers.mjs";
 export const tablesReadOnlyKeptRows = {
   id: "the-tables-read-only-the-rows-their-hidden-filter-keeps",
   title: "the websites table answers the caller's tenant's sites, whatever tenant the request asks for, and the funnels table the funnels of the site it is filtered on",
-  entryPoint: "GET /api/marketing/tables/websites/list, .../select, GET /api/marketing/tables/funnels/list",
   async run(/** @type {Ctx} */ ctx) {
     const alpha = await createSite(ctx, { name: "Alpha" });
     const beta = await createSite(ctx, { name: "Beta" });

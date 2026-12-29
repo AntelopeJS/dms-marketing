@@ -10,7 +10,6 @@ export const journeys = [
   {
     id: "the-browser-origin-must-be-the-website-or-a-subdomain-or-an-extra-domain",
     title: "the Origin host (else the Referer host) must be the domain, a subdomain of it or an extra domain; anything else answers 403",
-    entryPoint: "POST /api/marketing/collect",
     async run(/** @type {Ctx} */ ctx) {
       const extra = `${ctx.unique("partner").replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.example.org`;
       const shop = await site(ctx, { extraDomains: [extra] });
@@ -51,7 +50,6 @@ export const journeys = [
   {
     id: "automation-and-missing-user-agents-are-dropped-silently",
     title: "crawlers, command-line tools, HTTP libraries and headless engines that announce themselves, and a missing user agent, answer 200 with every event dropped",
-    entryPoint: "POST /api/marketing/collect",
     async run(/** @type {Ctx} */ ctx) {
       const shop = await site(ctx);
       const event = pageview(shop, "/bots");
@@ -80,7 +78,6 @@ export const journeys = [
   {
     id: "unknown-and-switched-off-websites-answer-404-and-a-paused-module-drops-everything",
     title: "an unknown website or a site with its tracking off answers 404; with the module's collection off every batch answers 200 and is dropped, before any website check",
-    entryPoint: "POST /api/marketing/collect, PUT /api/marketing/websites/:id",
     async run(/** @type {Ctx} */ ctx) {
       const shop = await site(ctx);
       const event = pageview(shop, "/switch");
@@ -112,8 +109,7 @@ export const journeys = [
   },
   {
     id: "a-source-is-limited-to-600-events-a-minute",
-    title: "600 events a minute are allowed per website and address; the 601st is dropped with a 200, another website and another address have their own budget",
-    entryPoint: "POST /api/marketing/collect",
+    title: "600 events a minute are allowed per website and address; the 601st is dropped with a 200, another website has its own budget, and another browser on the same address shares it",
     async run(/** @type {Ctx} */ ctx) {
       const shop = await site(ctx);
       const other = await site(ctx);
@@ -141,7 +137,6 @@ export const journeys = [
   {
     id: "the-client-address-comes-from-trusted-proxies-only",
     title: "X-Forwarded-For is ignored with no trusted proxy, the entry the outermost trusted proxy appended is the visitor with one, and a configured header replaces the count",
-    entryPoint: "POST /api/marketing/collect",
     async run(/** @type {Ctx} */ ctx) {
       const shop = await site(ctx);
       const visitors = async () => new Set((await storedEvents(ctx, shop)).map((event) => String(event.visitorId))).size;

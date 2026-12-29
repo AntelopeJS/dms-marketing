@@ -1,6 +1,6 @@
 import { reads } from "../../../packages/dms-marketing/tests/journeys/marketing.mjs";
 import { collected, pageview } from "../../../packages/dms-marketing/tests/journeys/site.mjs";
-import { shop } from "../../../packages/dms-marketing/tests/journeys/parts/overview-helpers.mjs";
+import { shop } from "../../../packages/dms-marketing/tests/journeys/parts/funnels-helpers.mjs";
 
 /** @typedef {import("../../../packages/dms-marketing/tests/journeys/marketing.mjs").Ctx} Ctx */
 

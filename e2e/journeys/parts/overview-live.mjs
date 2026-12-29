@@ -1,7 +1,7 @@
 import { check, same } from "../../../packages/dms-marketing/tests/journeys/marketing.mjs";
 import { collected, pageview } from "../../../packages/dms-marketing/tests/journeys/site.mjs";
 import { edit } from "../../../packages/dms-marketing/tests/journeys/store.mjs";
-import { shop } from "../../../packages/dms-marketing/tests/journeys/parts/overview-helpers.mjs";
+import { shop } from "../../../packages/dms-marketing/tests/journeys/parts/funnels-helpers.mjs";
 
 /** @typedef {import("../../../packages/dms-marketing/tests/journeys/marketing.mjs").Ctx} Ctx */
 

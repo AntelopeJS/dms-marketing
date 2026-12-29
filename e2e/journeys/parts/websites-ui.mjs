@@ -1,5 +1,6 @@
 import { check, clickUntil, list, mkt, reads, same } from "../../../packages/dms-marketing/tests/journeys/marketing.mjs";
-import { shop, visit } from "../../../packages/dms-marketing/tests/journeys/parts/acquisition-helpers.mjs";
+import { visit } from "../../../packages/dms-marketing/tests/journeys/parts/acquisition-helpers.mjs";
+import { shop } from "../../../packages/dms-marketing/tests/journeys/parts/funnels-helpers.mjs";
 
 /** @typedef {import("../../../packages/dms-marketing/tests/journeys/marketing.mjs").Ctx} Ctx */
 

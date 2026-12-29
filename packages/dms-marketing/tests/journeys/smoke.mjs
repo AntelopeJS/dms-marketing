@@ -7,9 +7,7 @@ import { collected, createSite, eventually, overview, pageview } from "./site.mj
 export const journeys = [
   {
     id: "smoke",
-    tag: "@smoke",
     title: "an owner adds a website, a visit reaches the collector and the Overview counts its pageview",
-    entryPoint: "/modules/marketing/websites, POST /api/marketing/collect, /modules/marketing/overview",
     async run(/** @type {Ctx} */ ctx) {
       const site = await createSite(ctx, { name: "Smoke shop" });
       await ctx.verify("the website is created", [check("POST /websites answers its id", site.answer.status === 200 && site.id !== "", site.answer.body)], { critical: true });

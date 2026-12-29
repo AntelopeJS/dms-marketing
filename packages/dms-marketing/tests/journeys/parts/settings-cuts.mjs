@@ -1,7 +1,8 @@
 import { fixture, mkt, pick, same, text } from "../marketing.mjs";
 import { collected, createSite, pageview } from "../site.mjs";
 import { DAY_MS, drop, edit, rows } from "../store.mjs";
-import { history, shop } from "./overview-helpers.mjs";
+import { shop } from "./funnels-helpers.mjs";
+import { history } from "./overview-helpers.mjs";
 
 /** @typedef {import("../marketing.mjs").Ctx} Ctx */
 
@@ -45,12 +46,11 @@ async function ahead(ctx, ms, body) {
   }
 }
 
-/** @type {{ id: string, title: string, entryPoint: string, run: (ctx: Ctx) => Promise<void> }[]} */
+/** @type {{ id: string, title: string, run: (ctx: Ctx) => Promise<void> }[]} */
 export const journeys = [
   {
     id: "a-raw-events-cut-says-how-many-events-it-deletes",
     title: "lowering the raw-event retention answers 409 on rawEventsRetentionDays naming raw_events and the exact count older than the new retention; events inside the new retention are not counted",
-    entryPoint: "PUT /api/marketing/settings",
     async run(ctx) {
       const site = await createSite(ctx);
       await collected(ctx, "five events", site, [pageview(site, "/a"), pageview(site, "/b"), pageview(site, "/c"), pageview(site, "/d"), pageview(site, "/e")]);
@@ -69,7 +69,6 @@ export const journeys = [
   {
     id: "a-statistics-cut-counts-sessions-then-rollups-and-a-snapshot-cut-counts-captures",
     title: "a statistics cut names sessions with their count, or daily rollups when no session is that old; a snapshot-retention cut names snapshots with their count",
-    entryPoint: "PUT /api/marketing/settings",
     async run(ctx) {
       const site = await shop(ctx);
       await history(ctx, site, [{ visitor: "a", daysAgo: 100, minutes: [0, 1], paths: ["/a", "/b"] }, { visitor: "b", daysAgo: 100, minutes: [5], paths: ["/a"] }, { visitor: "c", daysAgo: 100, minutes: [9], paths: ["/a"] }]);
@@ -92,7 +91,6 @@ export const journeys = [
   {
     id: "a-warned-cut-applies-when-sent-again-within-ten-minutes",
     title: "after the 409 the same cut is saved 9 minutes 59 seconds later (the backend clock moved ahead)",
-    entryPoint: "PUT /api/marketing/settings",
     async run(ctx) {
       const site = await createSite(ctx);
       await collected(ctx, "one event", site, [pageview(site, "/a")]);
@@ -105,7 +103,6 @@ export const journeys = [
   {
     id: "a-warned-cut-is-asked-again-after-ten-minutes",
     title: "after the 409 the same cut is answered 409 again 10 minutes and 1 second later, and applies when sent right after",
-    entryPoint: "PUT /api/marketing/settings",
     async run(ctx) {
       const site = await createSite(ctx);
       await collected(ctx, "one event", site, [pageview(site, "/a")]);

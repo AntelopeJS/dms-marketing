@@ -42,7 +42,6 @@ export const journeys = [
   {
     id: "a-website-is-registered-with-normalised-hosts",
     title: "a website keeps a name of up to 100 characters, stores bare lowercase hosts, takes localhost and addresses, and starts with tracking on and snapshots off",
-    entryPoint: "POST /api/marketing/websites",
     async run(/** @type {Ctx} */ ctx) {
       const plain = await createSite(ctx, { name: "Plain", domain: "plain.example.com" });
       const row = await listed(ctx, plain.id);
@@ -74,7 +73,6 @@ export const journeys = [
   {
     id: "a-host-belongs-to-one-website-of-the-workspace",
     title: "a domain or an extra host another website already declares is a 409 with the field, in both directions, on create and on update",
-    entryPoint: "POST /api/marketing/websites, PUT /api/marketing/websites/:id",
     async run(/** @type {Ctx} */ ctx) {
       const first = await createSite(ctx, { name: "First", domain: "first.example.com", extraDomains: ["alias.example.com"] });
       const sameDomain = await mkt(ctx, "the same domain", "POST", "/websites", { body: { name: "Second", domain: "first.example.com" } });
@@ -95,7 +93,6 @@ export const journeys = [
   {
     id: "a-website-picker-lists-the-sites-by-name",
     title: "the websites a relation picker offers come by name, the first page holding the first names, and a request that names a sort keeps it",
-    entryPoint: "GET /api/marketing/tables/websites/select",
     async run(/** @type {Ctx} */ ctx) {
       for (const letter of ["G", "C", "K", "A", "I", "E", "L", "B", "H", "D", "J", "F"]) await createSite(ctx, { name: `Site ${letter}` });
       const names = (/** @type {{ body: unknown }} */ answer) => list(answer.body, "results").map((row) => String(row.name).replace("Site ", "")).join("");
@@ -111,7 +108,6 @@ export const journeys = [
   {
     id: "an-update-changes-only-the-keys-it-carries",
     title: "PUT changes only the keys present, pauses with trackingEnabled false, and a website that does not exist is a 404",
-    entryPoint: "PUT /api/marketing/websites/:id",
     async run(/** @type {Ctx} */ ctx) {
       const shop = await createSite(ctx, { name: "Shop", domain: "update.example.com", extraDomains: ["keep.example.com"], snapshotMaskText: true });
       const renamed = await mkt(ctx, "rename only", "PUT", `/websites/${shop.id}`, { body: { name: "Shop 2" } });
@@ -129,9 +125,7 @@ export const journeys = [
   },
   {
     id: "a-website-is-waiting-then-live-and-its-connection-is-readable",
-    tag: "@smoke",
-    title: "a website waits for its first pageview, is live while its last event is under 5 minutes old, and the install guide's check reports its last visit",
-    entryPoint: "GET /api/marketing/websites/:id/connection, GET /api/marketing/context",
+    title: "a website waits for its first pageview, turns live once a visit arrives, and the install guide's check reports its last visit",
     async run(/** @type {Ctx} */ ctx) {
       const shop = await createSite(ctx);
       const before = await mkt(ctx, "connection before any visit", "GET", `/websites/${shop.id}/connection`);
@@ -148,7 +142,6 @@ export const journeys = [
   {
     id: "a-refused-browser-host-can-be-allowed-from-the-install-guide",
     title: "a host refused with a browser's headers is remembered (5 per site), Allow this host adds it to the extra hosts, and a hand-made request is not offered",
-    entryPoint: "POST /api/marketing/collect, POST /api/marketing/websites/:id/allow-host",
     async run(/** @type {Ctx} */ ctx) {
       const shop = await createSite(ctx);
       const event = pageview(shop, "/r");
@@ -190,7 +183,6 @@ export const journeys = [
   {
     id: "purges-and-deletion-take-only-the-sites-own-data",
     title: "the counts, the heatmaps purge, the full purge (idempotent) and the deletion remove one site's rows and leave another site's intact",
-    entryPoint: "GET /api/marketing/websites/:id/deletion, POST /api/marketing/websites/:id/purge, DELETE /api/marketing/websites/:id",
     async run(/** @type {Ctx} */ ctx) {
       const doomed = await createSite(ctx, { name: "Doomed" });
       const kept = await createSite(ctx, { name: "Kept" });

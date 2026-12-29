@@ -66,11 +66,10 @@ export async function session(ctx, site, visitor, steps) {
  * @param {Ctx} ctx The journey
  * @param {Site} site The website
  * @param {string} id The funnel
- * @param {string} [query] More query parameters
  * @returns {Promise<{ answer: Awaited<ReturnType<typeof mkt>>, steps: Record<string, unknown>[], total: number }>} The steps and the sessions that entered
  */
-export async function results(ctx, site, id, query = "") {
-  const answer = await mkt(ctx, `read the results of ${id}`, "GET", `/funnels/${id}/results?website=${site.id}${query}`);
+export async function results(ctx, site, id) {
+  const answer = await mkt(ctx, `read the results of ${id}`, "GET", `/funnels/${id}/results?website=${site.id}`);
   const steps = list(answer.body, "computation", "steps");
   return { answer, steps, total: num(answer.body, "computation", "totalSessions") };
 }

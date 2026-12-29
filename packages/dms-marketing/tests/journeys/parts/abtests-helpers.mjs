@@ -9,26 +9,24 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const STEPS = [{ kind: "url", value: "/pricing" }, { kind: "custom", value: "signup" }];
 
 /**
- * Declares a funnel split in a state, then replays exposed sessions through the live pipeline: each arm has `n`
+ * Declares a running funnel split, then replays exposed sessions through the live pipeline: each arm has `n`
  * sessions that saw `/pricing` and were exposed to the arm, `conv` of them signed up.
  *
  * @param {Ctx} ctx The journey
  * @param {Site} site The website
- * @param {{ id?: string, key?: string, weights?: Record<string, number>, status?: "draft" | "running" | "stopped", startedDaysAgo?: number, arms: Arms, stoppedMinutesAgo?: number }} spec The split and its traffic
+ * @param {{ id?: string, key?: string, weights?: Record<string, number>, startedDaysAgo?: number, arms: Arms }} spec The split and its traffic
  * @returns {Promise<string>} The funnel id
  */
 export async function split(ctx, site, spec) {
   const id = spec.id ?? ctx.unique("split").replace(/\W+/g, "-");
   const key = spec.key ?? "hero";
   const keys = Object.keys(spec.arms);
-  /** @type {{ key: string, status: string, startedAt: number, stoppedAt?: number, variations: { key: string, weight: number }[] }} */
   const experiment = {
     key,
-    status: spec.status ?? "running",
+    status: "running",
     startedAt: Date.now() - (spec.startedDaysAgo ?? 10) * DAY_MS,
     variations: keys.map((name) => ({ key: name, weight: spec.weights?.[name] ?? 1 })),
   };
-  if (spec.status === "stopped") experiment.stoppedAt = Date.now() - (spec.stoppedMinutesAgo ?? 5) * 60_000;
   const declared = await declare(ctx, site, { id, name: "Hero", steps: STEPS, experiment });
   await ctx.verify("the split is declared", [same("answer", pick(declared.body, "result", "status"), "created")], { critical: true });
   const start = yesterdayNoon();

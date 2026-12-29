@@ -1,6 +1,6 @@
 import { check, fixture, isRow, list, mkt, pick, same, text } from "../marketing.mjs";
 import { count } from "../store.mjs";
-import { createSite } from "../site.mjs";
+import { site } from "./collect-helpers.mjs";
 import { declare } from "./funnels-helpers.mjs";
 import { history } from "./overview-helpers.mjs";
 
@@ -30,15 +30,14 @@ function idOf(row) {
  * @returns {Promise<Site>} The website
  */
 async function workspace(ctx, funnel) {
-  const site = await createSite(ctx, { snapshotsEnabled: true });
-  await ctx.verify("the website exists", [check("POST /websites answers its id", site.id !== "", site.answer.body)], { critical: true });
-  const declared = await declare(ctx, site, { id: funnel, steps: [{ kind: "url", value: "/a" }, { kind: "custom", value: "signup" }] });
+  const created = await site(ctx, { snapshotsEnabled: true });
+  const declared = await declare(ctx, created, { id: funnel, steps: [{ kind: "url", value: "/a" }, { kind: "custom", value: "signup" }] });
   await ctx.verify("the funnel is declared", [same("status", pick(declared.body, "result", "status"), "created")], { critical: true });
-  await history(ctx, site, [{ visitor: "v", daysAgo: 2, minutes: [0, 1], paths: ["/a", "/b"], custom: ["signup"] }]);
-  const snapshot = await fixture(ctx, "declare a page snapshot", "POST", "/snapshot", { tenantId: "default", websiteId: site.id, url: `https://${site.domain}/p`, html: "<body>x</body>", viewport: { width: 1280, height: 800 }, document: { width: 1280, height: 800 } });
-  const picked = await mkt(ctx, "pick the website", "PUT", "/context", { body: { website: site.id } });
+  await history(ctx, created, [{ visitor: "v", daysAgo: 2, minutes: [0, 1], paths: ["/a", "/b"], custom: ["signup"] }]);
+  const snapshot = await fixture(ctx, "declare a page snapshot", "POST", "/snapshot", { tenantId: "default", websiteId: created.id, url: `https://${created.domain}/p`, html: "<body>x</body>", viewport: { width: 1280, height: 800 }, document: { width: 1280, height: 800 } });
+  const picked = await mkt(ctx, "pick the website", "PUT", "/context", { body: { website: created.id } });
   await ctx.verify("the snapshot and the pick are stored", [same("snapshot and pick", [pick(snapshot.body, "ok"), picked.status], [true, 200])], { critical: true });
-  return site;
+  return created;
 }
 
 /**
@@ -62,7 +61,6 @@ export const journeys = [
   {
     id: "the-workspace-export-holds-the-websites-funnels-rollups-and-captures",
     title: "the TENANT_DATA_EXPORT contribution is the marketing module's websites and what it holds of the tenant: daily statistics, funnels, member preferences and imports, with the events, sessions and page snapshots in files beside it",
-    entryPoint: "Hook.TENANT_DATA_EXPORT",
     async run(/** @type {Ctx} */ ctx) {
       const site = await workspace(ctx, "exported");
       const answer = await fixture(ctx, "export the workspace", "POST", "/tenant/export", { tenantId: "default" });
@@ -86,7 +84,6 @@ export const journeys = [
   {
     id: "deleting-the-workspace-purges-every-marketing-table-and-its-websites",
     title: "the TENANT_DELETED handler deletes the tenant's events, sessions, page snapshots, rollups, funnels, member preferences and applied imports, and its websites, and a second run finds nothing left",
-    entryPoint: "Hook.TENANT_DELETED",
     async run(/** @type {Ctx} */ ctx) {
       const site = await workspace(ctx, "doomed");
       const before = await counts(ctx, site);

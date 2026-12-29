@@ -6,12 +6,11 @@ import { results, shop } from "./funnels-helpers.mjs";
 const STEPS = [{ kind: "url", value: "/pricing" }];
 const ARMS = [{ key: "a", weight: 1 }, { key: "b", weight: 1 }];
 
-/** @type {{ id: string, title: string, entryPoint: string, run: (ctx: Ctx) => Promise<void> }[]} */
+/** @type {{ id: string, title: string, run: (ctx: Ctx) => Promise<void> }[]} */
 export const journeys = [
   {
     id: "a-split-moves-draft-running-stopped-and-freezes-its-key-and-variations",
     title: "a split goes draft to running and between running and stopped, never back to draft; a stop closes a run and a resume opens the next; the key and the variations freeze once it leaves draft; it can be removed only as a draft; the name stays editable",
-    entryPoint: "PUT /api/marketing/tables/funnels/edit",
     async run(ctx) {
       const site = await shop(ctx);
       const made = await mkt(ctx, "create a draft split", "POST", "/tables/funnels/new", { body: { websiteId: site.id, name: "Split", steps: STEPS, experiment: { key: "hero", variations: ARMS } } });

@@ -32,7 +32,6 @@ export const journeys = [
   {
     id: "the-settings-start-from-the-configuration-defaults",
     title: "a deployment with no saved settings reads 90, 395 and 30 days, 10 % sampling and collection on, and At a glance draws them on a 760-day scale",
-    entryPoint: "GET /api/marketing/settings, GET /api/marketing/settings/glance",
     async run(/** @type {Ctx} */ ctx) {
       const read = await mkt(ctx, "read the settings", "GET", SETTINGS);
       await ctx.verify("the defaults", [same("the settings", read.body, DEFAULTS)]);
@@ -49,8 +48,7 @@ export const journeys = [
   },
   {
     id: "values-out-of-bounds-are-refused-under-their-field-never-clamped",
-    title: "every documented bound is refused just outside and saved on the bound, a decimal is rounded, an unknown key or a body that is not JSON is a 400",
-    entryPoint: "PUT /api/marketing/settings",
+    title: "every documented bound is refused just outside and the upper bounds and 0 % sampling save, a decimal is rounded, an unknown key or a body that is not JSON is a 400",
     async run(/** @type {Ctx} */ ctx) {
       /** @type {[string, Record<string, unknown>, string][]} */
       const refused = [
@@ -82,7 +80,6 @@ export const journeys = [
   {
     id: "retentions-keep-their-order",
     title: "a snapshot retention above the raw-event retention and a statistics retention below it are refused, at the edge and one day over",
-    entryPoint: "PUT /api/marketing/settings",
     async run(/** @type {Ctx} */ ctx) {
       await save(ctx, "raw 100, snapshots 100, statistics 200", { rawEventsRetentionDays: 100, snapshotRetentionDays: 100, statisticsRetentionDays: 200 });
       const snapshotsOver = await save(ctx, "snapshots 101 with raw 100", { snapshotRetentionDays: 101 });
@@ -104,7 +101,6 @@ export const journeys = [
   {
     id: "a-save-merges-and-null-or-the-default-follows-the-configuration",
     title: "a field left out keeps its value, null or the configuration default goes back to following it, and the master switch is a field of its own",
-    entryPoint: "PUT /api/marketing/settings",
     async run(/** @type {Ctx} */ ctx) {
       await save(ctx, "raw 120 and sampling 50", { rawEventsRetentionDays: 120, heatmapSamplePercent: 50 });
       await save(ctx, "statistics only", { statisticsRetentionDays: 500 });
@@ -125,7 +121,6 @@ export const journeys = [
   {
     id: "a-retention-cut-that-deletes-data-asks-before-it-applies",
     title: "the first save of a cut that would delete stored events is a 409 that says what goes; saving it again applies it; a cut that deletes nothing saves at once",
-    entryPoint: "PUT /api/marketing/settings",
     async run(/** @type {Ctx} */ ctx) {
       const shop = await createSite(ctx);
       await collected(ctx, "one pageview", shop, [pageview(shop, "/old")]);

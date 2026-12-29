@@ -1,5 +1,4 @@
-import { check, fixture, mkt, pick, same } from "../marketing.mjs";
-import { createSite } from "../site.mjs";
+import { fixture, mkt, pick, same } from "../marketing.mjs";
 
 /** @typedef {import("../marketing.mjs").Ctx} Ctx */
 /** @typedef {import("../site.mjs").Site} Site */
@@ -15,18 +14,6 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export function utcDay(daysAgo) {
   const now = new Date();
   return Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) - daysAgo * DAY_MS;
-}
-
-/**
- * A website that exists.
- *
- * @param {Ctx} ctx The journey
- * @returns {Promise<Site>} The website
- */
-export async function shop(ctx) {
-  const created = await createSite(ctx);
-  await ctx.verify("the website exists", [check("POST /websites answers its id", created.id !== "", created.answer.body)], { critical: true });
-  return created;
 }
 
 /**

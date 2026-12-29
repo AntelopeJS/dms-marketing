@@ -1,7 +1,8 @@
 import { byText, check, fixture, list, mkt, num, pick, same } from "./marketing.mjs";
 import { collected, pageview } from "./site.mjs";
 import { journeys as context } from "./parts/overview-context.mjs";
-import { block, history, period, shop, utcDay } from "./parts/overview-helpers.mjs";
+import { shop } from "./parts/funnels-helpers.mjs";
+import { block, history, period, utcDay } from "./parts/overview-helpers.mjs";
 import { journeys as defaultPeriod } from "./parts/overview-period.mjs";
 
 /** @typedef {import("./marketing.mjs").Ctx} Ctx */

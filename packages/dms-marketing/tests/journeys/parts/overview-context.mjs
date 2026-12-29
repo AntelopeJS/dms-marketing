@@ -1,18 +1,18 @@
 import { list, mkt, num, pick, same } from "../marketing.mjs";
 import { collected, pageview } from "../site.mjs";
-import { history, period, shop } from "./overview-helpers.mjs";
+import { shop } from "./funnels-helpers.mjs";
+import { history, period } from "./overview-helpers.mjs";
 
 /** @typedef {import("../marketing.mjs").Ctx} Ctx */
 
 /** Built when a journey reads, so it counts from the day that journey runs. */
 const week = () => period(6, 0);
 
-/** @type {{ id: string, title: string, entryPoint: string, run: (ctx: Ctx) => Promise<void> }[]} */
+/** @type {{ id: string, title: string, run: (ctx: Ctx) => Promise<void> }[]} */
 export const journeys = [
   {
     id: "a-block-resolves-its-website-from-the-url-then-the-pick-then-the-latest",
     title: "the website query wins over the member's pick, the pick wins over the most recently active site while it still belongs to the tenant, and a tenant with no website answers 404",
-    entryPoint: "GET /api/marketing/blocks/kpi, PUT /api/marketing/context",
     async run(ctx) {
       const none = await mkt(ctx, "a block with no website in the tenant", "GET", `/blocks/kpi?metric=pageviews&${week()}`);
       await ctx.verify("no website", [same("status", none.status, 404)]);
@@ -31,7 +31,6 @@ export const journeys = [
   {
     id: "an-imported-site-turns-live-with-the-first-collected-hit",
     title: "a site that only holds imported history reads imported; its first collected hit turns it live; the context bar lists waiting, imported and paused sites with their state",
-    entryPoint: "GET /api/marketing/context",
     async run(ctx) {
       const waiting = await shop(ctx);
       const imported = await shop(ctx);

@@ -1,21 +1,9 @@
-import { check, counts, list, mkt, num, same } from "../marketing.mjs";
-import { collect, createSite, eventually, overview } from "../site.mjs";
+import { counts, list, mkt, num, same } from "../marketing.mjs";
+import { collect, eventually, overview } from "../site.mjs";
 
 /** @typedef {import("../marketing.mjs").Ctx} Ctx */
 /** @typedef {import("../site.mjs").Site} Site */
 /** @typedef {{ query?: string, referrer?: string }} Visit */
-
-/**
- * A website that exists.
- *
- * @param {Ctx} ctx The journey
- * @returns {Promise<Site>} The website
- */
-export async function shop(ctx) {
-  const created = await createSite(ctx);
-  await ctx.verify("the website exists", [check("POST /websites answers its id", created.id !== "", created.answer.body)], { critical: true });
-  return created;
-}
 
 /**
  * Sends one pageview per visit, each from a visitor of its own (the agent differs), so each visit is one session.
@@ -50,11 +38,10 @@ export async function channels(ctx, site, sessions) {
  *
  * @param {Ctx} ctx The journey
  * @param {Site} site The website
- * @param {string} [query] More query parameters
  * @returns {Promise<Awaited<ReturnType<typeof mkt>>>} The answer
  */
-export function channelsBlock(ctx, site, query = "") {
-  return mkt(ctx, "read the channels card", "GET", `/blocks/channels?website=${site.id}${query}`);
+export function channelsBlock(ctx, site) {
+  return mkt(ctx, "read the channels card", "GET", `/blocks/channels?website=${site.id}`);
 }
 
 /**

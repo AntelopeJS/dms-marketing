@@ -1,4 +1,4 @@
-import { BROWSER_UA, check, fixture, mkt, num, pick, raw, text } from "./marketing.mjs";
+import { BROWSER_UA, check, fixture, mkt, num, raw, text } from "./marketing.mjs";
 import { count } from "./store.mjs";
 
 /**
@@ -9,14 +9,11 @@ import { count } from "./store.mjs";
  * @typedef {{ id: string, domain: string, name: string, answer: Answer }} Site
  */
 
-/** The window every tenant-member read takes when it gets no `from` and `to`. */
-export const DAY_MS = 24 * 60 * 60 * 1000;
-
 /**
  * Registers a website through the API, the way the Websites page's Add a website does.
  *
  * @param {Ctx} ctx The journey
- * @param {{ name?: string, domain?: string, extraDomains?: string[], snapshotsEnabled?: boolean, snapshotMaskText?: boolean, as?: string }} [spec] The website
+ * @param {{ name?: string, domain?: string, extraDomains?: string[], snapshotsEnabled?: boolean, snapshotMaskText?: boolean }} [spec] The website
  * @returns {Promise<Site>} The website, with its id empty when the call was refused
  */
 export async function createSite(ctx, spec = {}) {
@@ -24,7 +21,6 @@ export async function createSite(ctx, spec = {}) {
   const domain = spec.domain ?? `${ctx.unique("shop").replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.example.com`;
   const answer = await mkt(ctx, `create the website ${name}`, "POST", "/websites", {
     body: { name, domain, extraDomains: spec.extraDomains, snapshotsEnabled: spec.snapshotsEnabled, snapshotMaskText: spec.snapshotMaskText },
-    as: spec.as,
   });
   return { id: text(answer.body, "_id"), domain, name, answer };
 }
@@ -151,15 +147,6 @@ export function overview(ctx, site, window = {}) {
   if (window.from !== undefined) query.set("from", new Date(window.from).toISOString());
   if (window.to !== undefined) query.set("to", new Date(window.to).toISOString());
   return mkt(ctx, `read the overview of ${site.id}`, "GET", `/stats/overview?${query}`, { as: window.as });
-}
-
-/**
- * @param {Answer} answer An answer
- * @param {...(string | number)} path A field path
- * @returns {unknown} The field
- */
-export function field(answer, ...path) {
-  return pick(answer.body, ...path);
 }
 
 /**

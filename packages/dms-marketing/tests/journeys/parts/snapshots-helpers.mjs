@@ -1,21 +1,8 @@
-import { BROWSER_UA, check, isRow, mkt, parseJson, raw, same, text } from "../marketing.mjs";
-import { collect, createSite, pageview } from "../site.mjs";
+import { BROWSER_UA, isRow, mkt, parseJson, raw, same, text } from "../marketing.mjs";
+import { collect, pageview } from "../site.mjs";
 
 /** @typedef {import("../marketing.mjs").Ctx} Ctx */
 /** @typedef {import("../site.mjs").Site} Site */
-
-/**
- * A website with snapshots on.
- *
- * @param {Ctx} ctx The journey
- * @param {Parameters<typeof createSite>[1]} [spec] More of the website
- * @returns {Promise<Site>} The website
- */
-export async function snapshotSite(ctx, spec = {}) {
-  const created = await createSite(ctx, { snapshotsEnabled: true, ...spec });
-  await ctx.verify("the website exists", [check("POST /websites answers its id", created.id !== "", created.answer.body)], { critical: true });
-  return created;
-}
 
 /**
  * Asks the negotiation route for a capture, as a visitor's tracker does.
@@ -73,16 +60,15 @@ export async function visit(ctx, site, path, ua = BROWSER_UA) {
 }
 
 /**
- * The stored capture of a path and layout.
+ * The stored desktop capture of a path.
  *
  * @param {Ctx} ctx The journey
  * @param {Site} site The website
  * @param {string} path The page
- * @param {string} [layout] The layout
  * @returns {Promise<{ answer: Awaited<ReturnType<typeof mkt>>, html: string }>} The answer and the stored document
  */
-export async function stored(ctx, site, path, layout = "desktop") {
-  const answer = await mkt(ctx, `read the capture of ${path}`, "GET", `/stats/snapshot?website=${site.id}&path=${path}&layout=${layout}`);
+export async function stored(ctx, site, path) {
+  const answer = await mkt(ctx, `read the capture of ${path}`, "GET", `/stats/snapshot?website=${site.id}&path=${path}&layout=desktop`);
   const html = text(answer.body, "snapshot", "html");
   return { answer, html };
 }
