@@ -239,7 +239,6 @@ function loadTracker(page) {
     },
     /** @param {Element} target */
     scroll: (target) => fire(documentListeners, "scroll", { target }),
-    /** Hides the tab, then shows it again. */
     hideAndShow() {
       for (const state of ["hidden", "visible"]) {
         context.document.visibilityState = state;
