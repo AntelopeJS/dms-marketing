@@ -125,8 +125,7 @@ export class MarketingSession extends Table {
 
   /**
    * Set when an import counts a day in a session stored before that day. A call
-   * that resumes the import on that day puts it back, which needs none of the
-   * raw events: their retention may have deleted them.
+   * that resumes the import on that day puts it back.
    */
   @Field("any")
   declare beforeImport?: SessionBeforeImport;
