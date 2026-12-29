@@ -111,12 +111,12 @@ function withoutRedirectLabel(domain: string): string {
 /**
  * Referrer reduced to its domain; full referrer URLs can embed search terms
  * or user paths we have no reason to keep. Self-referrals are dropped — they
- * are navigation, not acquisition — which is why the caller passes every host
- * the site answers on (see collectOwnHostnames).
+ * are navigation, not acquisition — which is why the caller says which hosts
+ * the site answers on (see ownHostTest).
  */
 export function extractReferrerDomain(
   referrer: string | undefined,
-  ownHostnames: ReadonlySet<string>,
+  isOwnHost: (bareHostname: string) => boolean,
 ): string | undefined {
   if (!referrer) {
     return undefined;
@@ -126,9 +126,9 @@ export function extractReferrerDomain(
     return undefined;
   }
   const host = toBareHostname(url.hostname);
-  if (!host || ownHostnames.has(host)) {
+  if (!host || isOwnHost(host)) {
     return undefined;
   }
   const domain = withoutRedirectLabel(host);
-  return ownHostnames.has(domain) ? undefined : domain;
+  return isOwnHost(domain) ? undefined : domain;
 }
