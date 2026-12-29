@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useI18n } from '#dms/frontend-module'
-import { MAX_STEP_VALUE_LENGTH } from '../utils/funnel-draft'
+import { MAX_STEP_VALUE_LENGTH, MAX_STEPS } from '../utils/funnel-draft'
 import {
   parseFunnelStepsValue,
   type FunnelStepDraft,
@@ -19,7 +19,6 @@ interface StepKindMeta {
 }
 
 const MIN_STEPS = 1
-const MAX_STEPS = 10
 
 const props = defineProps<{
   modelValue?: FunnelStepDraft[] | string | null
@@ -82,17 +81,11 @@ function onEdit(): void {
 }
 
 function addStep(): void {
-  if (steps.value.length >= MAX_STEPS) {
-    return
-  }
   steps.value.push(emptyStep())
   onEdit()
 }
 
 function removeStep(index: number): void {
-  if (steps.value.length <= MIN_STEPS) {
-    return
-  }
   steps.value.splice(index, 1)
   onEdit()
 }

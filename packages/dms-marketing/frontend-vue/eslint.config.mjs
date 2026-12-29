@@ -15,9 +15,7 @@ const NUXT_ONLY_FLAG = {
 
 export default antelopeNuxtConfig({
   typeAware: { tsconfigRootDir: import.meta.dirname },
-  rules: { curly: ['error', 'all'] },
 })
-  .prepend({ ignores: ['.dms-types/**'] })
   .append({
     files: ['app/**/*.ts', 'app/**/*.vue', 'dms.frontend.ts'],
     rules: { 'no-restricted-syntax': ['error', NUXT_ONLY_FLAG] },

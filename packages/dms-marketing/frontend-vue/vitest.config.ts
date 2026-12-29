@@ -18,6 +18,7 @@ export default defineConfig({
   },
   test: {
     ...testTimeouts,
+    setupFiles: ['./tests/setup-globals.ts'],
     projects: [
       {
         extends: true,

@@ -1,13 +1,3 @@
-/** Whether `value` is a string. */
-export function isString(value: unknown): value is string {
-  return typeof value === 'string'
-}
-
-/** Whether `value` is a number, `NaN` included. */
-export function isNumber(value: unknown): value is number {
-  return typeof value === 'number'
-}
-
 /** Whether `value` is a finite number: not `NaN`, not infinite. */
 export function isFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value)

@@ -94,8 +94,6 @@ const PROBE_VIEWPORT_HEIGHT = 900
 const PANE_HEIGHT = 620
 /** Overflow beyond the chosen layout width worth telling the operator about. */
 const OVERFLOW_TOLERANCE = 1.05
-/** The upload cap of a backend that does not say its own. */
-const DEFAULT_SNAPSHOT_BYTE_CAP = 1024 * 1024
 
 const api = useMarketingApi()
 const { t, locale } = useI18n()
@@ -228,7 +226,6 @@ const {
   noSnapshotYet,
   tooHeavy,
   mebibytes,
-  DEFAULT_SNAPSHOT_BYTE_CAP,
   overlayMode,
   drift,
   locale,

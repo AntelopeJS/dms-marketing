@@ -1,5 +1,4 @@
 import { computed } from 'vue'
-import { isNumber } from '../../utils/guards'
 import type { VariationDraft } from '../types/funnelBuilder'
 import {
   MAX_VARIATIONS,

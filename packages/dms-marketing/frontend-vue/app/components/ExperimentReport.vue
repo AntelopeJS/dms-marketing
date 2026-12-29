@@ -269,15 +269,6 @@ const snippet = computed(() =>
     localizedSnippetComments(t),
   ),
 )
-
-const withheldCounts = computed(() =>
-  arms.value.map((arm, index) => ({
-    key: arm.key,
-    letter: letter(index),
-    exposed: arm.exposedSessions,
-    goal: goalSessions(arm),
-  })),
-)
 </script>
 
 <template>
@@ -332,22 +323,22 @@ const withheldCounts = computed(() =>
       </p>
       <ul class="flex flex-col gap-1.5">
         <li
-          v-for="arm in withheldCounts"
+          v-for="(arm, index) in arms"
           :key="arm.key"
           class="flex flex-wrap items-center gap-x-3 gap-y-0.5 font-label text-sm"
         >
           <span
             class="grid size-5 place-items-center rounded text-3xs font-semibold"
-            :class="armStyle(arm.letter.charCodeAt(0) - LETTER_A).chip"
+            :class="armStyle(index).chip"
           >
-            {{ arm.letter }}
+            {{ letter(index) }}
           </span>
           <span class="w-28 truncate text-highlighted">{{ arm.key }}</span>
           <span class="text-muted">
             {{
               t('page.marketing.experiment.raw_counts', {
-                exposed: formatNumber(arm.exposed, locale),
-                goal: formatNumber(arm.goal, locale),
+                exposed: formatNumber(arm.exposedSessions, locale),
+                goal: formatNumber(goalSessions(arm), locale),
               })
             }}
           </span>

@@ -4,9 +4,7 @@
  * live gate bounds what its table follows, the arrivals, so a change a person
  * made must not wait behind it: it reads as an action of the user does.
  */
-const props = withDefaults(defineProps<{ websitesTopic?: string }>(), {
-  websitesTopic: undefined,
-})
+const props = defineProps<{ websitesTopic?: string }>()
 
 useRealtimeTopic(props.websitesTopic, (event) => {
   if ('type' in event) {

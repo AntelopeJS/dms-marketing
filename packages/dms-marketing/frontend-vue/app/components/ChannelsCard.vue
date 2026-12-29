@@ -27,21 +27,13 @@ interface ChannelsResponse {
   compared?: boolean
 }
 
-const props = withDefaults(
-  defineProps<{
-    fetchUrl: string
-    periodScope?: string
-    realtimeTopic?: string
-    componentId?: string
-    pageId?: string
-  }>(),
-  {
-    periodScope: undefined,
-    realtimeTopic: undefined,
-    componentId: undefined,
-    pageId: undefined,
-  },
-)
+const props = defineProps<{
+  fetchUrl: string
+  periodScope?: string
+  realtimeTopic?: string
+  componentId?: string
+  pageId?: string
+}>()
 
 /** The channels the route always lists, each in its row: the skeleton's. */
 const SKELETON_ROWS = 6

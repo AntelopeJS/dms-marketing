@@ -24,15 +24,12 @@ import { fractionDigits } from '../constants'
  * settings modal (the table's default row action); the snapshot pill opens
  * it on the snapshot switch.
  */
-const props = withDefaults(
-  defineProps<{
-    row: WebsiteRow
-    rowId?: string
-    selected?: boolean
-    open?: () => void
-  }>(),
-  { rowId: undefined, selected: false, open: undefined },
-)
+const props = defineProps<{
+  row: WebsiteRow
+  rowId?: string
+  selected?: boolean
+  open?: () => void
+}>()
 
 const CLOCK_TICK_MS = 15_000
 

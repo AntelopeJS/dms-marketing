@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { isString } from '../utils/guards'
 import { useDmsRoute, useDmsRouter, useI18n } from '#dms/frontend-module'
 import { useMarketingContext } from '../composables/useMarketingContext'
 import {
@@ -28,20 +27,12 @@ import { MS_PER_DAY, fractionDigits } from '../constants'
  * link, the reader's saved site), the page URL is put on the funnel's; a site
  * picked in the bar afterwards leads to that site's funnels.
  */
-const props = withDefaults(
-  defineProps<{
-    periodScope?: string
-    realtimeTopic?: string
-    componentId?: string
-    pageId?: string
-  }>(),
-  {
-    periodScope: undefined,
-    realtimeTopic: undefined,
-    componentId: undefined,
-    pageId: undefined,
-  },
-)
+const props = defineProps<{
+  periodScope?: string
+  realtimeTopic?: string
+  componentId?: string
+  pageId?: string
+}>()
 
 const MS_PER_HOUR = 3_600_000
 const HTTP_NOT_FOUND = 404

@@ -213,8 +213,6 @@ async function mountExplorer(
   app.provide(MARKETING_CONTEXT_KEY, {
     websites: computed(() => [website]),
     selected: computed(() => website),
-    select: async () => {},
-    reload: async () => {},
   })
   for (const name of [
     'DmsAutoLink',

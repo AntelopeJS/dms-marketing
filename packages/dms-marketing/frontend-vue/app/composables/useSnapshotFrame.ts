@@ -140,9 +140,7 @@ function missingAnchorsIn(
  * Reads the geometry of the snapshot in `frame`. The size is published once, as
  * measured and never clamped: a document too large to draw is a decision for
  * the caller, and shrinking it here would misplace every click by the ratio it
- * was shrunk. `stop()` ends reading without publishing, for a frame the caller
- * resizes by hand, and `reset()` forgets the size and waits for the frame to
- * load again. A new frame is a new reading: the ref is only set once the iframe
+ * was shrunk. A new frame is a new reading: the ref is only set once the iframe
  * is rendered, which the caller does conditionally and keyed.
  */
 export function useSnapshotFrame(frame: Ref<HTMLIFrameElement | null>) {
@@ -192,11 +190,6 @@ export function useSnapshotFrame(frame: Ref<HTMLIFrameElement | null>) {
     })
   }
 
-  function close(): void {
-    closed = true
-    clearTimer()
-  }
-
   function reset(): void {
     clearTimer()
     closed = false
@@ -236,8 +229,6 @@ export function useSnapshotFrame(frame: Ref<HTMLIFrameElement | null>) {
     measuredWidth,
     measuredHeight,
     tier,
-    reset,
-    close,
     measureAnchors,
     missingAnchors,
   }

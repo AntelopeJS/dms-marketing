@@ -3,7 +3,7 @@ import { ref } from 'vue'
 import { useDmsRouter, useI18n } from '#dms/frontend-module'
 import { useMarketingApi } from '../composables/useMarketingApi'
 import { installLink } from '../composables/useMarketingRoutes'
-import { hostConflictOf } from '../utils/host-conflict'
+import { handleWebsiteCreateError } from '../utils/host-conflict'
 import { blankRequiredFields } from '../utils/website-settings'
 import {
   MAX_WEBSITE_DOMAIN_LENGTH,
@@ -15,9 +15,7 @@ import {
  * the site's name and domain. Once created, the site becomes the context's
  * and the install guide opens on it, at the tag to paste.
  */
-const props = withDefaults(defineProps<{ containerId?: string }>(), {
-  containerId: undefined,
-})
+const props = defineProps<{ containerId?: string }>()
 
 const emit = defineEmits<{ success: [] }>()
 
@@ -64,17 +62,7 @@ async function create(): Promise<void> {
     await api.selectContextWebsite(website._id).catch(() => undefined)
     await router.push(installLink(website._id))
   } catch (error) {
-    const conflict = hostConflictOf(error)
-    if (conflict) {
-      await fieldErrors.setError(
-        'domain',
-        t('page.marketing.errors.duplicate_host_named', { ...conflict }),
-      )
-      return
-    }
-    await fieldErrors.handleApiError(error, {
-      toastTitle: 'page.marketing.install.create_error',
-    })
+    await handleWebsiteCreateError(error, fieldErrors, t)
   } finally {
     creating.value = false
   }

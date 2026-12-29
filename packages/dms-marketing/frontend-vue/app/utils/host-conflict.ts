@@ -57,3 +57,27 @@ export function hostConflictOf(error: ApiError): HostConflict | null {
   }
   return { field: entry.field, host, site }
 }
+
+type DomainFieldErrors = Pick<
+  ReturnType<typeof useFieldErrors<'name' | 'domain'>>,
+  'setError' | 'handleApiError'
+>
+
+/** Shows a duplicate-host error under `domain`, else hands it to `fieldErrors`. */
+export async function handleWebsiteCreateError(
+  error: ApiError,
+  fieldErrors: DomainFieldErrors,
+  t: Translate,
+): Promise<void> {
+  const conflict = hostConflictOf(error)
+  if (conflict) {
+    await fieldErrors.setError(
+      'domain',
+      t('page.marketing.errors.duplicate_host_named', { ...conflict }),
+    )
+    return
+  }
+  await fieldErrors.handleApiError(error, {
+    toastTitle: 'page.marketing.install.create_error',
+  })
+}

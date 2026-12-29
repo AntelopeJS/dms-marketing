@@ -5,10 +5,7 @@ import {
   useMarketingApi,
   type MarketingPurgeScope,
 } from '../composables/useMarketingApi'
-import {
-  websiteSettingOf,
-  type WebsiteSetting,
-} from '../composables/useMarketingRoutes'
+import { websiteSettingOf } from '../composables/useMarketingRoutes'
 import { useWebsiteDeletionImpactRead } from '../composables/useMarketingReads'
 import {
   formatNumber,
@@ -44,14 +41,11 @@ import {
  * `&setting=snapshots`), it scrolls to it. Saving, purging or deleting
  * closes it and reads the table again.
  */
-const props = withDefaults(
-  defineProps<{
-    rowData?: WebsiteRow
-    containerId?: string
-    onSuccessCallback?: () => void
-  }>(),
-  { rowData: undefined, containerId: undefined, onSuccessCallback: undefined },
-)
+const props = defineProps<{
+  rowData?: WebsiteRow
+  containerId?: string
+  onSuccessCallback?: () => void
+}>()
 
 const emit = defineEmits<{ success: [] }>()
 
@@ -90,20 +84,12 @@ async function cancel(): Promise<void> {
   }
 }
 
-/** Control of each setting a link can scroll the modal to. */
-const SETTING_CONTROL_IDS: Record<WebsiteSetting, string> = {
-  snapshots: 'website-snapshots',
-}
-
 /** Waits for the modal to render the row, then brings it into view. */
-async function scrollToSetting(setting: WebsiteSetting): Promise<void> {
+async function scrollToSnapshots(): Promise<void> {
   await nextTick()
   requestAnimationFrame(() => {
-    if (!Object.hasOwn(SETTING_CONTROL_IDS, setting)) {
-      return
-    }
     document
-      .getElementById(SETTING_CONTROL_IDS[setting])
+      .getElementById('website-snapshots')
       ?.scrollIntoView({ block: 'center', behavior: 'smooth' })
   })
 }
@@ -112,7 +98,7 @@ onMounted(() => {
   const fromLink = websiteSettingOf(route.query)
   const setting = takeWebsiteSetting(card.value.id) ?? fromLink
   if (setting) {
-    void scrollToSetting(setting)
+    void scrollToSnapshots()
   }
   if (fromLink) {
     const { setting: _setting, ...rest } = route.query

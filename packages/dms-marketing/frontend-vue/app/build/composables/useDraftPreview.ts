@@ -216,7 +216,6 @@ export function useDraftPreview(options: DraftPreviewOptions) {
   return {
     validSteps,
     previewable,
-    preview,
     previewing,
     previewFailed,
     previewCount,

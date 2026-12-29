@@ -1,5 +1,4 @@
 import { computed, type ComputedRef, type Ref } from 'vue'
-import { isString } from '../utils/guards'
 import { useDmsRoute, useDmsRouter } from '#dms/frontend-module'
 import type {
   ContextWebsite,

@@ -20,8 +20,6 @@ export interface MarketingContextPayload {
 export interface MarketingContextState {
   websites: ComputedRef<ContextWebsite[]>
   selected: ComputedRef<ContextWebsite | null>
-  select: (id: string) => Promise<void>
-  reload: () => Promise<void>
 }
 
 export const MARKETING_CONTEXT_KEY: InjectionKey<MarketingContextState> =
@@ -41,7 +39,5 @@ function detachedContext(): MarketingContextState {
   return {
     websites: computed(() => []),
     selected: computed(() => null),
-    select: async () => {},
-    reload: async () => {},
   }
 }

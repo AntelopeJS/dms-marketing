@@ -29,7 +29,6 @@ interface TopTab {
   id: string
   label: string
   labelKind: LabelKind
-  total: number
   items: TopRow[]
 }
 
@@ -37,29 +36,18 @@ interface TopTabsResponse {
   tabs: TopTab[]
 }
 
-const props = withDefaults(
-  defineProps<{
-    fetchUrl: string
-    periodScope?: string
-    realtimeTopic?: string
-    eyebrow: string
-    valueLabel: string
-    note?: string
-    footerLabel?: string
-    footerTo?: string
-    componentId?: string
-    pageId?: string
-  }>(),
-  {
-    periodScope: undefined,
-    realtimeTopic: undefined,
-    note: undefined,
-    footerLabel: undefined,
-    footerTo: undefined,
-    componentId: undefined,
-    pageId: undefined,
-  },
-)
+const props = defineProps<{
+  fetchUrl: string
+  periodScope?: string
+  realtimeTopic?: string
+  eyebrow: string
+  valueLabel: string
+  note?: string
+  footerLabel?: string
+  footerTo?: string
+  componentId?: string
+  pageId?: string
+}>()
 
 const HIGHLIGHTED_RANKS = 3
 /** The rows a tab lists at most (the tops route's limit): the skeleton's. */

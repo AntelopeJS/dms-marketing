@@ -24,7 +24,7 @@ import { computed, toValue, type MaybeRefOrGetter } from 'vue'
 import type { MarketingContextPayload } from './useMarketingContext'
 import { isExperiment } from './useExperiment'
 import { isStepList } from './useFunnelSteps'
-import { isNumber, isRecord, isString } from '../utils/guards'
+import { isRecord } from '../utils/guards'
 import type {
   MarketingConnectionStatus,
   MarketingFunnelListItem,

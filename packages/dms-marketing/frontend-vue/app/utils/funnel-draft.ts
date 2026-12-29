@@ -1,4 +1,4 @@
-import { isRecord, isString } from './guards'
+import { isRecord } from './guards'
 import { sampleSizePerArm } from './sample-size'
 import type { MessageParams, Translate } from './translate'
 

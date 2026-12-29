@@ -43,9 +43,7 @@ defineOptions({ name: 'DmsMarketingContext' })
  * items 24px apart (space-y-6); `-mt-2` keeps the 16px the analytics pages had
  * when the bar was drawn in this gate (gap-4).
  */
-const props = withDefaults(defineProps<{ waitingGuide?: boolean }>(), {
-  waitingGuide: false,
-})
+const props = defineProps<{ waitingGuide?: boolean }>()
 
 const { t } = useI18n()
 const route = useDmsRoute()
@@ -58,7 +56,6 @@ const {
   linkedId,
   selectedId,
   selected,
-  select,
   reload,
   ready,
 } = useContextWebsite()
@@ -84,8 +81,6 @@ watch(
 provide(MARKETING_CONTEXT_KEY, {
   websites,
   selected,
-  select,
-  reload,
 })
 </script>
 

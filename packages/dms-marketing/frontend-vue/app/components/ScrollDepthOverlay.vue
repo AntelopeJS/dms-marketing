@@ -47,8 +47,7 @@ function reachAt(depth: number): number {
   if (props.views <= 0) {
     return 0
   }
-  const clamped = Math.min(Math.max(depth, 0), DEPTH_SCALE)
-  return (props.reached[clamped] ?? 0) / props.views
+  return (props.reached[depth] ?? 0) / props.views
 }
 
 /** Depth percent → 0-1 fraction of the drawn height. */

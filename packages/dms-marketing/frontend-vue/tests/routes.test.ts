@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { present } from './present'
 import {
-  acquisitionLink,
   funnelBuilderLink,
   funnelLink,
   funnelsLink,
@@ -16,7 +15,6 @@ import {
 describe('module links', () => {
   it('stay bare when nothing is selected', () => {
     expect(pagesLink()).toBe('/modules/marketing/pages')
-    expect(acquisitionLink()).toBe('/modules/marketing/acquisition')
     expect(funnelsLink()).toBe('/modules/marketing/funnels')
     expect(funnelBuilderLink()).toBe('/modules/marketing/funnel-builder')
     expect(installLink()).toBe('/modules/marketing/install')
@@ -66,8 +64,8 @@ describe('module links', () => {
     expect(withWebsite(pagesLink('/pricing'), query)).toBe(
       '/modules/marketing/pages?path=%2Fpricing&website=site-1',
     )
-    expect(withWebsite(acquisitionLink(), query)).toBe(
-      '/modules/marketing/acquisition?website=site-1',
+    expect(withWebsite(funnelsLink(), query)).toBe(
+      '/modules/marketing/funnels?website=site-1',
     )
   })
 
@@ -76,11 +74,9 @@ describe('module links', () => {
     expect(withWebsite(overviewLink('site-2'), query)).toBe(
       '/modules/marketing/overview?website=site-2',
     )
-    expect(withWebsite(acquisitionLink(), {})).toBe(
-      '/modules/marketing/acquisition',
-    )
-    expect(withWebsite(acquisitionLink(), { website: ['site-1'] })).toBe(
-      '/modules/marketing/acquisition',
+    expect(withWebsite(funnelsLink(), {})).toBe('/modules/marketing/funnels')
+    expect(withWebsite(funnelsLink(), { website: ['site-1'] })).toBe(
+      '/modules/marketing/funnels',
     )
   })
 

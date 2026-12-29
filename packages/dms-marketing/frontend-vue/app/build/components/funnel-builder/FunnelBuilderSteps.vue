@@ -11,6 +11,7 @@ import {
   type DraftField,
 } from '../../../utils/funnel-draft'
 import type { StepDraft } from '../../types/funnelBuilder'
+import FunnelStepBadge from '../FunnelStepBadge.vue'
 
 /** The steps section of `FunnelBuilder`: each step's kind and value, with suggestions as it is typed, its preview count and its controls. */
 interface Props {
@@ -104,21 +105,10 @@ const { t, locale } = useI18n()
             @click="moveStep(index, 1)"
           />
         </span>
-        <span
-          class="grid size-7 place-items-center rounded-md font-label text-xs"
-          :class="
-            index === steps.length - 1 && steps.length > 1
-              ? 'bg-primary text-inverted'
-              : 'bg-elevated text-toned'
-          "
-        >
-          <UIcon
-            v-if="index === steps.length - 1 && steps.length > 1"
-            name="i-ph-flag-checkered"
-            class="size-3.5"
-          />
-          <template v-else>{{ index + 1 }}</template>
-        </span>
+        <FunnelStepBadge
+          :number="index + 1"
+          :goal="index === steps.length - 1 && steps.length > 1"
+        />
         <USelect
           v-model="step.kind"
           :items="kindItems"

@@ -55,17 +55,11 @@ describe('a purge confirmation', () => {
       snapshots: 0,
       imports: 0,
     }
-    expect(
-      websitePurgeResult(
-        { purged: 'site', scope: 'heatmaps', deleted },
-        t,
-        'en-GB',
-      ),
-    ).toBe(
+    expect(websitePurgeResult({ scope: 'heatmaps', deleted }, t, 'en-GB')).toBe(
       'page.marketing.websites.purge.done_heatmaps_counts {"events":"9","snapshots":"0"}',
     )
-    expect(
-      websitePurgeResult({ purged: 'site', scope: 'all', deleted }, t, 'en-GB'),
-    ).toContain('"sessions":"2"')
+    expect(websitePurgeResult({ scope: 'all', deleted }, t, 'en-GB')).toContain(
+      '"sessions":"2"',
+    )
   })
 })
