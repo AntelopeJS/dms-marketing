@@ -13,6 +13,7 @@ const {
 } = require("../dist/services/period");
 
 const DAY = 86_400_000;
+const HOUR = 3_600_000;
 
 function utcMidnight(iso) {
   return Date.parse(`${iso}T00:00:00.000Z`);
@@ -77,14 +78,22 @@ const DECEMBER = [
   ["Europe/Brussels", "2026-11-30T23:00:00.000Z", "2026-12-31T22:59:59.999Z"],
 ];
 
-/** @param {import("../dist/services/period").PeriodQuery} query */
-function windowsAfterDecember(query) {
-  mock.timers.enable({ apis: ["Date"], now: Date.UTC(2027, 0, 15) });
+/**
+ * @param {string} now
+ * @param {import("../dist/services/period").PeriodQuery} query
+ */
+function windowsAt(now, query) {
+  mock.timers.enable({ apis: ["Date"], now: Date.parse(now) });
   try {
     return [resolveQueryWindow(query), resolveCompareWindow(query)];
   } finally {
     mock.timers.reset();
   }
+}
+
+/** @param {import("../dist/services/period").PeriodQuery} query */
+function windowsAfterDecember(query) {
+  return windowsAt("2027-01-15T00:00:00.000Z", query);
 }
 
 test("the days are read in the time zone the request names", () => {
@@ -202,21 +211,165 @@ function utcDay(offsetDays) {
 const start = (day) => `${day}T00:00:00.000Z`;
 const end = (day) => `${day}T23:59:59.999Z`;
 
-test("a window ending on a UTC day not begun yet ends on the current one", () => {
-  const window = resolveQueryWindow({
-    from: start(utcDay(-6)),
-    to: end(utcDay(1)),
+/**
+ * The bounds the period scope sends in Brussels in winter, one hour ahead of UTC.
+ * @param {string} first
+ * @param {string} last
+ */
+const brusselsDays = (first, last) => [
+  new Date(Date.parse(start(first)) - HOUR).toISOString(),
+  new Date(Date.parse(end(last)) - HOUR).toISOString(),
+];
+
+/**
+ * @param {[string, string]} read
+ * @param {[string, string]} compared
+ */
+function brusselsQuery(read, compared) {
+  const [from, to] = brusselsDays(...read);
+  const [compareFrom, compareTo] = brusselsDays(...compared);
+  return { from, to, compareFrom, compareTo };
+}
+
+/**
+ * The first and last dates `windowDays` gives, then the count of days.
+ * @param {import("../dist/services/period").QueryWindow} window
+ */
+const edgesOf = (window) => {
+  const dates = windowDays(window).map((day) =>
+    new Date(day).toISOString().slice(0, 10),
+  );
+  return [dates.at(0), dates.at(-1), window.days];
+};
+
+/** Named by the request, or read off its bounds. */
+const BRUSSELS_REQUESTS = [{ timeZone: "Europe/Brussels" }, {}];
+
+test("a period ending later this month is cut at today, its comparison as long", () => {
+  for (const zone of BRUSSELS_REQUESTS) {
+    for (const [compared, expected] of [
+      [
+        ["2026-10-31", "2026-11-30"],
+        ["2026-10-31", "2026-11-28", 29],
+      ],
+      [
+        ["2026-11-01", "2026-11-29"],
+        ["2026-11-01", "2026-11-29", 29],
+      ],
+    ]) {
+      const [window, compare] = windowsAt("2026-12-29T15:00:00.000Z", {
+        ...brusselsQuery(["2026-12-01", "2026-12-31"], compared),
+        ...zone,
+      });
+      assert.deepEqual(edgesOf(window), ["2026-12-01", "2026-12-29", 29]);
+      assert.equal(window.inProgress, true);
+      assert.deepEqual(edgesOf(compare), expected);
+    }
+  }
+});
+
+test("a long period is cut at today before the cap cuts its start", () => {
+  const [window, compare] = windowsAt("2026-12-29T15:00:00.000Z", {
+    ...brusselsQuery(
+      ["2026-11-01", "2027-02-28"],
+      ["2026-07-04", "2026-10-31"],
+    ),
+    timeZone: "Europe/Brussels",
   });
-  assert.equal(window.lastDay, utcMidnight(utcDay(0)));
-  assert.equal(window.days, 8);
-  assert.equal(window.inProgress, true);
-  const previous = resolveCompareWindow({
-    from: start(utcDay(-6)),
-    to: end(utcDay(1)),
-    compareFrom: start(utcDay(-14)),
-    compareTo: end(utcDay(-7)),
+  assert.deepEqual(edgesOf(window), ["2026-11-01", "2026-12-29", 59]);
+  assert.deepEqual(edgesOf(compare), ["2026-07-04", "2026-08-31", 59]);
+});
+
+test("a period wholly in the future holds no day, nor does its comparison", () => {
+  for (const zone of BRUSSELS_REQUESTS) {
+    for (const [read, compared] of [
+      [
+        ["2027-01-05", "2027-01-10"],
+        ["2026-12-30", "2027-01-04"],
+      ],
+      [
+        ["2026-12-30", "2026-12-31"],
+        ["2026-12-28", "2026-12-29"],
+      ],
+    ]) {
+      for (const window of windowsAt("2026-12-29T15:00:00.000Z", {
+        ...brusselsQuery(read, compared),
+        ...zone,
+      })) {
+        assert.deepEqual(edgesOf(window), [undefined, undefined, 0]);
+        assert.equal(window.inProgress, false);
+      }
+    }
+  }
+});
+
+test("between Brussels' midnight and the UTC one, a period ending today ends on the UTC day", () => {
+  for (const zone of BRUSSELS_REQUESTS) {
+    /**
+     * @param {string} now
+     * @param {[string, string]} read
+     * @param {[string, string]} compared
+     */
+    const at = (now, read, compared) =>
+      windowsAt(now, { ...brusselsQuery(read, compared), ...zone }).map(
+        edgesOf,
+      );
+    const halfPastMidnight = "2026-12-28T23:30:00.000Z";
+    assert.deepEqual(
+      at(
+        halfPastMidnight,
+        ["2026-12-29", "2026-12-29"],
+        ["2026-12-28", "2026-12-28"],
+      ),
+      [
+        ["2026-12-28", "2026-12-28", 1],
+        ["2026-12-27", "2026-12-27", 1],
+      ],
+    );
+    assert.deepEqual(
+      at(
+        halfPastMidnight,
+        ["2026-12-23", "2026-12-29"],
+        ["2026-12-16", "2026-12-22"],
+      ),
+      [
+        ["2026-12-22", "2026-12-28", 7],
+        ["2026-12-15", "2026-12-21", 7],
+      ],
+    );
+    assert.deepEqual(
+      at(
+        halfPastMidnight,
+        ["2026-12-01", "2026-12-31"],
+        ["2026-11-01", "2026-11-29"],
+      ),
+      [
+        ["2026-12-01", "2026-12-28", 28],
+        ["2026-11-01", "2026-11-28", 28],
+      ],
+    );
+    assert.deepEqual(
+      at(
+        "2026-12-28T22:30:00.000Z",
+        ["2026-12-23", "2026-12-29"],
+        ["2026-12-16", "2026-12-22"],
+      ),
+      [
+        ["2026-12-23", "2026-12-28", 6],
+        ["2026-12-16", "2026-12-21", 6],
+      ],
+      "half past eleven the evening before, the period ends tomorrow",
+    );
+  }
+});
+
+test("today is read in the zone the request names on the day the clocks change", () => {
+  const [window] = windowsAt("2026-10-24T22:30:00.000Z", {
+    from: "2026-10-24T22:00:00.000Z",
+    to: "2026-10-25T22:59:59.999Z",
+    timeZone: "Europe/Brussels",
   });
-  assert.equal(previous.lastDay, window.firstDay - DAY);
+  assert.deepEqual(edgesOf(window), ["2026-10-24", "2026-10-24", 1]);
 });
 
 test("a window over past days is not in progress and compares whole days", () => {
