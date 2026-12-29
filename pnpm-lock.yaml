@@ -22,7 +22,7 @@ importers:
         version: 0.0.8
       '@antelopejs/dms-frontend':
         specifier: ~0.16.0
-        version: 0.16.0(@antelopejs/core@1.27.2)
+        version: 0.16.1(@antelopejs/core@1.27.2)
       '@antelopejs/interface-api':
         specifier: ~0.5.0
         version: 0.5.0(@antelopejs/interface-core@0.5.7)
@@ -37,7 +37,7 @@ importers:
         version: 0.7.1(@antelopejs/interface-api@0.5.0(@antelopejs/interface-core@0.5.7))(@antelopejs/interface-core@0.5.7)(@antelopejs/interface-database@0.5.0(@antelopejs/interface-core@0.5.7))
       '@antelopejs/interface-dms':
         specifier: ~0.24.0
-        version: 0.24.0(291ffa24d90a4a7a904542a86c03fd8a)
+        version: 0.24.0(8d4f13dcf1e81a18773dfe720553676c)
       '@antelopejs/mongodb':
         specifier: ~1.11.0
         version: 1.11.0
@@ -110,8 +110,8 @@ packages:
       eslint:
         optional: true
 
-  '@antelopejs/dms-frontend@0.16.0':
-    resolution: {integrity: sha512-L74zYPAB2a5vf8GBFgiQPTl3n9yPVLWLSOjFcpwMcecchhNr8Q/ZcT5ivORy47PuN1JXk3I/jL6YmVplhBGljg==}
+  '@antelopejs/dms-frontend@0.16.1':
+    resolution: {integrity: sha512-MY8OAmkh2o+lFItsSacdrSrEOPt0NjayEwjdjR1Jssu7EgeKG2Vp+pBrlhS9c24Y9r2p5FDFCNB0yyTznTphcQ==}
     engines: {node: '>=24'}
     hasBin: true
     peerDependencies:
@@ -213,8 +213,8 @@ packages:
     peerDependencies:
       '@antelopejs/interface-core': ~0.5.1
 
-  '@antelopejs/interface-event-store@0.1.1':
-    resolution: {integrity: sha512-56Aywjh1Jc9KLKdKdhtRwegWAP/Hx3xAScoe/DhMUEgIQKyBzuVFhj0OFvzlfJE/eLGwjO3KUg8+fwJfzD5m8A==}
+  '@antelopejs/interface-event-store@0.1.2':
+    resolution: {integrity: sha512-yvCCQK+4ugOrT9dx6J/OV8xiQYY3NzHv5zKC98Zsv44AaKoFOeh7lf4HNs28nZc8bLYDmBO5KJsisyuSktGGOg==}
     engines: {node: '>=24'}
     peerDependencies:
       '@antelopejs/interface-core': ~0.5.1
@@ -2241,7 +2241,7 @@ snapshots:
 
   '@antelopejs/dms-eslint-plugin@0.0.8': {}
 
-  '@antelopejs/dms-frontend@0.16.0(@antelopejs/core@1.27.2)':
+  '@antelopejs/dms-frontend@0.16.1(@antelopejs/core@1.27.2)':
     dependencies:
       '@antelopejs/core': 1.27.2
       '@intlify/message-compiler': 11.4.29
@@ -2268,10 +2268,10 @@ snapshots:
       '@antelopejs/interface-data-api': 0.10.0(@antelopejs/interface-api-util@0.5.1(@antelopejs/interface-api@0.5.0(@antelopejs/interface-core@0.5.7))(@antelopejs/interface-core@0.5.7))(@antelopejs/interface-api@0.5.0(@antelopejs/interface-core@0.5.7))(@antelopejs/interface-core@0.5.7)(@antelopejs/interface-database-decorators@0.7.1(@antelopejs/interface-api@0.5.0(@antelopejs/interface-core@0.5.7))(@antelopejs/interface-core@0.5.7)(@antelopejs/interface-database@0.5.0(@antelopejs/interface-core@0.5.7)))(@antelopejs/interface-database@0.5.0(@antelopejs/interface-core@0.5.7))
       '@antelopejs/interface-database': 0.5.0(@antelopejs/interface-core@0.5.7)
       '@antelopejs/interface-database-decorators': 0.7.1(@antelopejs/interface-api@0.5.0(@antelopejs/interface-core@0.5.7))(@antelopejs/interface-core@0.5.7)(@antelopejs/interface-database@0.5.0(@antelopejs/interface-core@0.5.7))
-      '@antelopejs/interface-dms': 0.24.0(291ffa24d90a4a7a904542a86c03fd8a)
+      '@antelopejs/interface-dms': 0.24.0(8d4f13dcf1e81a18773dfe720553676c)
       '@antelopejs/interface-dms-builder': 0.10.0(@antelopejs/interface-core@0.5.7)
       '@antelopejs/interface-email': 0.2.4(@antelopejs/interface-core@0.5.7)
-      '@antelopejs/interface-event-store': 0.1.1(@antelopejs/interface-core@0.5.7)
+      '@antelopejs/interface-event-store': 0.1.2(@antelopejs/interface-core@0.5.7)
       '@antelopejs/interface-file-storage': 0.2.0(@antelopejs/interface-core@0.5.7)
       '@csstools/css-tokenizer': 4.0.3
       '@types/jsonwebtoken': 9.0.10
@@ -2355,7 +2355,7 @@ snapshots:
     dependencies:
       '@antelopejs/interface-core': 0.5.7
 
-  '@antelopejs/interface-dms@0.24.0(291ffa24d90a4a7a904542a86c03fd8a)':
+  '@antelopejs/interface-dms@0.24.0(8d4f13dcf1e81a18773dfe720553676c)':
     dependencies:
       '@antelopejs/interface-api': 0.5.0(@antelopejs/interface-core@0.5.7)
       '@antelopejs/interface-api-util': 0.5.1(@antelopejs/interface-api@0.5.0(@antelopejs/interface-core@0.5.7))(@antelopejs/interface-core@0.5.7)
@@ -2367,13 +2367,13 @@ snapshots:
       randomstring: 1.3.5
       zod: 4.6.7
     optionalDependencies:
-      '@antelopejs/interface-event-store': 0.1.1(@antelopejs/interface-core@0.5.7)
+      '@antelopejs/interface-event-store': 0.1.2(@antelopejs/interface-core@0.5.7)
 
   '@antelopejs/interface-email@0.2.4(@antelopejs/interface-core@0.5.7)':
     dependencies:
       '@antelopejs/interface-core': 0.5.7
 
-  '@antelopejs/interface-event-store@0.1.1(@antelopejs/interface-core@0.5.7)':
+  '@antelopejs/interface-event-store@0.1.2(@antelopejs/interface-core@0.5.7)':
     dependencies:
       '@antelopejs/interface-core': 0.5.7
 
