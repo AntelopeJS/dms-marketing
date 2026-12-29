@@ -8,6 +8,7 @@ import {
   PageSnapshotsModel,
   WebsitesModel,
 } from "@/db";
+import { EPOCH_LOWER_BOUND } from "@/db/models/retention";
 import { getUtcMidnight } from "./counts";
 import { forgetCaptureTimes } from "./snapshots";
 
@@ -54,8 +55,6 @@ export async function pruneSnapshots(
   }
   return deleted;
 }
-
-const EPOCH_LOWER_BOUND = new Date(0);
 
 async function countAcrossTenants(
   count: (tenantId: string) => Promise<number>,

@@ -41,7 +41,7 @@ function freePort(): Promise<number> {
  * rebuilding so a run always tests the current sources. No frontend server runs
  * here, so the DMS `clientBaseUrl` is the API, whose paths the front proxy
  * serves unchanged; and outside development, which the test run is not, dms
- * 0.10 refuses to start without a render secret of its own
+ * refuses to start without a render secret of its own
  * (`htmlRender.serviceSecret`).
  *
  * `mongodb` is deliberately a local source, not a package:
@@ -94,10 +94,6 @@ export default defineConfig({
         type: "package",
         package: "@antelopejs/api",
         version: "1.11.1",
-      },
-      config: {
-        servers: [{ protocol: "http", host: "127.0.0.1", port: 0 }],
-        publicBaseUrl: "http://127.0.0.1",
       },
     },
     "auth-jwt": {

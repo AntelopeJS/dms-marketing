@@ -231,7 +231,7 @@ export class MarketingFunnelsPage extends PageController(
         color: "primary",
         target: {
           type: "page",
-          url: `${MARKETING_MODULE_PATH}/funnel-builder`,
+          url: BUILDER_URL,
         },
       },
     ],

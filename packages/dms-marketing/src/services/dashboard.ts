@@ -41,13 +41,6 @@ const KPI_METRICS = {
 
 export type KpiMetric = keyof typeof KPI_METRICS;
 
-const ROW_METRICS: Record<KpiMetric, (row: MarketingDayCounters) => number> = {
-  pageviews: (row) => row.pageviews,
-  sessions: (row) => row.sessions,
-  "new-visitors": (row) => row.newVisitors,
-  "custom-events": (row) => row.customEvents,
-};
-
 export function isKpiMetric(value: unknown): value is KpiMetric {
   return typeof value === "string" && Object.hasOwn(KPI_METRICS, value);
 }
@@ -84,7 +77,7 @@ export function kpiPayload(read: RollupRead, metric: KpiMetric): KpiPayload {
     previousValue: previous === undefined ? undefined : Math.round(previous),
     delta: percentChange(value, previous) ?? undefined,
     sparkline: completeDays(
-      dailyValues(read.rows, read.window, ROW_METRICS[metric]),
+      dailyValues(read.rows, read.window, KPI_METRICS[metric]),
       read.window,
     ),
   };
@@ -137,7 +130,7 @@ function dayPoints(
   axis: QueryWindow,
   metric: KpiMetric,
 ): ChartPoint[] {
-  const values = dailyValues(rows, window, ROW_METRICS[metric]);
+  const values = dailyValues(rows, window, KPI_METRICS[metric]);
   return values.map((y, index) => ({
     x: axis.firstDay - axis.localOffset + index * MS_PER_DAY,
     y,
@@ -454,7 +447,13 @@ function hasCountries({
   );
 }
 
-const TOP_GROUPS = {
+/** A group of top lists the overview and the acquisition page draw as tabs. */
+export type TopGroup = "content" | "acquisition" | "audience" | "events";
+
+const TOP_GROUPS: Record<
+  TopGroup,
+  (read: TopsRead<OverviewList>) => TopTabDefinition[]
+> = {
   content: () => [
     {
       id: "pages",
@@ -527,13 +526,7 @@ const TOP_GROUPS = {
       link: eventFunnelLink,
     },
   ],
-} satisfies Record<
-  string,
-  (read: TopsRead<OverviewList>) => TopTabDefinition[]
->;
-
-/** A group of top lists the overview and the acquisition page draw as tabs. */
-export type TopGroup = keyof typeof TOP_GROUPS;
+};
 
 export function isTopGroup(value: unknown): value is TopGroup {
   return typeof value === "string" && Object.hasOwn(TOP_GROUPS, value);
@@ -543,8 +536,7 @@ export function topGroupPayload(
   read: TopsRead<OverviewList>,
   group: TopGroup,
 ): TopTabPayload[] {
-  const build = new Map(Object.entries(TOP_GROUPS)).get(group);
-  return (build?.(read) ?? []).map((tab) => topTab(read, tab));
+  return TOP_GROUPS[group](read).map((tab) => topTab(read, tab));
 }
 
 /** Custom events a funnel of the site ends on: the overview tags them "Goal". */

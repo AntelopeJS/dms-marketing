@@ -28,7 +28,6 @@ export class WebsiteStatistics extends Table {
   declare websiteId: string;
 
   /** Timestamp at midnight UTC (ms). */
-  @Index()
   @Field("number")
   declare day: number;
 
