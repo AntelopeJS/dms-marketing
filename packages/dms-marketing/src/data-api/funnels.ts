@@ -211,7 +211,6 @@ function resolveExperiment(
 const statusAloneSchema = z.strictObject({ status: z.unknown() });
 const statusSchema = z.enum(EXPERIMENT_STATUSES);
 
-/** The split an edit body asks for, given the one the row holds. */
 function requestedExperiment(
   parsed: JsonObject,
   stored: FunnelExperiment | null,
