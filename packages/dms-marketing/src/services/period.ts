@@ -51,6 +51,8 @@ export interface PeriodQuery {
    * (`previous-period`, `previous-year`, `none`), sent beside them.
    */
   comparison?: QueryParameter;
+  /** The IANA time zone the bounds were computed in. */
+  timeZone?: QueryParameter;
 }
 
 /** The period scope's parameters, read off a request URL as the scope sent them. */
@@ -63,6 +65,7 @@ export function periodQueryOf(url: URL): PeriodQuery {
     compareTo: params.get("compareTo") ?? undefined,
     preset: params.get("preset") ?? undefined,
     comparison: params.get("comparison") ?? undefined,
+    timeZone: params.get("timeZone") ?? undefined,
   };
 }
 
@@ -90,12 +93,13 @@ const LATEST_WESTERN_MIDNIGHT = 10 * MS_PER_HOUR;
 
 /**
  * The period scope sends the bounds of local days (local midnight to local
- * 23:59:59.999), without their time zone. Each maps on the UTC day carrying the
- * same date, which is what the rollups key their rows on. 11:00 UTC is midnight
- * both at UTC+13 and at UTC-11: a bound past 10:00 UTC is read as the midnight
- * of a reader east of UTC, so the dates hold from UTC-10 to UTC+13:45. That
- * leaves out UTC-11 (American Samoa, Niue) for New Zealand in summer, Tonga and
- * Samoa, and UTC+14 (Kiritimati) for Hawaii.
+ * 23:59:59.999). Each maps on the UTC day carrying the same date, which is what
+ * the rollups key their rows on. This guesses the date when the request names no
+ * known time zone, which {@link zonedDayOf} reads. 11:00 UTC is midnight both at
+ * UTC+13 and at UTC-11: a bound past 10:00 UTC is read as the midnight of a
+ * reader east of UTC, so the dates hold from UTC-10 to UTC+13:45. That leaves
+ * out UTC-11 (American Samoa, Niue) for New Zealand in summer, Tonga and Samoa,
+ * and UTC+14 (Kiritimati) for Hawaii.
  */
 function firstDayOf(instant: number): number {
   return (
@@ -105,6 +109,33 @@ function firstDayOf(instant: number): number {
 
 function lastDayOf(instant: number): number {
   return firstDayOf(instant + 1) - MS_PER_DAY;
+}
+
+/**
+ * Reads the UTC midnight of the date an instant falls on in `timeZone`;
+ * undefined when the request names no zone, or one the server does not know.
+ */
+function zonedDayOf(
+  timeZone: QueryParameter,
+): ((instant: number) => number) | undefined {
+  const name = queryString(timeZone);
+  if (!name) {
+    return undefined;
+  }
+  try {
+    const dates = new Intl.DateTimeFormat("en-CA", {
+      timeZone: name,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    });
+    return (instant) => {
+      const [year, month, day] = dates.format(instant).split("-").map(Number);
+      return Date.UTC(year, month - 1, day);
+    };
+  } catch {
+    return undefined;
+  }
 }
 
 function windowOfDays(
@@ -137,12 +168,14 @@ interface DayBounds {
 function boundedDays(
   from: number | undefined,
   to: number | undefined,
+  timeZone: QueryParameter,
 ): DayBounds | null {
   if (from === undefined || to === undefined || to < from) {
     return null;
   }
-  const firstDay = firstDayOf(from);
-  const lastDay = lastDayOf(to);
+  const dayOf = zonedDayOf(timeZone);
+  const firstDay = dayOf ? dayOf(from) : firstDayOf(from);
+  const lastDay = dayOf ? dayOf(to) : lastDayOf(to);
   return {
     firstDay,
     lastDay,
@@ -171,7 +204,11 @@ function shiftedWindow(bounds: DayBounds, shift: number): QueryWindow {
 }
 
 function readBounds(query: PeriodQuery): DayBounds | null {
-  return boundedDays(parseInstant(query.from), parseInstant(query.to));
+  return boundedDays(
+    parseInstant(query.from),
+    parseInstant(query.to),
+    query.timeZone,
+  );
 }
 
 /** The last `days` UTC days, today included. */
@@ -203,6 +240,7 @@ export function resolveCompareWindow(query: PeriodQuery): QueryWindow | null {
   const bounds = boundedDays(
     parseInstant(query.compareFrom),
     parseInstant(query.compareTo),
+    query.timeZone,
   );
   if (!bounds) {
     return null;
