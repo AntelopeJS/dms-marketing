@@ -567,6 +567,14 @@ export function useMarketingApi() {
         body: input,
       }),
 
+    /** Moves the funnel's A/B test to `status`; what else it holds stays. */
+    setExperimentStatus: (id: string, status: MarketingExperimentStatus) =>
+      $authFetch<unknown>('/api/marketing/tables/funnels/edit', {
+        method: 'PUT',
+        query: { id },
+        body: { experiment: { status } },
+      }),
+
     deleteFunnel: (id: string) =>
       $authFetch<unknown>('/api/marketing/tables/funnels/delete', {
         method: 'DELETE',

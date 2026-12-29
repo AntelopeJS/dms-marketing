@@ -165,19 +165,12 @@ const changing = ref(false)
 
 async function writeStatus(target: MarketingExperimentStatus): Promise<void> {
   const shown = funnel.value
-  const split = experiment.value
-  if (!shown || !split) {
+  if (!shown) {
     return
   }
   changing.value = true
   try {
-    await api.updateFunnel(shown._id, {
-      websiteId: shown.websiteId,
-      name: shown.name,
-      steps: shown.steps,
-      conversionWindowHours: Math.round(shown.conversionWindowMs / MS_PER_HOUR),
-      experiment: { ...split, status: target },
-    })
+    await api.setExperimentStatus(shown._id, target)
     toast.add({
       color: 'success',
       title: t(`page.marketing.funnel.lifecycle.${target}_done`),

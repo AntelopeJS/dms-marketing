@@ -32,6 +32,7 @@ import { getRequestTenantId } from "@antelopejs/interface-dms/request-tenant";
 import { TenantScopedModel } from "@antelopejs/interface-dms/tenant-scoped-model";
 import { FunnelsModel } from "@/db";
 import {
+  EXPERIMENT_STATUSES,
   type ExperimentRun,
   type ExperimentStatus,
   Funnel,
@@ -207,11 +208,34 @@ function resolveExperiment(
   };
 }
 
+const statusAloneSchema = z.strictObject({ status: z.unknown() });
+const statusSchema = z.enum(EXPERIMENT_STATUSES);
+
+/** The split an edit body asks for, given the one the row holds. */
+function requestedExperiment(
+  parsed: JsonObject,
+  stored: FunnelExperiment | null,
+): ExperimentInput | null {
+  if (!("experiment" in parsed)) {
+    return stored;
+  }
+  const alone = statusAloneSchema.safeParse(parsed.experiment);
+  if (!alone.success) {
+    return parseExperiment(parsed);
+  }
+  const status = statusSchema.safeParse(alone.data.status);
+  if (!stored || !status.success) {
+    throw badRequest(INVALID_TRANSITION_MESSAGE);
+  }
+  return { ...stored, status: status.data };
+}
+
 /**
  * The experiment an edit stores. A body without the `experiment` key leaves
  * it unchanged: the stored one goes back through the same rules, so moving a
  * non-draft split to another site is still refused, and it is written back
- * explicitly whether or not the data-api writes the keys a body omits.
+ * explicitly whether or not the data-api writes the keys a body omits. An
+ * `experiment` that names its `status` alone moves the stored one to it.
  *
  * @param parsed - The parsed edit body.
  * @param current - The row being edited.
@@ -223,10 +247,7 @@ export function editedExperiment(
   current: Funnel,
   websiteId: string,
 ): FunnelExperiment | null {
-  const requested =
-    "experiment" in parsed
-      ? parseExperiment(parsed)
-      : (current.experiment ?? null);
+  const requested = requestedExperiment(parsed, current.experiment ?? null);
   return resolveExperiment(requested, current, websiteId);
 }
 
