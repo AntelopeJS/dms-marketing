@@ -8,8 +8,8 @@ import type { SessionStore } from "./sessionize";
 /**
  * The sessions of one replayed day. A visitor's latest session is read once.
  * One stored before the day takes each batch that joins it at once, with what
- * it held before the day. Those the day opens stay in memory, counted by ingestion, until the import stores each
- * of them once.
+ * it held before the day. Those the day opens stay in memory, counted by
+ * ingestion, until the import stores each of them once.
  */
 export class DaySessions implements SessionStore {
   private readonly latest = new Map<string, MarketingSession | undefined>();
