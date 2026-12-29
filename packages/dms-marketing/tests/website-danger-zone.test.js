@@ -3,7 +3,7 @@ const { mock } = require("node:test");
 const test = it;
 const { ControllerMeta } = require("@antelopejs/interface-api");
 const { GetMetadata } = require("@antelopejs/interface-core");
-const models = require("@antelopejs/interface-database-decorators/model");
+const { GetModel } = require("@antelopejs/interface-database-decorators/model");
 const { EnsureWebsite } = require("@antelopejs/interface-dms-marketing");
 const {
   FunnelTrailBackfillsModel,
@@ -34,9 +34,6 @@ const {
   ofWebsite,
   storedEvents,
 } = require("./helpers/marketing-events");
-
-/** Read while the files load, before any test has mocked it. */
-const realGetModel = models.GetModel;
 
 const TENANT = "default";
 /**
@@ -271,7 +268,7 @@ async function seededSite(id) {
     event(id, "scroll", "/pricing", now),
     { ...event(id, "exposure", "/", now), name: "hero" },
   ]);
-  await realGetModel(MarketingSessionsModel, TENANT).insert({
+  await GetModel(MarketingSessionsModel, TENANT).insert({
     _id: `${id}-session`,
     websiteId: id,
     visitorId: `${id}-visitor`,
@@ -292,19 +289,19 @@ async function seededSite(id) {
       pageviews: 2,
     },
   ]);
-  await realGetModel(WebsiteStatisticsModel, TENANT).insert({
+  await GetModel(WebsiteStatisticsModel, TENANT).insert({
     _id: `${id}:${day}`,
     websiteId: id,
     day,
   });
-  await realGetModel(FunnelTrailsModel, TENANT).insert({
+  await GetModel(FunnelTrailsModel, TENANT).insert({
     _id: `${id}-session`,
     websiteId: id,
     firstAt: now,
     lastAt: now,
     events: [],
   });
-  await realGetModel(FunnelTrailBackfillsModel, TENANT).insert({
+  await GetModel(FunnelTrailBackfillsModel, TENANT).insert({
     _id: id,
     version: 1,
     through: null,
@@ -312,20 +309,20 @@ async function seededSite(id) {
     reconcileStartedAt: null,
     generation: 0,
   });
-  await realGetModel(PageSnapshotsModel, TENANT).insert({
+  await GetModel(PageSnapshotsModel, TENANT).insert({
     _id: `${id}-snapshot`,
     websiteId: id,
     url: "/",
     layout: "desktop",
     capturedAt: new Date(now),
   });
-  await realGetModel(MarketingImportsModel, TENANT).insert({
+  await GetModel(MarketingImportsModel, TENANT).insert({
     _id: `${id}:history`,
     websiteId: id,
     importId: "history",
     status: "done",
   });
-  await realGetModel(FunnelsModel, TENANT).insert({
+  await GetModel(FunnelsModel, TENANT).insert({
     _id: `${id}-funnel`,
     websiteId: id,
     name: "Checkout",
@@ -352,13 +349,10 @@ async function eventKinds(id) {
 }
 
 describe("purging a website's data", () => {
-  beforeEach(() => mock.method(models, "GetModel", realGetModel));
-  afterEach(() => mock.restoreAll());
-
   test("the confirmation counts what each scope deletes", async () => {
     await seededSite("purge-impact");
     const impact = await websiteDeletionImpact(
-      await realGetModel(WebsitesModel).get("purge-impact"),
+      await GetModel(WebsitesModel).get("purge-impact"),
     );
     assert.equal(impact.sessions, 1);
     assert.equal(impact.pageviews, 2);
@@ -393,7 +387,7 @@ describe("purging a website's data", () => {
       "pageview",
     ]);
     const impact = await websiteDeletionImpact(
-      await realGetModel(WebsitesModel).get("purge-heatmaps"),
+      await GetModel(WebsitesModel).get("purge-heatmaps"),
     );
     assert.equal(impact.sessions, 1);
     assert.equal(impact.pageviews, 2);
@@ -416,8 +410,8 @@ describe("purging a website's data", () => {
     });
     assert.deepEqual(await eventKinds("purge-all"), []);
     assert.equal((await clicksOf("purge-all")).size, 0);
-    assert.ok(await realGetModel(WebsitesModel).get("purge-all"));
-    const funnels = await realGetModel(FunnelsModel, TENANT).listByWebsite(
+    assert.ok(await GetModel(WebsitesModel).get("purge-all"));
+    const funnels = await GetModel(FunnelsModel, TENANT).listByWebsite(
       "purge-all",
     );
     assert.equal(funnels.length, 1);
@@ -429,12 +423,10 @@ describe("purging a website's data", () => {
         `purge-all:${Math.floor(Date.now() / DAY_MS) * DAY_MS}`,
       ],
     ]) {
-      assert.equal(await realGetModel(model, TENANT).get(id), undefined);
+      assert.equal(await GetModel(model, TENANT).get(id), undefined);
     }
     assert.deepEqual(
-      await realGetModel(MarketingImportsModel, TENANT).listByWebsite(
-        "purge-all",
-      ),
+      await GetModel(MarketingImportsModel, TENANT).listByWebsite("purge-all"),
       [],
     );
 

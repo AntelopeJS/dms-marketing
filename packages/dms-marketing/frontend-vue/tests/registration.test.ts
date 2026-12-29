@@ -1,6 +1,6 @@
-import { expect, it, vi } from 'vitest'
-import type { Component } from 'vue'
+import { expect, it } from 'vitest'
 import frontendModule from '../dms.frontend'
+import { sdk } from './stubs/frontend-sdk'
 
 /**
  * The backend addresses this module's blocks by component name — the pages
@@ -27,25 +27,10 @@ const BACKEND_ADDRESSED = [
 ]
 
 it('registers every backend-addressed component, once, without the prefix', async () => {
-  const registerComponent =
-    vi.fn<(name: string, component: Component) => void>()
-  const registerPlugin = vi.fn()
-  await frontendModule.setup({
-    options: { public: {} },
-    registerComponent,
-    registerPage: vi.fn(),
-    registerDynamicPage: vi.fn(),
-    registerAppWrapper: vi.fn(),
-    registerLayout: vi.fn(),
-    registerErrorPage: vi.fn(),
-    registerAccessRedirect: vi.fn(),
-    registerPlugin,
-    registerMiddleware: vi.fn(),
-    provide: vi.fn(),
-    use: vi.fn(),
-  })
+  const host = sdk()
+  await frontendModule.setup(host)
 
-  const names = registerComponent.mock.calls.map(([name]) => name)
+  const names = host.registerComponent.mock.calls.map(([name]) => name)
   expect(names.length).toBeGreaterThan(0)
   expect(new Set(names).size).toBe(names.length)
   for (const name of names) {
@@ -57,24 +42,11 @@ it('registers every backend-addressed component, once, without the prefix', asyn
 })
 
 it('registers the funnel-steps DataType plugin client-side only', async () => {
-  const registerPlugin = vi.fn()
-  await frontendModule.setup({
-    options: { public: {} },
-    registerComponent: vi.fn(),
-    registerPage: vi.fn(),
-    registerDynamicPage: vi.fn(),
-    registerAppWrapper: vi.fn(),
-    registerLayout: vi.fn(),
-    registerErrorPage: vi.fn(),
-    registerAccessRedirect: vi.fn(),
-    registerPlugin,
-    registerMiddleware: vi.fn(),
-    provide: vi.fn(),
-    use: vi.fn(),
-  })
+  const host = sdk()
+  await frontendModule.setup(host)
 
-  expect(registerPlugin).toHaveBeenCalledTimes(1)
-  expect(registerPlugin).toHaveBeenCalledWith(expect.any(Function), {
+  expect(host.registerPlugin).toHaveBeenCalledTimes(1)
+  expect(host.registerPlugin).toHaveBeenCalledWith(expect.any(Function), {
     clientOnly: true,
   })
 })

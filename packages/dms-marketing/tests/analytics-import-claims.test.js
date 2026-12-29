@@ -64,6 +64,25 @@ function leaveClaimBehind(site) {
   });
 }
 
+/**
+ * Makes the insert of the site's row for `suffix` run `onInsert` first.
+ * @param {import("./helpers/analytics-import-fakes").TrackedSite} site
+ * @param {string} suffix
+ * @param {() => void} onInsert
+ */
+function interceptInsert(site, suffix, onInsert) {
+  const imports = models.GetModel(MarketingImportsModel);
+  const insert = imports.insert.bind(imports);
+  return mock.method(
+    imports,
+    "insert",
+    /** @param {import("../dist/db").MarketingImport} row */ async (row) => {
+      if (row._id === `${site._id}:${suffix}`) onInsert();
+      return insert(row);
+    },
+  );
+}
+
 describe("resuming an analytics import", () => {
   useFakeModels();
 
@@ -377,30 +396,11 @@ describe("an analytics import whose row insert fails", () => {
   useFakeModels();
 
   /**
-   * Makes the insert of the site's import row run `onInsert` first, as another
-   * instance writing in between would.
-   * @param {import("./helpers/analytics-import-fakes").TrackedSite} site
-   * @param {() => void} onInsert
-   */
-  function interceptRowInsert(site, onInsert) {
-    const imports = models.GetModel(MarketingImportsModel);
-    const insert = imports.insert.bind(imports);
-    return mock.method(
-      imports,
-      "insert",
-      /** @param {import("../dist/db").MarketingImport} row */ async (row) => {
-        if (row._id === `${site._id}:history`) onInsert();
-        return insert(row);
-      },
-    );
-  }
-
-  /**
    * Makes the site's import row appear just before this call inserts it.
    * @param {import("./helpers/analytics-import-fakes").TrackedSite} site
    */
   function interceptDuplicateRow(site) {
-    interceptRowInsert(site, () => {
+    interceptInsert(site, "history", () => {
       store().imports.set(`${site._id}:history`, {
         _id: `${site._id}:history`,
         websiteId: site._id,
@@ -455,7 +455,7 @@ describe("an analytics import whose row insert fails", () => {
 
   test("a failed insert that leaves no row rethrows its error and releases the claim", async () => {
     const site = website("unreachable");
-    const failing = interceptRowInsert(site, () => {
+    const failing = interceptInsert(site, "history", () => {
       throw new Error("socket closed");
     });
 
@@ -476,30 +476,12 @@ describe("an analytics import whose row insert fails", () => {
 describe("an analytics import whose claim insert fails", () => {
   useFakeModels();
 
-  /**
-   * Makes the site's claim row insert run `onInsert` first.
-   * @param {import("./helpers/analytics-import-fakes").TrackedSite} site
-   * @param {() => void} onInsert
-   */
-  function interceptClaimInsert(site, onInsert) {
-    const imports = models.GetModel(MarketingImportsModel);
-    const insert = imports.insert.bind(imports);
-    return mock.method(
-      imports,
-      "insert",
-      /** @param {import("../dist/db").MarketingImport} row */ async (row) => {
-        if (row._id === `${site._id}:`) onInsert();
-        return insert(row);
-      },
-    );
-  }
-
   test("a claim insert that loses to a holder released before the owner read inserts again", async () => {
     const site = website("released-holder");
     const imports = models.GetModel(MarketingImportsModel);
     const get = imports.get.bind(imports);
     let holderPresent = false;
-    interceptClaimInsert(site, () => {
+    interceptInsert(site, "", () => {
       if (holderPresent) return;
       holderPresent = true;
       store().imports.set(`${site._id}:`, {
@@ -528,7 +510,7 @@ describe("an analytics import whose claim insert fails", () => {
   test("a claim row the owner read cannot see refuses the import after a bounded retry", async () => {
     const site = website("unseen-claim");
     let claimInserts = 0;
-    interceptClaimInsert(site, () => {
+    interceptInsert(site, "", () => {
       claimInserts += 1;
       throw new DuplicateKeyError("_id", ["_id"]);
     });
@@ -544,18 +526,9 @@ describe("an analytics import whose claim insert fails", () => {
 
   test("an import row the read cannot see refuses the import and frees the claim", async () => {
     const site = website("unseen-row");
-    const imports = models.GetModel(MarketingImportsModel);
-    const insert = imports.insert.bind(imports);
-    mock.method(
-      imports,
-      "insert",
-      /** @param {import("../dist/db").MarketingImport} row */ async (row) => {
-        if (row._id === `${site._id}:history`) {
-          throw new DuplicateKeyError("_id", ["_id"]);
-        }
-        return insert(row);
-      },
-    );
+    interceptInsert(site, "history", () => {
+      throw new DuplicateKeyError("_id", ["_id"]);
+    });
 
     await assert.rejects(
       () => importAnalytics(batchFor(site)),
@@ -568,7 +541,7 @@ describe("an analytics import whose claim insert fails", () => {
 
   test("a claim insert that fails in storage and leaves no row rethrows its error", async () => {
     const site = website("claim-unreachable");
-    interceptClaimInsert(site, () => {
+    interceptInsert(site, "", () => {
       throw new Error("socket closed");
     });
 

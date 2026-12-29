@@ -80,8 +80,6 @@ async function outcome(call) {
  */
 async function fixture(method, path, body) {
   const input = z.record(z.unknown()).catch({}).parse(body);
-  if (method === "GET" && path === "/tenant")
-    return { tenantId: DEFAULT_TENANT_ID };
   if (method !== "POST") throw new Error(`no fixture route ${method} ${path}`);
   const ensure = ENSURE[path];
   if (ensure) return outcome(() => ensure(input));

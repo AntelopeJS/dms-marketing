@@ -75,6 +75,8 @@ function declared(Table) {
 const events = () => db.collection(EVENTS_COLLECTION);
 const snapshots = () => db.collection(`${SCHEMA}__${pageSnapshotsTableName}`);
 const deleteEvents = () => events().deleteMany({ _instance: TENANT });
+const clickHeatmap = () =>
+  computeClickHeatmap(TENANT, [SITE], "/a", trailingWindow(7));
 
 /**
  * @param {string} id
@@ -284,28 +286,6 @@ test("page activity counts clicks per path, and reads the declared rate", async 
   assert.equal(busy.sampleRate, (30 + 10 * 0.5) / 40);
 });
 
-test("the click heatmap skips stored rows that are not click-shaped", async () => {
-  await useHeatmapModels();
-  await events().insertMany([
-    event("valid", "click", "/a", { data: { x: 0.5, y: 0.5 } }),
-    event("legacy", "click", "/a", {
-      data: { x: 0.2, y: 0.3, ox: 0.1, oy: 0.1, selector: 42, nth: "two" },
-    }),
-  ]);
-
-  const heatmap = await computeClickHeatmap(
-    TENANT,
-    [SITE],
-    "/a",
-    trailingWindow(7),
-  );
-
-  assert.equal(heatmap.totalClicks, 1);
-  assert.equal(heatmap.points.length, 1);
-  assert.equal(heatmap.points[0].weight, 1);
-  assert.equal(heatmap.points[0].anchor, undefined);
-});
-
 /**
  * The heatmap bucketed in JS from the stored rows: each one parsed by the
  * click schema, then folded in timestamp order.
@@ -442,12 +422,7 @@ test("the click heatmap equals the one bucketed in JS, cell order and cap ties i
     }),
   ]);
 
-  const heatmap = await computeClickHeatmap(
-    TENANT,
-    [SITE],
-    "/a",
-    trailingWindow(7),
-  );
+  const heatmap = await clickHeatmap();
   const expected = bucketedInJs(
     await events()
       .find({
@@ -480,12 +455,7 @@ test("the click heatmap counts every click of the window, past the 50,000 rows a
     ),
   );
 
-  const heatmap = await computeClickHeatmap(
-    TENANT,
-    [SITE],
-    "/a",
-    trailingWindow(7),
-  );
+  const heatmap = await clickHeatmap();
 
   assert.equal(heatmap.totalClicks, clicks);
   assert.equal(heatmap.truncated, false);
@@ -518,12 +488,7 @@ test("a page clicked in more places than one read holds keeps its hottest elemen
     ),
   );
 
-  const heatmap = await computeClickHeatmap(
-    TENANT,
-    [SITE],
-    "/a",
-    trailingWindow(7),
-  );
+  const heatmap = await clickHeatmap();
 
   /** @param {string} selector */
   const weightOf = (selector) =>

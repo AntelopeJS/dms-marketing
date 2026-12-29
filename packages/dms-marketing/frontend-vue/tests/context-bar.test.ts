@@ -31,7 +31,6 @@ interface ReadOptions {
 }
 
 let readOptions: ReadOptions
-let paused: Ref<boolean>
 let liveRefreshes: Array<{
   refresh: () => void
   options: { realtimeTopic?: string }
@@ -43,7 +42,6 @@ beforeEach(() => {
   contextData = ref(CONTEXT)
   contextStatus = ref('success')
   readOptions = {}
-  paused = ref(false)
   liveRefreshes = []
   contextReads = 0
   setDmsRouteQuery({})
@@ -63,7 +61,6 @@ beforeEach(() => {
     },
   )
   vi.stubGlobal('useAuthFetch', () => ({ $authFetch: async () => ({}) }))
-  vi.stubGlobal('useToast', () => ({ add: () => {} }))
   vi.stubGlobal('useApiErrorPresenter', () => ({ presentError: vi.fn() }))
   vi.stubGlobal('useDmsState', <Value>(_key: string, init: () => Value) =>
     ref(init()),
@@ -76,9 +73,6 @@ beforeEach(() => {
       },
     }),
   )
-  vi.stubGlobal('usePageLive', () => ({
-    isPaused: computed(() => paused.value),
-  }))
   vi.stubGlobal(
     'usePageLiveRefresh',
     (refresh: () => void, options: { realtimeTopic?: string } = {}) => {
@@ -92,7 +86,6 @@ beforeEach(() => {
   )
   vi.stubGlobal('readerTimeZone', () => 'UTC')
   vi.stubGlobal('usePageToolbarSize', () => ({ size: computed(() => 'sm') }))
-  vi.stubGlobal('withQuery', (path: string) => path)
 })
 
 afterEach(() => {

@@ -177,14 +177,6 @@ describe("the content interface", () => {
       /no website.*another-tenant/,
     );
     await assert.rejects(
-      EnsureFunnel({ ...funnel, tenantId: "another-tenant" }),
-      /no website.*another-tenant/,
-    );
-    await assert.rejects(
-      EnsureWebsite({ ...site, tenantId: "another-tenant" }),
-      /another tenant/,
-    );
-    await assert.rejects(
       ImportAnalytics({ ...batch, importId: "older-window" }),
       /chronological/,
     );

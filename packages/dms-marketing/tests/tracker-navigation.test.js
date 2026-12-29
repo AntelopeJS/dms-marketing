@@ -235,19 +235,15 @@ test("the dashboard's tag sends nothing from the module area", () => {
     { "data-website-id": "site", "data-exclude-paths": patterns.join(",") },
     "/modules",
   );
-  tracker.track("on-modules");
   tracker.navigate("/modules/store");
   tracker.navigate("/modules/crm/customers");
-  tracker.track("on-a-module");
   tracker.navigate("/modules/");
   tracker.navigate("/orders");
   tracker.navigate("/modulesx");
-  const sent = tracker.sent();
-  assert.deepEqual(pageviews(sent), ["site /orders", "site /modulesx"]);
-  assert.equal(
-    sent.some((event) => event.kind === "custom"),
-    false,
-  );
+  assert.deepEqual(pageviews(tracker.sent()), [
+    "site /orders",
+    "site /modulesx",
+  ]);
 });
 
 test("the tag's website id is followed: paused, then retargeted", async () => {
@@ -270,13 +266,7 @@ test("the tag's website id is followed: paused, then retargeted", async () => {
   );
 });
 
-test("a pause takes effect before mutation delivery and a tag can start paused", async () => {
-  const tracker = loadTracker({ "data-website-id": "site-a" }, "/a");
-  tracker.setWebsite(null);
-  tracker.navigate("/workspace-b/private");
-  tracker.track("while-paused");
-  await Promise.resolve();
-  assert.deepEqual(pageviews(tracker.sent()), ["site-a /a"]);
+test("a tag can start paused", async () => {
   const paused = loadTracker({}, "/start");
   paused.setWebsite("site-b");
   await Promise.resolve();

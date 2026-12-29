@@ -139,7 +139,6 @@ beforeEach(() => {
       toastError: () => {},
     }),
     apiErrorStatus: () => undefined,
-    appendPeriodToUrl: (url: string) => url,
     refreshPageBlocks: async () => {},
     formatDateTime: () => '',
     formatPercentage: (value: number) => `${value * 100}%`,

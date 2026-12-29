@@ -20,7 +20,6 @@
           "note": "One row per source × medium × campaign and the channel its sessions got. \"not set\": the landing URL did not carry that parameter.",
           "per_day": "Per day",
           "sessions": "Sessions",
-          "share": "Share",
           "source": "Source",
           "tagged": "{count} tagged session · {share} of traffic | {count} tagged sessions · {share} of traffic",
           "title": "UTM campaigns"
@@ -374,7 +373,6 @@
         "edit": "Edit",
         "load_error": "Couldn't load this block",
         "more": "More",
-        "new": "New",
         "retry": "Try again",
         "save_changes": "Save changes"
       },
@@ -651,7 +649,6 @@
         },
         "columns": {
           "conversion": "Conversion",
-          "entered": "Entered",
           "kind": "Kind",
           "name": "Name",
           "status": "Status",

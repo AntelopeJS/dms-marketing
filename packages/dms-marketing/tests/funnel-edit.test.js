@@ -29,10 +29,11 @@ function funnel(experiment) {
   return { _id: "funnel-1", websiteId: SITE, name: "Signup", experiment };
 }
 
-function isLocked(error) {
+/** @param {string} message */
+function rejectedWith(message) {
   return (
-    error.getStatus() === 400 && error.getBody().toString() === LOCKED_MESSAGE
-  );
+    /** @type {import("@antelopejs/interface-api").HTTPResult} */ error,
+  ) => error.getStatus() === 400 && error.getBody().toString() === message;
 }
 
 test("an edit without experiment keeps a running split and its runs", () => {
@@ -69,7 +70,7 @@ test("an edit without experiment still cannot move a running split", () => {
   assert.throws(
     () =>
       editedExperiment({ websiteId: OTHER_SITE }, funnel(stored), OTHER_SITE),
-    isLocked,
+    rejectedWith(LOCKED_MESSAGE),
   );
 });
 
@@ -98,14 +99,6 @@ test("a status sent alone starts the split as it is stored", () => {
   assert.equal(started.runs.length, 1);
 });
 
-function isInvalidTransition(error) {
-  return (
-    error.getStatus() === 400 &&
-    error.getBody().toString() ===
-      "$page.marketing.errors.invalid_status_transition"
-  );
-}
-
 test("a status sent alone follows the lifecycle, and needs a split", () => {
   const draft = funnel(storedExperiment("draft"));
   for (const [current, status] of [
@@ -115,7 +108,7 @@ test("a status sent alone follows the lifecycle, and needs a split", () => {
   ]) {
     assert.throws(
       () => editedExperiment({ experiment: { status } }, current, SITE),
-      isInvalidTransition,
+      rejectedWith("$page.marketing.errors.invalid_status_transition"),
     );
   }
 });
@@ -132,12 +125,6 @@ test("an explicit null experiment still clears a draft", () => {
 });
 
 const INVALID_BODY = "$page.marketing.errors.invalid_body";
-
-function isInvalidBody(error) {
-  return (
-    error.getStatus() === 400 && error.getBody().toString() === INVALID_BODY
-  );
-}
 
 test("a write body is the JSON object sent, keys in the order sent", () => {
   const text = '{"name":"Signup","steps":[{"kind":"url","value":"/a"}],"a":1}';
@@ -159,7 +146,7 @@ test("a write body that is not a JSON object is a 400, not a server error", () =
       () => {
         require("../dist/data-api/body").parseBody(body);
       },
-      isInvalidBody,
+      rejectedWith(INVALID_BODY),
       body,
     );
   }

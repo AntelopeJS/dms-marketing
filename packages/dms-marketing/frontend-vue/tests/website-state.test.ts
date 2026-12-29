@@ -23,6 +23,11 @@ describe('a website reads live', () => {
       lastActivityAt: NOW - WEBSITE_LIVE_WINDOW_MS,
     }
     expect(websiteDisplayState(edge, NOW)).toBe('live')
+    const pastEdge = {
+      state: 'live' as const,
+      lastActivityAt: NOW - WEBSITE_LIVE_WINDOW_MS - 1,
+    }
+    expect(websiteDisplayState(pastEdge, NOW)).toBe('idle')
   })
 
   it('as idle, last event time kept, once it went quiet', () => {

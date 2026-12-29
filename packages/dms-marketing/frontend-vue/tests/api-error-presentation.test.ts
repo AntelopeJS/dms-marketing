@@ -95,7 +95,6 @@ it.each([
     vi.stubGlobal('useConfirmFrom', () => ({ confirmFrom: vi.fn() }))
     vi.stubGlobal('usePageRecordLabel', () => ({ setLabel: vi.fn() }))
     vi.stubGlobal('withPeriodQuery', (url: string) => url)
-    vi.stubGlobal('readerTimeZone', () => 'UTC')
     vi.stubGlobal('apiErrorStatus', () => 0)
     setDmsRouteQuery({ id: 'quote' })
     let stop: () => Promise<void> = async () => {

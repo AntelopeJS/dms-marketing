@@ -37,7 +37,6 @@ const DAY_ONE = Math.floor((NOW - 3 * DAY) / DAY) * DAY;
 /** @typedef {import("../../dist/db").MarketingImport} MarketingImport */
 /** @typedef {Pick<MarketingImport, keyof MarketingImport>} ImportRow A stored claim: plain data, not a model instance. */
 /** @typedef {InstanceType<typeof MarketingSessionsModel>} SessionsModel */
-/** @typedef {InstanceType<typeof MarketingEventsModel>} EventsModel */
 /** @typedef {import("../../dist/db").ImportedDay} ImportedDay */
 
 /**
@@ -391,6 +390,26 @@ function fakeTimers() {
   mock.timers.enable({ apis: ["Date", "setTimeout", "setInterval"], now: NOW });
 }
 
+/** Fakes the timers, and keeps every claim renewal from running. */
+function holdRenewals() {
+  fakeTimers();
+  const setInterval = globalThis.setInterval;
+  mock.method(
+    globalThis,
+    "setInterval",
+    /** @param {unknown} _renew @param {number} ms */ (_renew, ms) =>
+      setInterval(() => {}, ms),
+  );
+}
+
+/** Lets 30 polls of the watcher pass, so a silent holder is taken over. */
+async function watchTimesOut() {
+  for (let second = 0; second < 30; second += 1) {
+    await drain();
+    mock.timers.tick(1000);
+  }
+}
+
 /** Fresh fakes, a known secret and the clock held at NOW per case. */
 function useFakeModels() {
   beforeEach(() => {
@@ -447,10 +466,12 @@ module.exports = {
   eventWrites,
   eventsOf,
   fakeTimers,
+  holdRenewals,
   interceptWrites,
   runCount: () => runCount,
   storeEvents,
   store: () => store,
   useFakeModels,
+  watchTimesOut,
   website,
 };

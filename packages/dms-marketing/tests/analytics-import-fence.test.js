@@ -11,35 +11,17 @@ const {
   eventWrites,
   eventsOf,
   fakeTimers,
+  holdRenewals,
   interceptWrites,
   store,
   storeEvents,
   useFakeModels,
+  watchTimesOut,
   website,
 } = require("./helpers/analytics-import-fakes");
 
 /** Read while the files load, before any test has mocked it. */
 const realGetModel = models.GetModel;
-
-/** Fakes the timers, and keeps every claim renewal from running. */
-function holdRenewals() {
-  fakeTimers();
-  const setInterval = globalThis.setInterval;
-  mock.method(
-    globalThis,
-    "setInterval",
-    /** @param {unknown} _renew @param {number} ms */ (_renew, ms) =>
-      setInterval(() => {}, ms),
-  );
-}
-
-/** Lets 30 polls of the watcher pass, so a silent holder is taken over. */
-async function watchTimesOut() {
-  for (let second = 0; second < 30; second += 1) {
-    await drain();
-    mock.timers.tick(1000);
-  }
-}
 
 /**
  * @param {Awaited<ReturnType<typeof realGetModel>>} imports

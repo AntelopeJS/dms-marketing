@@ -16,10 +16,9 @@ const {
 } = require("../dist/services/url");
 const { kpiPayload, qualityItems } = require("../dist/services/dashboard");
 const { byDimension } = require("../dist/types");
+const { DAY, FIRST, window } = require("./helpers/dashboard-window");
 
 const SEPARATOR = "\u001f";
-const DAY = 86_400_000;
-const FIRST = Date.UTC(2026, 8, 1);
 
 /**
  * @param {number} dayIndex
@@ -36,21 +35,6 @@ function row(dayIndex, { tops, ...overrides } = {}) {
     sessionDurationMs: 10 * 120_000,
     tops: { ...byDimension(() => ({})), ...tops },
     ...overrides,
-  };
-}
-
-/**
- * @param {number} days
- * @param {number} [offset]
- */
-function window(days, offset = 0) {
-  const firstDay = FIRST + offset * DAY;
-  return {
-    firstDay,
-    lastDay: firstDay + (days - 1) * DAY,
-    days,
-    since: new Date(firstDay),
-    until: new Date(firstDay + days * DAY - 1),
   };
 }
 

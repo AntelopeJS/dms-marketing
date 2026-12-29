@@ -1,5 +1,4 @@
 import {
-  computed,
   createSSRApp,
   type FunctionalComponent,
   h,
@@ -12,14 +11,8 @@ import { renderToString } from 'vue/server-renderer'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import PagesExplorer from '../app/components/PagesExplorer.vue'
 import WorkspaceScope from '../app/components/WorkspaceScope.vue'
-import {
-  type ContextWebsite,
-  MARKETING_CONTEXT_KEY,
-} from '../app/composables/useMarketingContext'
 import { ALL_WORKSPACES } from '../app/utils/workspace-scope'
-
-const OWN = { id: 'tenant-a', name: 'Alpha', current: true }
-const OTHER = { id: 'tenant-b', name: 'Beta', current: false }
+import { OTHER, OWN, provideMarketingContext } from './stubs/marketing-context'
 
 /** The Nuxt UI parts, drawn as their slot; the tooltip keeps its text. */
 const tooltip: FunctionalComponent<{ text?: string }> = (props, { slots }) =>
@@ -91,18 +84,8 @@ async function renderExplorer(): Promise<string> {
     ref(init()),
   )
   vi.stubGlobal('formatPercentage', () => '100 %')
-  const website: ContextWebsite = {
-    id: 'acme-shop',
-    name: 'Acme Shop',
-    domain: 'shop.example.com',
-    state: 'live',
-    lastActivityAt: null,
-  }
   const app = createSSRApp(() => h(PagesExplorer))
-  app.provide(MARKETING_CONTEXT_KEY, {
-    websites: computed(() => [website]),
-    selected: computed(() => website),
-  })
+  provideMarketingContext(app)
   for (const name of [
     'DmsNoticeBanner',
     'DmsEmptyState',
