@@ -62,7 +62,6 @@ export type MarketingPurgeScope = 'all' | 'heatmaps'
 
 /** Rows a purge deleted (POST /websites/:id/purge), 0 for what it keeps. */
 export interface MarketingWebsitePurge {
-  purged: string
   scope: MarketingPurgeScope
   deleted: {
     events: number
@@ -146,15 +145,14 @@ interface MarketingPageSnapshot {
   exact: boolean
   capturedAt: number
   origin: string
-  /** Origin and path captured — never a query string or fragment; absent
-   * from an older backend. */
-  url?: string
+  /** Origin and path captured — never a query string or fragment. */
+  url: string
   viewport: { width: number; height: number }
   document: { width: number; height: number }
   colorScheme?: 'light' | 'dark'
   bytes: number
-  /** The upload cap in force; absent from an older backend. */
-  maxBytes?: number
+  /** The upload cap in force. */
+  maxBytes: number
   html: string | null
   /** Text masked by the backend: a capture of another workspace. */
   masked?: boolean
@@ -226,8 +224,8 @@ export interface MarketingPages {
   sampleRate: number | null
   /** Global collection switch; off means nothing new is being recorded. */
   trackerEnabled: boolean
-  /** The site's snapshot option; absent from an older backend. */
-  snapshotsEnabled?: boolean
+  /** The site's snapshot option. */
+  snapshotsEnabled: boolean
 }
 
 export interface MarketingFunnelStep {
@@ -352,8 +350,6 @@ interface MarketingExperimentSrm {
 }
 
 interface MarketingExperimentResults {
-  /** Key of the control arm — the experiment's first variation. */
-  control: string
   /** Level each challenger is tested at: .05, split past two arms. */
   alpha: number
   variations: MarketingVariationResult[]

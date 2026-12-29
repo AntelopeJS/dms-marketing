@@ -11,7 +11,6 @@
  * @packageDocumentation
  */
 import type { LocationQuery } from '#dms/frontend-module'
-import { isString } from '../utils/guards'
 
 const MODULE_BASE = '/modules/marketing'
 
@@ -38,10 +37,6 @@ export function overviewLink(website?: string | null): string {
 /** Pages & heatmaps, optionally on a given path. */
 export function pagesLink(path?: string | null): string {
   return withQuery(`${MODULE_BASE}/pages`, { path })
-}
-
-export function acquisitionLink(): string {
-  return `${MODULE_BASE}/acquisition`
 }
 
 export function funnelsLink(): string {
@@ -78,8 +73,6 @@ export function funnelBuilderLink(
 /** A setting of the Websites page's settings modal a link can open on. */
 export type WebsiteSetting = 'snapshots'
 
-const WEBSITES_PATH = `${MODULE_BASE}/websites`
-
 /**
  * The Websites page; with `record`, the settings modal of that site open
  * (the table's deep link), scrolled to `setting` when given — where a
@@ -89,7 +82,7 @@ export function websitesLink(
   record?: string | null,
   setting?: WebsiteSetting,
 ): string {
-  return withQuery(WEBSITES_PATH, {
+  return withQuery(`${MODULE_BASE}/websites`, {
     record,
     setting: record ? setting : null,
   })

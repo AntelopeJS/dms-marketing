@@ -8,7 +8,7 @@
  *
  * @packageDocumentation
  */
-import { isRecord, isString } from '../utils/guards'
+import { isRecord } from '../utils/guards'
 
 export interface FunnelStepDraft {
   kind: 'url' | 'custom'

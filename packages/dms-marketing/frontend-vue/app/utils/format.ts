@@ -8,7 +8,6 @@
 import { fractionDigits } from '../constants'
 
 const SECONDS_PER_MINUTE = 60
-const SECONDS_PER_HOUR = 3600
 const MS_PER_SECOND = 1000
 const INITIALS_LENGTH = 2
 
@@ -21,18 +20,6 @@ export function formatNumber(
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
   }).format(value)
-}
-
-/** "2m 48s", the way analytics tools write a visit length. */
-export function formatDuration(seconds: number): string {
-  const total = Math.max(0, Math.round(seconds))
-  const hours = Math.floor(total / SECONDS_PER_HOUR)
-  const minutes = Math.floor((total % SECONDS_PER_HOUR) / SECONDS_PER_MINUTE)
-  const rest = total % SECONDS_PER_MINUTE
-  if (hours > 0) {
-    return `${hours}h ${minutes}m`
-  }
-  return minutes > 0 ? `${minutes}m ${rest}s` : `${rest}s`
 }
 
 /**
@@ -49,19 +36,17 @@ export function percentChangeTrend(delta: number): 'up' | 'down' | 'flat' {
   return delta > 0 ? 'up' : 'down'
 }
 
-/** Signed difference with its unit: "+8s", "−2.3 pt", "+0.1". */
+/** Signed difference with its unit: "+12.5%", "−2.3 pt". */
 export function formatSignedDelta(
   value: number,
-  unit: 'points' | 'seconds' | 'number' | 'percent',
+  unit: 'points' | 'percent',
   locale: string,
 ): string {
-  const rounded = Number(value.toFixed(unit === 'seconds' ? 0 : 1))
+  const rounded = Number(value.toFixed(1))
   const sign = rounded > 0 ? '+' : rounded < 0 ? '−' : '±'
   const magnitude = Math.abs(rounded)
   const formatters: Record<typeof unit, () => string> = {
     points: () => `${formatNumber(magnitude, locale, 1)} pt`,
-    seconds: () => formatDuration(magnitude),
-    number: () => formatNumber(magnitude, locale, 1),
     percent: () =>
       String(formatPercentage(magnitude / 100, locale, fractionDigits(1))),
   }

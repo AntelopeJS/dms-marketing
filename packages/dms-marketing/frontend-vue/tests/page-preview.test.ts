@@ -35,9 +35,11 @@ const CAPTURE: MarketingPageSnapshotResponse = {
     exact: true,
     capturedAt: 1000,
     origin: 'https://shop.example.com',
+    url: 'https://shop.example.com/pricing',
     viewport: { width: 1, height: 1 },
     document: { width: 1, height: 1 },
     bytes: 14,
+    maxBytes: 1024 * 1024,
     html: '<p>pricing</p>',
   },
 }

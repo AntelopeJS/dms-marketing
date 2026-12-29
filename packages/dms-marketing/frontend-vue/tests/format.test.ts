@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
   displayName,
-  formatDuration,
   formatRelativeTime,
   formatShortDate,
   formatSignedDelta,
@@ -14,12 +13,6 @@ import { normalizeFunnelStepPath } from '../app/utils/step-path'
 import { trackerSnippet } from '../app/utils/snippet'
 
 describe('formatting', () => {
-  it('writes durations the way analytics tools do', () => {
-    expect(formatDuration(8)).toBe('8s')
-    expect(formatDuration(168)).toBe('2m 48s')
-    expect(formatDuration(3720)).toBe('1h 2m')
-  })
-
   it('never writes an event age in the future', () => {
     const now = Date.UTC(2026, 9, 18, 12)
     expect(formatRelativeTime(now + 3_000, now, 'en-GB', 'short')).toBe('now')
@@ -34,8 +27,7 @@ describe('formatting', () => {
 
   it('signs deltas after rounding, so a tiny change reads as flat', () => {
     expect(formatSignedDelta(-2.34, 'points', 'en')).toBe('−2.3 pt')
-    expect(formatSignedDelta(8, 'seconds', 'en')).toBe('+8s')
-    expect(formatSignedDelta(0.04, 'number', 'en')).toBe('±0.0')
+    expect(formatSignedDelta(0.04, 'points', 'en')).toBe('±0.0 pt')
   })
 
   it('reads a change in percent that rounds to 0 % as flat', () => {

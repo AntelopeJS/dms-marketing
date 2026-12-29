@@ -10,7 +10,7 @@
 import { watch, type WatchStopHandle } from 'vue'
 import type { DmsFrontendModule } from '#dms/frontend-module'
 import { MODULE_CONFIG_KEY } from '../constants'
-import { isRecord, isString } from './guards'
+import { isRecord } from './guards'
 
 /** The public options of the module's backend, as the frontend SDK hands them over. */
 type PublicOptions = Parameters<
@@ -33,9 +33,7 @@ export interface DashboardTrackingOptions {
 export function dashboardTrackingOptions(
   publicOptions: PublicOptions,
 ): DashboardTrackingOptions | null {
-  const moduleOptions = Object.hasOwn(publicOptions, MODULE_CONFIG_KEY)
-    ? publicOptions[MODULE_CONFIG_KEY]
-    : undefined
+  const moduleOptions = publicOptions[MODULE_CONFIG_KEY]
   const tracking = isRecord(moduleOptions)
     ? moduleOptions.dashboardTracking
     : undefined

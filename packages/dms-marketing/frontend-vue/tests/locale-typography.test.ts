@@ -6,7 +6,6 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { isString } from '../app/utils/guards'
 import en from '../i18n/locales/marketing-en-GB.json'
 import fr from '../i18n/locales/marketing-fr-FR.json'
 

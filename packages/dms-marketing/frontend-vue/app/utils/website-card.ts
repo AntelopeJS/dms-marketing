@@ -12,7 +12,7 @@ import type {
   MarketingWebsiteCard,
 } from '../composables/useMarketingApi'
 import type { WebsiteState } from '../composables/useMarketingContext'
-import { isFiniteNumber, isRecord, isString } from './guards'
+import { isFiniteNumber, isRecord } from './guards'
 
 /**
  * A row of the websites table, whatever it carries: the fields `websiteCardOf`

@@ -3,7 +3,7 @@ import type {
   MarketingExperimentRun,
   MarketingExperimentStatus,
 } from './useMarketingApi'
-import { isRecord, isString } from '../utils/guards'
+import { isRecord } from '../utils/guards'
 
 /**
  * The A/B facet of a funnel as it travels through the form layer.
@@ -74,29 +74,16 @@ function experimentOf(parsed: unknown): ExperimentDraft | null {
   return null
 }
 
-function variationsFromJson(raw: string): ExperimentVariationDraft[] {
-  try {
-    const parsed: unknown = raw ? JSON.parse(raw) : null
-    return variationsOf(parsed)
-  } catch {
-    return []
-  }
-}
-
-function experimentFromJson(raw: string): ExperimentDraft | null {
-  try {
-    const parsed: unknown = raw ? JSON.parse(raw) : null
-    return experimentOf(parsed)
-  } catch {
-    return null
-  }
-}
-
 export function parseExperimentVariationsValue(
   raw: unknown,
 ): ExperimentVariationDraft[] {
   if (isString(raw)) {
-    return variationsFromJson(raw)
+    try {
+      const parsed: unknown = raw ? JSON.parse(raw) : null
+      return variationsOf(parsed)
+    } catch {
+      return []
+    }
   }
   if (Array.isArray(raw)) {
     return variationsOf(raw)
@@ -106,7 +93,12 @@ export function parseExperimentVariationsValue(
 
 export function parseExperimentValue(raw: unknown): ExperimentDraft | null {
   if (isString(raw)) {
-    return experimentFromJson(raw)
+    try {
+      const parsed: unknown = raw ? JSON.parse(raw) : null
+      return experimentOf(parsed)
+    } catch {
+      return null
+    }
   }
   if (isRecord(raw)) {
     return experimentOf(raw)

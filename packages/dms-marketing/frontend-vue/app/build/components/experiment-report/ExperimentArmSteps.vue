@@ -7,6 +7,7 @@ import type {
 import { pagesLink } from '../../../composables/useMarketingRoutes'
 import { formatNumber } from '../../../utils/format'
 import { fractionDigits } from '../../../constants'
+import FunnelStepBadge from '../FunnelStepBadge.vue'
 
 /** The step-by-step card of `ExperimentReport`: each arm's share of its exposed sessions at every step, and its change against the control. */
 interface Props {
@@ -50,21 +51,10 @@ const { t, locale } = useI18n()
         :key="stepIndex"
         class="grid grid-cols-[2rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2 px-4 py-3 md:grid-cols-[2rem_minmax(8rem,14rem)_minmax(0,1fr)] md:gap-x-4"
       >
-        <span
-          class="grid size-7 place-items-center rounded-md font-label text-xs"
-          :class="
-            stepIndex === results.funnel.steps.length - 1
-              ? 'bg-primary text-inverted'
-              : 'bg-elevated text-toned'
-          "
-        >
-          <UIcon
-            v-if="stepIndex === results.funnel.steps.length - 1"
-            name="i-ph-flag-checkered"
-            class="size-3.5"
-          />
-          <template v-else>{{ stepIndex + 1 }}</template>
-        </span>
+        <FunnelStepBadge
+          :number="stepIndex + 1"
+          :goal="stepIndex === results.funnel.steps.length - 1"
+        />
         <span class="min-w-0">
           <span
             class="block truncate font-label text-md text-highlighted"

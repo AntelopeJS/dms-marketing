@@ -24,11 +24,7 @@ interface Props {
   pageId?: string
 }
 
-withDefaults(defineProps<Props>(), {
-  state: undefined,
-  componentId: undefined,
-  pageId: undefined,
-})
+defineProps<Props>()
 
 const { t, locale } = useI18n()
 const inContext = useContextLink()
@@ -79,7 +75,6 @@ function stepsKey(steps: MarketingFunnelStep[]): string {
     <DmsEmptyState
       icon="i-ph-funnel"
       hatched
-      :card="false"
       :title="
         t('page.marketing.funnels.empty.title', {
           website: context.selected.value?.name ?? '',

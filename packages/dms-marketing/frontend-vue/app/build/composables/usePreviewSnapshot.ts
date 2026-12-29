@@ -238,7 +238,6 @@ export function usePreviewSnapshot(options: PreviewSnapshotOptions) {
 
   return {
     layoutWidth,
-    layout,
     snapshotsEnabled,
     snapshotSettled,
     snapshot,

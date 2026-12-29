@@ -53,8 +53,6 @@ async function shown(answer: MarketingFunnelTemplates): Promise<string[]> {
   app.provide(MARKETING_CONTEXT_KEY, {
     websites: computed(() => [WEBSITE]),
     selected: computed(() => WEBSITE),
-    select: async () => {},
-    reload: async () => {},
   })
   app.component('DmsEmptyState', texts)
   app.component('DmsNoticeBanner', texts)

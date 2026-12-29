@@ -19,10 +19,7 @@ const components = import.meta.glob<VueModule>('./app/components/**/*.vue')
 const frontendModule: DmsFrontendModule = {
   componentPrefix: 'DmsMarketing',
   setup(sdk) {
-    const sorted = Object.entries(components).sort(([left], [right]) =>
-      left.localeCompare(right),
-    )
-    for (const [path, loader] of sorted) {
+    for (const [path, loader] of Object.entries(components)) {
       const name = path.slice(path.lastIndexOf('/') + 1).replace(/\.vue$/, '')
       sdk.registerComponent(
         name,

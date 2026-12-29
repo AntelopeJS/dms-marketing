@@ -12,7 +12,6 @@ import {
 import { parseFunnelStepsValue } from '../../composables/useFunnelSteps'
 import type { MarketingExperiment } from '../../composables/useMarketingApi'
 import { ref, onMounted } from 'vue'
-import { isString } from '../../utils/guards'
 import type { ContextWebsite } from '../../composables/useMarketingContext'
 import type { Ref } from 'vue'
 import type { useDmsRoute, useI18n } from '#dms/frontend-module'

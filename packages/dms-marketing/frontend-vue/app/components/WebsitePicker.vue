@@ -32,7 +32,6 @@ const props = withDefaults(
   }>(),
   {
     periodScope: PERIOD_SCOPE,
-    realtimeTopic: undefined,
   },
 )
 

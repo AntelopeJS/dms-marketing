@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { isString } from '../utils/guards'
 import {
   useDmsRoute,
   useDmsRouter,
@@ -14,8 +13,17 @@ import {
   overviewLink,
   websitesLink,
 } from '../composables/useMarketingRoutes'
-import { allowHostConfirmation, hostConflictOf } from '../utils/host-conflict'
+import {
+  allowHostConfirmation,
+  handleWebsiteCreateError,
+  hostConflictOf,
+} from '../utils/host-conflict'
 import { trackerSnippet } from '../utils/snippet'
+import { blankRequiredFields } from '../utils/website-settings'
+import {
+  MAX_WEBSITE_DOMAIN_LENGTH,
+  MAX_WEBSITE_NAME_LENGTH,
+} from '../constants'
 import InstallGuideTag from '../build/components/install-guide/InstallGuideTag.vue'
 import InstallGuideVisit from '../build/components/install-guide/InstallGuideVisit.vue'
 
@@ -30,15 +38,10 @@ interface Props {
   pageId?: string
 }
 
-withDefaults(defineProps<Props>(), {
-  componentId: undefined,
-  pageId: undefined,
-})
+defineProps<Props>()
 
 const POLL_MS = 4000
 const HTTP_NOT_FOUND = 404
-const MAX_NAME_LENGTH = 100
-const MAX_DOMAIN_LENGTH = 253
 
 const { t, locale } = useI18n()
 const route = useDmsRoute()
@@ -75,9 +78,7 @@ const creating = ref(false)
 
 /** Empty required fields say so under themselves, the first one focused. */
 async function requireFields(): Promise<boolean> {
-  const blank = (['domain', 'name'] as const).filter(
-    (field) => !{ name, domain }[field].value.trim(),
-  )
+  const blank = blankRequiredFields({ name: name.value, domain: domain.value })
   for (const field of blank) {
     await fieldErrors.setError(field, t('dms.field_errors.required'))
   }
@@ -99,17 +100,7 @@ async function createWebsite(): Promise<void> {
     websiteId.value = created._id
     await router.replace(installLink(created._id))
   } catch (error) {
-    const conflict = hostConflictOf(error)
-    if (conflict) {
-      await fieldErrors.setError(
-        'domain',
-        t('page.marketing.errors.duplicate_host_named', { ...conflict }),
-      )
-      return
-    }
-    await fieldErrors.handleApiError(error, {
-      toastTitle: 'page.marketing.install.create_error',
-    })
+    await handleWebsiteCreateError(error, fieldErrors, t)
   } finally {
     creating.value = false
   }
@@ -389,7 +380,7 @@ const stepTwoState = computed(() =>
                   v-model="name"
                   class="w-full"
                   placeholder="Acme shop"
-                  :maxlength="MAX_NAME_LENGTH"
+                  :maxlength="MAX_WEBSITE_NAME_LENGTH"
                   v-bind="fieldErrors.aria('name')"
                   @update:model-value="fieldErrors.clear('name')"
                 />
@@ -411,7 +402,7 @@ const stepTwoState = computed(() =>
                   v-model="domain"
                   class="w-full font-label"
                   placeholder="shop.example.com"
-                  :maxlength="MAX_DOMAIN_LENGTH"
+                  :maxlength="MAX_WEBSITE_DOMAIN_LENGTH"
                   v-bind="fieldErrors.aria('domain')"
                   @update:model-value="fieldErrors.clear('domain')"
                 />

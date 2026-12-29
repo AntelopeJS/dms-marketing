@@ -21,14 +21,6 @@ export interface LatestRequest<T> {
   data: Ref<T | null>
   loading: Ref<boolean>
   failed: Ref<boolean>
-  /** Cause of the last failure, for callers that surface a message. */
-  error: Ref<unknown>
-  /**
-   * False until a run has settled. This is what tells "not asked yet" from
-   * "asked, and there is nothing" — a component that renders an empty state
-   * on the former flashes it before its first fetch resolves.
-   */
-  settled: Ref<boolean>
   run: () => Promise<void>
 }
 
@@ -46,21 +38,17 @@ export function useLatestRequest<T>(
   const data: Ref<T | null> = ref(null)
   const loading = ref(false)
   const failed = ref(false)
-  const error = ref<unknown>(null)
-  const settled = ref(false)
 
   let latest = 0
 
   async function run(): Promise<void> {
     const request = ++latest
     failed.value = false
-    error.value = null
 
     const pending = fetcher()
     if (!pending) {
       data.value = null
       loading.value = false
-      settled.value = true
       return
     }
 
@@ -71,20 +59,18 @@ export function useLatestRequest<T>(
         return
       }
       data.value = result
-    } catch (cause) {
+    } catch {
       if (request !== latest) {
         return
       }
       failed.value = true
-      error.value = cause
       data.value = null
     } finally {
       if (request === latest) {
         loading.value = false
-        settled.value = true
       }
     }
   }
 
-  return { data, loading, failed, error, settled, run }
+  return { data, loading, failed, run }
 }

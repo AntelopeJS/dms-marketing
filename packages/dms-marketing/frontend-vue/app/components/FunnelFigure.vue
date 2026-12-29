@@ -16,6 +16,7 @@ import {
 import { fractionDigits } from '../constants'
 import FunnelDefinitionCard from '../build/components/funnel-figure/FunnelDefinitionCard.vue'
 import FunnelNextSteps from '../build/components/funnel-figure/FunnelNextSteps.vue'
+import FunnelStepBadge from '../build/components/FunnelStepBadge.vue'
 
 /**
  * The report of a plain funnel: KPIs (entered, completed, end to end, the
@@ -137,12 +138,10 @@ const kpis = computed(() => [
     value:
       endToEnd.value === null
         ? '—'
-        : String(
-            formatPercentage(
-              endToEnd.value / 100,
-              locale.value,
-              fractionDigits(1),
-            ),
+        : formatPercentage(
+            endToEnd.value / 100,
+            locale.value,
+            fractionDigits(1),
           ),
     ...trend(
       endToEnd.value !== null && previousEndToEnd.value !== null
@@ -377,21 +376,7 @@ const coverageDate = computed(() =>
           <li
             class="grid grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 py-2 md:grid-cols-[2rem_minmax(10rem,16rem)_minmax(0,1fr)_7rem] md:gap-x-4"
           >
-            <span
-              class="grid size-7 place-items-center rounded-md font-label text-xs"
-              :class="
-                index === goalIndex
-                  ? 'bg-primary text-inverted'
-                  : 'bg-elevated text-toned'
-              "
-            >
-              <UIcon
-                v-if="index === goalIndex"
-                name="i-ph-flag-checkered"
-                class="size-3.5"
-              />
-              <template v-else>{{ index + 1 }}</template>
-            </span>
+            <FunnelStepBadge :number="index + 1" :goal="index === goalIndex" />
             <span class="min-w-0">
               <span
                 class="block truncate font-label text-md text-highlighted"

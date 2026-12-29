@@ -31,7 +31,6 @@ export interface PreviewStatusOptions {
   noSnapshotYet: ReturnType<typeof usePreviewSnapshot>['noSnapshotYet']
   tooHeavy: ReturnType<typeof usePreviewSnapshot>['tooHeavy']
   mebibytes: ReturnType<typeof usePreviewSnapshot>['mebibytes']
-  DEFAULT_SNAPSHOT_BYTE_CAP: number
   overlayMode: ReturnType<typeof usePreviewReads>['overlayMode']
   drift: ReturnType<typeof usePreviewFrame>['drift']
   locale: ReturnType<typeof useI18n>['locale']
@@ -106,8 +105,7 @@ function tooHeavyStrip(
   options: PreviewStatusOptions,
   secondary: StripAction | undefined,
 ): StatusStrip | null {
-  const { snapshot, tooHeavy, mebibytes, DEFAULT_SNAPSHOT_BYTE_CAP, t } =
-    options
+  const { snapshot, tooHeavy, mebibytes, t } = options
   return snapshot.value && tooHeavy.value
     ? {
         tone: 'warning',
@@ -115,9 +113,7 @@ function tooHeavyStrip(
         title: t('page.marketing.pages.preview.too_heavy'),
         description: t('page.marketing.pages.preview.too_heavy_hint', {
           size: mebibytes(snapshot.value.bytes),
-          limit: mebibytes(
-            snapshot.value.maxBytes ?? DEFAULT_SNAPSHOT_BYTE_CAP,
-          ),
+          limit: mebibytes(snapshot.value.maxBytes),
         }),
         secondary,
       }
@@ -301,11 +297,7 @@ export function usePreviewStatus(options: PreviewStatusOptions) {
     })
   })
 
-  const capturedUrl = computed(() =>
-    snapshot.value
-      ? (snapshot.value.url ?? `${snapshot.value.origin}${props.path}`)
-      : '',
-  )
+  const capturedUrl = computed(() => snapshot.value?.url ?? '')
 
   const maskLine = computed(() => {
     if (snapshot.value?.masked || foreign.value) {

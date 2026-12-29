@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { isString } from '../utils/guards'
 import { useDmsRoute, useDmsRouter, useI18n } from '#dms/frontend-module'
 import DmsMarketingPagePreview from './PagePreview.vue'
 import type {
@@ -199,11 +198,9 @@ const sampleRateLabel = computed(() => {
   const rate = sampleRate.value
   return rate === null
     ? null
-    : String(
-        formatPercentage(rate, locale.value, {
-          maximumFractionDigits: rate > 0 && rate < 0.01 ? 1 : 0,
-        }),
-      )
+    : formatPercentage(rate, locale.value, {
+        maximumFractionDigits: rate > 0 && rate < 0.01 ? 1 : 0,
+      })
 })
 const trackerEnabled = computed(() => inventory.value?.trackerEnabled ?? true)
 const waiting = computed(() => context.selected.value?.state === 'waiting')

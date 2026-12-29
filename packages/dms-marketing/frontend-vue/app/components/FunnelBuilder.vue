@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { isString } from '../utils/guards'
 import { useDmsRoute, useDmsRouter, useI18n } from '#dms/frontend-module'
 import {
   useMarketingApi,
@@ -47,10 +46,7 @@ interface Props {
   pageId?: string
 }
 
-withDefaults(defineProps<Props>(), {
-  componentId: undefined,
-  pageId: undefined,
-})
+defineProps<Props>()
 
 const PREVIEW_DEBOUNCE_MS = 450
 const SUGGESTIONS_SHOWN = 6
@@ -556,7 +552,6 @@ const {
               type="number"
               :min="1"
               :max="MAX_WINDOW_HOURS"
-              :step="1"
               size="sm"
               class="w-28"
               :aria-label="t('page.marketing.builder.window_label')"
