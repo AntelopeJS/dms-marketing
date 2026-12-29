@@ -94,9 +94,8 @@ const LATEST_WESTERN_MIDNIGHT = 10 * MS_PER_HOUR;
 /**
  * The period scope sends the bounds of local days (local midnight to local
  * 23:59:59.999). Each maps on the UTC day carrying the same date, which is what
- * the rollups key their rows on. This guesses the date when the request names no
- * known time zone, which {@link zonedDayOf} reads. 11:00 UTC is midnight both at
- * UTC+13 and at UTC-11: a bound past 10:00 UTC is read as the midnight of a
+ * the rollups key their rows on. Without a time zone, 11:00 UTC is midnight both
+ * at UTC+13 and at UTC-11: a bound past 10:00 UTC is read as the midnight of a
  * reader east of UTC, so the dates hold from UTC-10 to UTC+13:45. That leaves
  * out UTC-11 (American Samoa, Niue) for New Zealand in summer, Tonga and Samoa,
  * and UTC+14 (Kiritimati) for Hawaii.
@@ -111,10 +110,6 @@ function lastDayOf(instant: number): number {
   return firstDayOf(instant + 1) - MS_PER_DAY;
 }
 
-/**
- * Reads the UTC midnight of the date an instant falls on in `timeZone`;
- * undefined when the request names no zone, or one the server does not know.
- */
 function zonedDayOf(
   timeZone: QueryParameter,
 ): ((instant: number) => number) | undefined {

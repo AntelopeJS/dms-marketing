@@ -67,7 +67,6 @@ test("a reader's dates hold from Hawaii to New Zealand's summer", () => {
   }
 });
 
-/** "This month" in December 2026, as a period scope sends it from each zone. */
 const DECEMBER = [
   ["Pacific/Pago_Pago", "2026-12-01T11:00:00.000Z", "2027-01-01T10:59:59.999Z"],
   [
@@ -78,10 +77,7 @@ const DECEMBER = [
   ["Europe/Brussels", "2026-11-30T23:00:00.000Z", "2026-12-31T22:59:59.999Z"],
 ];
 
-/**
- * Reads the query of a request sent once December is over.
- * @param {import("../dist/services/period").PeriodQuery} query
- */
+/** @param {import("../dist/services/period").PeriodQuery} query */
 function windowsAfterDecember(query) {
   mock.timers.enable({ apis: ["Date"], now: Date.UTC(2027, 0, 15) });
   try {
