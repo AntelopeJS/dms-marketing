@@ -44,7 +44,7 @@ importers:
         version: 0.0.8(eslint@10.17.0(jiti@2.7.0))
       '@antelopejs/dms-frontend':
         specifier: ~0.16.0
-        version: 0.16.0(@antelopejs/core@1.27.2)
+        version: 0.16.1(@antelopejs/core@1.27.2)
       '@types/node':
         specifier: ^22.20.8
         version: 22.20.8
@@ -90,8 +90,8 @@ packages:
       eslint:
         optional: true
 
-  '@antelopejs/dms-frontend@0.16.0':
-    resolution: {integrity: sha512-L74zYPAB2a5vf8GBFgiQPTl3n9yPVLWLSOjFcpwMcecchhNr8Q/ZcT5ivORy47PuN1JXk3I/jL6YmVplhBGljg==}
+  '@antelopejs/dms-frontend@0.16.1':
+    resolution: {integrity: sha512-MY8OAmkh2o+lFItsSacdrSrEOPt0NjayEwjdjR1Jssu7EgeKG2Vp+pBrlhS9c24Y9r2p5FDFCNB0yyTznTphcQ==}
     engines: {node: '>=24'}
     hasBin: true
     peerDependencies:
@@ -1163,7 +1163,7 @@ snapshots:
     optionalDependencies:
       eslint: 10.17.0(jiti@2.7.0)
 
-  '@antelopejs/dms-frontend@0.16.0(@antelopejs/core@1.27.2)':
+  '@antelopejs/dms-frontend@0.16.1(@antelopejs/core@1.27.2)':
     dependencies:
       '@antelopejs/core': 1.27.2
       '@intlify/message-compiler': 11.4.28
