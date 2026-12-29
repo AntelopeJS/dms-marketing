@@ -239,6 +239,12 @@ function loadTracker(page) {
     },
     /** @param {Element} target */
     scroll: (target) => fire(documentListeners, "scroll", { target }),
+    hideAndShow() {
+      for (const state of ["hidden", "visible"]) {
+        context.document.visibilityState = state;
+        fire(windowListeners, "visibilitychange");
+      }
+    },
     /**
      * @param {Element} target
      * @param {number} clientX
@@ -341,6 +347,19 @@ test("a document that scrolls keeps being the scroll root", () => {
   page.panel.scrollTop = 1771;
   tracker.scroll(page.html);
   assert.deepEqual(tracker.sent("scroll"), [{ depth: 50 }]);
+});
+
+test("a view hidden several times reports the depth of the first, the next view its own", () => {
+  const page = shell();
+  const tracker = loadTracker(page);
+  for (const share of [0.25, 0.5, 1]) {
+    page.panel.scrollTop = (2580 - 809) * share;
+    tracker.scroll(page.panel);
+    tracker.hideAndShow();
+  }
+  tracker.setWebsite("next-site");
+  tracker.scroll(page.panel);
+  assert.deepEqual(tracker.sent("scroll"), [{ depth: 25 }, { depth: 100 }]);
 });
 
 test("a website change sends the depth reached under the previous one", () => {

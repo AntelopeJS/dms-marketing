@@ -12,7 +12,10 @@ const SCROLL_MEASURE_DELAY_MS = 1000;
 export interface ScrollDepth {
   /** Starts measuring a new view: the URL it is measured against is kept, because a SPA navigation rewrites `location` before the depth of the page being left is flushed. */
   reset(): void;
-  /** Queues the depth reached, once per measured view. */
+  /**
+   * Queues the depth reached, once per measured view: the first time the page
+   * is hidden or left, since a hidden page may never run again.
+   */
   flush(): void;
   /**
    * Every sampled view reports a depth, scrolled or not: what shows without
@@ -31,6 +34,7 @@ export function createScrollDepth(
 ): ScrollDepth {
   let scrolledUrl: string | null = null;
   let maxScrollDepth = -1;
+  let reported = false;
 
   function currentScrollDepth(): number {
     const inner = scrollRoots.current();
@@ -59,19 +63,20 @@ export function createScrollDepth(
     reset() {
       scrolledUrl = currentPageUrl();
       maxScrollDepth = -1;
+      reported = false;
       scrollRoots.forget();
     },
     flush() {
-      if (!session.heatmapSampled || maxScrollDepth < 0) {
+      if (reported || !session.heatmapSampled || maxScrollDepth < 0) {
         return;
       }
+      reported = true;
       outbox.enqueue({
         ...eventBase(),
         kind: "scroll",
         url: scrolledUrl || currentPageUrl(),
         data: { depth: maxScrollDepth },
       });
-      maxScrollDepth = -1;
     },
     scheduleMeasure() {
       if (document.readyState === "complete") {
