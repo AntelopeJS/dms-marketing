@@ -26,7 +26,11 @@ The routes map the bounds onto the UTC days that carry the same dates, which are
 
 ## A day is a day in UTC
 
-East of UTC, between local midnight and UTC midnight, a window that ends on the local today would name a UTC day in which nothing was counted yet. The routes move such a window back to end on the current UTC day. The website state's tooltip says when the reader's days start.
+The routes cut a period that ends after today at the current UTC day. On 29 December, 1 to 31 December reads 1 to 29 December. They cut the comparison at its end to the same number of days. The DMS already sends only the elapsed days when it compares a calendar month, so the routes leave those as they are. A period wholly in the future holds no day, so every block that reads the period shows no data and no change.
+
+One period moves back whole instead. East of UTC, between local midnight and UTC midnight, a period that ends on the local today would name a UTC day in which nothing was counted yet. The routes move such a period and its comparison back, so that the period ends on the current UTC day. A period that ends later is cut at the current UTC day in those hours too. The website state's tooltip says when the reader's days start.
+
+The local today is the date in `timeZone`. Without a known zone, the routes take the UTC offset of the bound that ends the period. On the day the clocks go back, that offset hides the first hour of the day: a period that ends today is then cut instead of moved.
 
 The day in progress is partial. The traffic curve draws its last stretch dashed, the KPI sparklines leave it out, and every change compares it with the same elapsed share of the matching comparison day (`RollupRead.compareRows`). A comparison window without a rollup row counts as no comparison, so the page never shows a change against zero. A one-day window draws its curve hour by hour from the raw events (`services/hourly-traffic.ts`).
 
