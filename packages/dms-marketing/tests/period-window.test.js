@@ -1,8 +1,10 @@
 const assert = require("node:assert/strict");
+const { mock } = require("node:test");
 const test = it;
 const {
   comparisonKindOf,
   elapsedShare,
+  periodQueryOf,
   previousWindow,
   resolveCompareWindow,
   resolveQueryWindow,
@@ -61,6 +63,60 @@ test("a reader's dates hold from Hawaii to New Zealand's summer", () => {
       new Date(window.firstDay - window.localOffset).toISOString(),
       from,
       `${zone} draws its first day at its own midnight`,
+    );
+  }
+});
+
+const DECEMBER = [
+  ["Pacific/Pago_Pago", "2026-12-01T11:00:00.000Z", "2027-01-01T10:59:59.999Z"],
+  [
+    "Pacific/Kiritimati",
+    "2026-11-30T10:00:00.000Z",
+    "2026-12-31T09:59:59.999Z",
+  ],
+  ["Europe/Brussels", "2026-11-30T23:00:00.000Z", "2026-12-31T22:59:59.999Z"],
+];
+
+/** @param {import("../dist/services/period").PeriodQuery} query */
+function windowsAfterDecember(query) {
+  mock.timers.enable({ apis: ["Date"], now: Date.UTC(2027, 0, 15) });
+  try {
+    return [resolveQueryWindow(query), resolveCompareWindow(query)];
+  } finally {
+    mock.timers.reset();
+  }
+}
+
+test("the days are read in the time zone the request names", () => {
+  for (const [timeZone, from, to] of DECEMBER) {
+    const url = new URL("http://localhost/");
+    const bounds = { from, to, compareFrom: from, compareTo: to, timeZone };
+    for (const [name, value] of Object.entries(bounds)) {
+      url.searchParams.set(name, value);
+    }
+    for (const window of windowsAfterDecember(periodQueryOf(url))) {
+      assert.deepEqual(
+        [window.firstDay, window.lastDay],
+        [utcMidnight("2026-12-01"), utcMidnight("2026-12-31")],
+        timeZone,
+      );
+      assert.equal(
+        new Date(window.firstDay - window.localOffset).toISOString(),
+        from,
+        `${timeZone} draws its first day at its own midnight`,
+      );
+    }
+  }
+});
+
+test("a request with no time zone, or an unknown one, is read off its bounds", () => {
+  const [, from, to] = DECEMBER[2];
+  for (const timeZone of [undefined, "", "Mars/Olympus_Mons"]) {
+    const [window] = windowsAfterDecember({ from, to, timeZone });
+    assert.deepEqual(
+      [window.firstDay, window.lastDay],
+      [utcMidnight("2026-12-01"), utcMidnight("2026-12-31")],
+      timeZone,
     );
   }
 });
