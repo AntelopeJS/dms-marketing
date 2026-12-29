@@ -34,9 +34,7 @@ export async function hourlyValues(
   hours: number,
   metric: KpiMetric,
 ): Promise<number[] | null> {
-  const reading = Object.hasOwn(HOURLY_READS, metric)
-    ? HOURLY_READS[metric]
-    : undefined;
+  const reading = HOURLY_READS[metric];
   if (!reading || since < Date.now() - getConfig().rawEventsRetention) {
     return null;
   }

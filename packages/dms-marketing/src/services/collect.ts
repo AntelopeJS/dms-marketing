@@ -514,29 +514,24 @@ const TOP_SOURCES: Record<TopDimension, TopSource> = {
   topLanguages: onNewSession((session) => session.language),
 };
 
-const TOP_DROP_SOURCES: Partial<Record<TopDimension, TopSource>> = {
-  topExitPages: (batch) => (exitMoved(batch) ? [batch.previous.exitUrl] : []),
-};
-
 /** Empty as well as absent: a blank name would take a slot in a top-N map. */
 function collectTops(batch: RollupBatch): Record<TopDimension, string[]> {
   return byDimension<string[]>((dimension: TopDimension) =>
-    (Object.hasOwn(TOP_SOURCES, dimension)
-      ? TOP_SOURCES[dimension](batch)
-      : []
-    ).filter((value): value is string => Boolean(value)),
+    TOP_SOURCES[dimension](batch).filter((value): value is string =>
+      Boolean(value),
+    ),
   );
 }
 
 function collectDrops(
   batch: RollupBatch,
 ): Partial<Record<TopDimension, string[]>> {
-  return Object.fromEntries(
-    Object.entries(TOP_DROP_SOURCES).map(([dimension, source]) => [
-      dimension,
-      source(batch).filter((value): value is string => Boolean(value)),
-    ]),
-  );
+  return {
+    topExitPages:
+      exitMoved(batch) && batch.previous.exitUrl
+        ? [batch.previous.exitUrl]
+        : [],
+  };
 }
 
 /**

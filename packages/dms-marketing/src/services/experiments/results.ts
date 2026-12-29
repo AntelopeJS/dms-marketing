@@ -126,9 +126,7 @@ export class ExperimentTally {
     return {
       control: control.key,
       alpha,
-      variations: counts.map((arm, index) =>
-        variationResult(arm, control, index === 0, alpha),
-      ),
+      variations: counts.map((arm) => variationResult(arm, control, alpha)),
       decision: {
         days,
         minDays: MIN_DECISION_DAYS,
@@ -148,14 +146,13 @@ export class ExperimentTally {
 function variationResult(
   arm: ArmCount,
   control: ArmCount,
-  untested: boolean,
   alpha: number,
 ): VariationResult {
   const controlRate =
     control.exposed > 0 ? control.conversions / control.exposed : 0;
   const rate = arm.exposed > 0 ? arm.conversions / arm.exposed : 0;
   const isControl = arm === control;
-  const test = untested
+  const test = isControl
     ? { pValue: null, significant: null }
     : twoProportionTest(
         control.conversions,

@@ -493,3 +493,39 @@ test("a failed cleanup does not skip other retention effects or tenants", async 
     ),
   );
 });
+
+test("funnel trails delete by lastAt and by website without a firstAt index", async () => {
+  const trails = models.GetModel(FunnelTrailsModel, "retention-trails");
+  await trails.insert({
+    _id: "expired",
+    websiteId: "site-a",
+    firstAt: +JUST_EXPIRED - DAY,
+    lastAt: +JUST_EXPIRED,
+    events: [],
+  });
+  await trails.insert({
+    _id: "active-early-first",
+    websiteId: "site-a",
+    firstAt: +JUST_EXPIRED - DAY,
+    lastAt: +CUTOFF,
+    events: [],
+  });
+  await trails.insert({
+    _id: "other-site",
+    websiteId: "site-b",
+    firstAt: NOW,
+    lastAt: NOW,
+    events: [],
+  });
+  try {
+    assert.equal(await trails.deleteOlderThan(CUTOFF), 1);
+    assert.equal(await trails.get("expired"), undefined);
+    assert.ok(await trails.get("active-early-first"));
+    assert.equal(await trails.deleteByWebsite("site-a"), 1);
+    assert.equal(await trails.get("active-early-first"), undefined);
+    assert.ok(await trails.get("other-site"));
+  } finally {
+    await trails.deleteByWebsite("site-a");
+    await trails.deleteByWebsite("site-b");
+  }
+});

@@ -17,7 +17,7 @@ const {
 } = require("../dist/db/models/page_snapshots.model");
 const {
   computeClickHeatmap,
-  computePageActivity,
+  computeScopedPageActivity,
   computeScrollDepth,
   countHeatmapData,
   resetHeatmap,
@@ -49,6 +49,7 @@ const {
 const SCHEMA = "heatmap_counts_test";
 const TENANT = "heatmap-counts-tenant";
 const SITE = "site-a";
+const SITE_SCOPE = [{ tenantId: TENANT, websiteId: SITE }];
 const OTHER_SITE = "site-b";
 const CAPTURED_AT = new Date("2026-01-02T03:04:05.678Z");
 /** @type {MongoClient | undefined} */
@@ -268,9 +269,8 @@ test("page activity counts clicks per path, and reads the declared rate", async 
     rows.push(event(`p${index}`, "pageview", index % 2 ? "/a" : "/b"));
   }
   await events().insertMany(rows);
-  const window = trailingWindow(7);
 
-  const quiet = await computePageActivity(TENANT, SITE, window);
+  const quiet = await computeScopedPageActivity(SITE_SCOPE, trailingWindow(7));
   assert.equal(quiet.clicks.get("/a"), 2);
   assert.equal(quiet.sampleRate, null);
 
@@ -280,7 +280,7 @@ test("page activity counts clicks per path, and reads the declared rate", async 
     more.push(event(`p${index}`, "pageview", "/b", { data: { sample } }));
   }
   await events().insertMany(more);
-  const busy = await computePageActivity(TENANT, SITE, trailingWindow(7));
+  const busy = await computeScopedPageActivity(SITE_SCOPE, trailingWindow(7));
   assert.equal(busy.sampleRate, (30 + 10 * 0.5) / 40);
 });
 
@@ -563,7 +563,7 @@ test("reading one website of a workspace examines no more events than that websi
   const window = trailingWindow(7);
 
   const reads = await profiledReads(db, async () => {
-    await computePageActivity(TENANT, SITE, window);
+    await computeScopedPageActivity(SITE_SCOPE, window);
     await computeClickHeatmap(TENANT, [SITE], "/a", window);
     await computeScrollDepth(TENANT, [SITE], "/a", window);
   });

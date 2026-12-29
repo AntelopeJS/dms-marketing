@@ -17,7 +17,7 @@ import {
 } from "./context";
 import { isDashboardWebsite } from "./dashboard-tracking";
 import { listRejectedSources, type RejectedSource } from "./origin-guard";
-import { periodStart, trailingWindow } from "./period";
+import { trailingWindow } from "./period";
 import { readRollups, readTopsWithComparison, sumRollups } from "./rollups";
 import { lastAcceptedSource } from "./website-hosts";
 
@@ -183,7 +183,7 @@ export async function connectionStatus(
   const checkedAt = Date.now();
   const from = Math.max(
     since ?? createdAt,
-    periodStart(RECENT_VISIT_DAYS).getTime(),
+    trailingWindow(RECENT_VISIT_DAYS).firstDay,
   );
   const [pageview, latest, importedThrough] = await Promise.all([
     new MarketingEventsModel(website.tenantId).getLatestPageview(

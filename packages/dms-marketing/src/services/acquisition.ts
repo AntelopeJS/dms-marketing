@@ -215,14 +215,11 @@ export function resolveChannel(
   return referrerDomain || REFERRAL_MEDIUMS.has(medium) ? "referral" : "direct";
 }
 
-interface CampaignUtm {
+/** What a campaign key reads off its session: the triple and its channel. */
+export interface CampaignSession {
   utmSource?: string;
   utmMedium?: string;
   utmCampaign?: string;
-}
-
-/** What a campaign key reads off its session: the triple and its channel. */
-export interface CampaignSession extends CampaignUtm {
   referrerDomain?: string;
   clickIdParam?: string;
 }

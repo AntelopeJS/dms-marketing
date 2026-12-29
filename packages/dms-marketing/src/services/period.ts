@@ -7,11 +7,6 @@ import {
 import { queryString, type QueryParameter } from "./query-param";
 import { getUtcMidnight } from "./counts";
 
-/** First UTC midnight of an N-day window ending today. */
-export function periodStart(days: number): Date {
-  return new Date(getUtcMidnight(new Date()) - (days - 1) * MS_PER_DAY);
-}
-
 /**
  * A window of whole UTC days, the unit the rollups are stored in: `firstDay`
  * and `lastDay` are the UTC midnights of its first and last day, `since` and
@@ -45,8 +40,6 @@ export interface PeriodQuery {
   to?: QueryParameter;
   compareFrom?: QueryParameter;
   compareTo?: QueryParameter;
-  /** The preset the period scope resolved its bounds from (`last-30-days`, `custom`). */
-  preset?: QueryParameter;
   /**
    * The DMS period comparison the bounds were resolved from
    * (`previous-period`, `previous-year`, `none`), sent beside them.
@@ -64,7 +57,6 @@ export function periodQueryOf(url: URL): PeriodQuery {
     to: params.get("to") ?? undefined,
     compareFrom: params.get("compareFrom") ?? undefined,
     compareTo: params.get("compareTo") ?? undefined,
-    preset: params.get("preset") ?? undefined,
     comparison: params.get("comparison") ?? undefined,
     timeZone: params.get("timeZone") ?? undefined,
   };
@@ -274,16 +266,6 @@ export function resolveCompareWindow(query: PeriodQuery): QueryWindow | null {
   }
   const read = readBounds(query);
   return fittedWindow(bounds, read ? todayFit(read) : UNCHANGED);
-}
-
-/** The same number of days right before `window`. */
-export function previousWindow(window: QueryWindow): QueryWindow {
-  const lastDay = window.firstDay - MS_PER_DAY;
-  return windowOfDays(
-    lastDay - (window.days - 1) * MS_PER_DAY,
-    lastDay,
-    window.localOffset,
-  );
 }
 
 /**

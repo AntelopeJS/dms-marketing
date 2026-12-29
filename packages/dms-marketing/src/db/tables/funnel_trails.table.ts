@@ -27,7 +27,6 @@ export class FunnelTrail extends Table {
   @Field("number")
   declare lastAt: number;
 
-  @Index()
   @Field("number")
   declare firstAt: number;
 

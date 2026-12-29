@@ -21,8 +21,7 @@ import {
 } from "@/types/constants";
 
 /** Absent parameter is an integration error, not a visitor state — the one
- * case that answers with a status instead of an empty map. Public surface:
- * plain English, not an i18n key no client site could resolve. */
+ * case that answers with a status instead of an empty map. */
 const MISSING_WEBSITE_MESSAGE = "$page.marketing.errors.missing_website";
 
 const SCRIPT_CONTENT_TYPE = "application/javascript; charset=utf-8";

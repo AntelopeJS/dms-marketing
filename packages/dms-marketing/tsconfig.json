@@ -3,9 +3,6 @@
   "compilerOptions": {
     "types": ["node"],
     "lib": ["esnext", "dom"],
-    "allowJs": true,
-    "resolveJsonModule": true,
-    "preserveConstEnums": true,
     "experimentalDecorators": true,
     "emitDecoratorMetadata": true,
     "sourceMap": true,

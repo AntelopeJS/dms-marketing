@@ -335,14 +335,6 @@ function addCounts(into: Map<string, number>, from: Map<string, number>) {
   }
 }
 
-export async function computePageActivity(
-  tenantId: string,
-  websiteId: string,
-  window: QueryWindow,
-): Promise<PageActivity> {
-  return computeScopedPageActivity([{ tenantId, websiteId }], window);
-}
-
 /**
  * The activity of several sites, each counted in its own tenant, added up:
  * the sampling share is the declared one over all their pageviews.

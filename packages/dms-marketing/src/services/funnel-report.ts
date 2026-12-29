@@ -22,12 +22,10 @@ type FunnelKind = "funnel" | "ab";
 
 /** The challenger the report names: same rule here and in the report. */
 interface ExperimentLeader {
-  key: string;
   /** Position among the arms, the control being 0: its letter. */
   index: number;
   /** Relative lift over the control, in percent; ≤ 0 when the control leads. */
   uplift: number;
-  significant: boolean;
 }
 
 interface ExperimentSummary {
@@ -57,7 +55,6 @@ export interface FunnelSummaryRow {
   kind: FunnelKind;
   steps: FunnelStep[];
   windowHours: number;
-  createdAt: number | null;
   entered: number;
   completed: number;
   /** End-to-end conversion in percent, null before anyone entered. */
@@ -173,10 +170,8 @@ function leaderOf(
     return null;
   }
   return {
-    key: best.key,
     index,
     uplift: best.uplift * 100,
-    significant: best.significant === true,
   };
 }
 
@@ -352,7 +347,6 @@ function summaryOf(
     kind: funnel.experiment ? "ab" : "funnel",
     steps: funnel.steps,
     windowHours: Math.round(funnel.conversionWindowMs / MS_PER_HOUR),
-    createdAt: funnel.createdAt ? new Date(funnel.createdAt).getTime() : null,
     entered,
     completed,
     conversion,

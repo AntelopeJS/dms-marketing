@@ -38,9 +38,6 @@ export const funnelStepsSchema = z
     if (!isString(value)) {
       return value;
     }
-    if (value === "") {
-      return [];
-    }
     try {
       const parsed: unknown = JSON.parse(value);
       return parsed;

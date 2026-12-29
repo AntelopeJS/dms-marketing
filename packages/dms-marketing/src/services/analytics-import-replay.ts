@@ -144,8 +144,7 @@ async function replayVisitor(
     if (index % BATCHES_PER_TURN === 0) await nextTurn();
     requireRunning(claim);
     const first = batch[0];
-    const last = batch.at(-1);
-    if (!first || !last) continue;
+    const last = batch[batch.length - 1];
     const outcome: IngestOutcome | undefined = await ingestPreparedBatch(
       website,
       batch.map((entry) => entry.event),
@@ -175,9 +174,7 @@ function batchesByDay(
   const days = new Map<number, Map<string, VisitorEvent[][]>>();
   for (const [visitor, events] of visitors) {
     for (const batch of trackerBatches(events)) {
-      const head = batch[0];
-      if (!head) continue;
-      const day = getUtcMidnight(new Date(head.at));
+      const day = getUtcMidnight(new Date(batch[0].at));
       const ofDay = days.get(day) ?? new Map<string, VisitorEvent[][]>();
       const batches = ofDay.get(visitor) ?? [];
       batches.push(batch);

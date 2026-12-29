@@ -92,10 +92,7 @@ function declaredExperiment(
   }
   return {
     key: parsed.key,
-    variations: parsed.variations.map((v) => ({
-      key: v.key,
-      weight: v.weight,
-    })),
+    variations: parsed.variations,
     status: parsed.status ?? "draft",
   };
 }

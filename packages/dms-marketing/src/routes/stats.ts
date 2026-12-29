@@ -365,6 +365,47 @@ export class StatsController extends Controller(`${API_BASE_PATH}/stats`) {
     };
   }
 
+  private async readOverlay<T>(
+    {
+      user,
+      context,
+      website,
+      path,
+      workspace,
+    }: {
+      user: User;
+      context: RequestContext;
+      website?: QueryParameter;
+      path?: QueryParameter;
+      workspace?: QueryParameter;
+    },
+    compute: (
+      tenantId: string,
+      websiteIds: string[],
+      path: string,
+      window: QueryWindow,
+    ) => Promise<T>,
+    merge: (parts: T[]) => T,
+  ): Promise<T> {
+    const wantedPath = requestedPath(path);
+    if (queryString(workspace)) {
+      const { sites } = await requestScope(context, user, website, workspace);
+      const window = requestWindow(context);
+      return merge(
+        await Promise.all(
+          sites.map((site) =>
+            compute(site.tenantId, [site.website._id], wantedPath, window),
+          ),
+        ),
+      );
+    }
+    const { tenantId, websiteIds } = await resolveHeatmapScope(
+      context,
+      website,
+    );
+    return compute(tenantId, websiteIds, wantedPath, requestWindow(context));
+  }
+
   /** Clicks of one path. With `workspace` (see pages), computed in each
    * workspace and merged. */
   @Get("heatmap")
@@ -375,32 +416,10 @@ export class StatsController extends Controller(`${API_BASE_PATH}/stats`) {
     @Parameter("path", "query") path?: QueryParameter,
     @Parameter("workspace", "query") workspace?: QueryParameter,
   ) {
-    const wantedPath = requestedPath(path);
-    if (queryString(workspace)) {
-      const { sites } = await requestScope(context, user, website, workspace);
-      const window = requestWindow(context);
-      return mergeClickHeatmaps(
-        await Promise.all(
-          sites.map((site) =>
-            computeClickHeatmap(
-              site.tenantId,
-              [site.website._id],
-              wantedPath,
-              window,
-            ),
-          ),
-        ),
-      );
-    }
-    const { tenantId, websiteIds } = await resolveHeatmapScope(
-      context,
-      website,
-    );
-    return computeClickHeatmap(
-      tenantId,
-      websiteIds,
-      wantedPath,
-      requestWindow(context),
+    return this.readOverlay(
+      { user, context, website, path, workspace },
+      computeClickHeatmap,
+      mergeClickHeatmaps,
     );
   }
 
@@ -414,32 +433,10 @@ export class StatsController extends Controller(`${API_BASE_PATH}/stats`) {
     @Parameter("path", "query") path?: QueryParameter,
     @Parameter("workspace", "query") workspace?: QueryParameter,
   ) {
-    const wantedPath = requestedPath(path);
-    if (queryString(workspace)) {
-      const { sites } = await requestScope(context, user, website, workspace);
-      const window = requestWindow(context);
-      return mergeScrollDepths(
-        await Promise.all(
-          sites.map((site) =>
-            computeScrollDepth(
-              site.tenantId,
-              [site.website._id],
-              wantedPath,
-              window,
-            ),
-          ),
-        ),
-      );
-    }
-    const { tenantId, websiteIds } = await resolveHeatmapScope(
-      context,
-      website,
-    );
-    return computeScrollDepth(
-      tenantId,
-      websiteIds,
-      wantedPath,
-      requestWindow(context),
+    return this.readOverlay(
+      { user, context, website, path, workspace },
+      computeScrollDepth,
+      mergeScrollDepths,
     );
   }
 

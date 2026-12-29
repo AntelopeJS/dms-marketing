@@ -65,20 +65,14 @@ export function instantOf(value: number | string): number | undefined {
   return Number.isFinite(ms) ? ms : undefined;
 }
 
-/** The dashboard's translation keys a shared rule may carry, in plain words. */
-const READABLE_MESSAGES = new Map([
-  [
-    "$page.marketing.errors.invalid_hostname",
-    "not a hostname, an IP address or localhost",
-  ],
-]);
-
 /** The first issue of a zod failure, or the message of any other error, as one readable line. */
 export function describeIssue(error: Error): string {
   if (error instanceof z.ZodError) {
     const issue = error.issues[0];
     const message =
-      READABLE_MESSAGES.get(issue?.message ?? "") ?? issue?.message;
+      issue?.message === "$page.marketing.errors.invalid_hostname"
+        ? "not a hostname, an IP address or localhost"
+        : issue?.message;
     const path = issue?.path.join(".");
     return path ? `${path}: ${message}` : (message ?? "invalid");
   }

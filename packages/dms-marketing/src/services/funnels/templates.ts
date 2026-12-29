@@ -2,6 +2,7 @@ import { type FunnelEvent, MarketingEventsModel } from "@/db";
 import type { FunnelStep } from "@/db/tables/funnels.table";
 import type { Website } from "@/db/tables/websites.table";
 import type { QueryWindow } from "@/services/period";
+import { compareKeys } from "@/services/rollups";
 import { MAX_TEMPLATE_JOURNEY_ENTRIES } from "@/types/constants";
 
 /** A funnel the site's own journeys suggest, with the sessions it would score. */
@@ -35,15 +36,8 @@ type FirstSeen = readonly [
   position: number,
 ];
 
-function compareText(a: string, b: string): number {
-  if (a === b) {
-    return 0;
-  }
-  return a < b ? -1 : 1;
-}
-
 function compareFirstSeen(a: FirstSeen, b: FirstSeen): number {
-  return a[0] - b[0] || compareText(a[1], b[1]) || a[2] - b[2];
+  return a[0] - b[0] || compareKeys(a[1], b[1]) || a[2] - b[2];
 }
 
 class SessionCounts {

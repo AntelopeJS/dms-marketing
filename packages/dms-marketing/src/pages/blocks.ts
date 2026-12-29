@@ -92,11 +92,9 @@ export function MarketingBlock<T extends object>(
   icon: string,
   options?: T,
 ): ComponentBuilder<T> {
-  return new ComponentBuilder<T>(`DmsMarketing${name}`).options(options).meta({
-    name: `$page.marketing.blocks.${key}.name`,
-    description: `$page.marketing.blocks.${key}.description`,
-    icon,
-  });
+  return new ComponentBuilder<T>(`DmsMarketing${name}`)
+    .options(options)
+    .meta(blockMeta(key, icon));
 }
 
 export interface MarketingContextOptions {
