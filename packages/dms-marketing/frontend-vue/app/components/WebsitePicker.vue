@@ -59,14 +59,19 @@ usePageLiveRefresh(() => void reload(), {
 const now = useMarketingNow(CLOCK_TICK_MS)
 const period = usePeriodScope(props.periodScope)
 
-/** A custom range longer than the routes read: only its last days are shown. */
+/**
+ * A custom range with more days up to today than the routes read: only the
+ * last of them are shown. The days still to come do not count.
+ */
 const cutHint = computed(() => {
   const range = selected.value ? period.value?.range : null
   if (!range) {
     return ''
   }
-  const days = Math.round(
-    (range.to.getTime() - range.from.getTime()) / MS_PER_DAY,
+  const from = range.from.getTime()
+  const days = Math.min(
+    Math.round((range.to.getTime() - from) / MS_PER_DAY),
+    Math.ceil((now.value - from) / MS_PER_DAY),
   )
   return days > MAX_PERIOD_DAYS
     ? t('page.marketing.context.range_cut', { days: MAX_PERIOD_DAYS })
