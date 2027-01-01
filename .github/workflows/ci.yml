@@ -64,6 +64,7 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           FULL_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'ci:full') }}
+          NIGHTLY_INPUT: ${{ inputs.nightly == true }}
           TIER: ${{ steps.pick.outputs.tier }}
         run: |
           run=true
@@ -72,7 +73,7 @@ jobs:
           fi
 
           exclude_os='[{"os":"windows"}]'
-          if [[ "$TIER" == nightly ]]; then
+          if [[ "$TIER" == nightly || "$NIGHTLY_INPUT" == true ]]; then
             exclude_os='[]'
           fi
 

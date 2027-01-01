@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { devNull } from "node:os";
 
 /** @typedef {import("../packages/dms-marketing/tests/journeys/marketing.mjs").Ctx} Ctx */
 /** @typedef {import("../packages/dms-marketing/tests/journeys/marketing.mjs").Tab} Tab */
@@ -13,7 +14,7 @@ const GONE = /ECONNREFUSED|ECONNRESET|fetch failed|socket hang up|Target closed|
  */
 function environmentUp(ctx) {
   for (const url of [`${ctx.state.apiUrl}/api/onboarding/informations`, `${ctx.state.webUrl}/dms-preview`]) {
-    const probe = spawnSync("curl", ["-fsS", "-m", "5", "-o", "/dev/null", url], { encoding: "utf8" });
+    const probe = spawnSync("curl", ["-fsS", "-m", "5", "-o", devNull, url], { encoding: "utf8" });
     if (probe.status !== 0) return false;
   }
   return true;
